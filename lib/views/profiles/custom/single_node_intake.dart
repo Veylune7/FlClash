@@ -100,7 +100,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
   Future<void> _handleScan() async {
     String? scanned;
     if (system.isDesktop) {
-      scanned = await globalState.safeRun(picker.pickerConfigQRCode);
+      scanned = await globalState.safeRun<String?>(picker.pickerConfigQRCode);
     } else {
       scanned = await BaseNavigator.push<String>(context, const ScanPage());
     }
@@ -192,23 +192,24 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         });
         return;
       }
+      final resolved = parsed;
       final rejected = await ref.read(coreHandlerProvider).validateProxies([
-        parsed,
+        resolved,
       ]);
       if (!mounted) {
         return;
       }
       if (rejected[0] case final issue?) {
         setState(() {
-          _definition = parsed;
-          _nameController.text = linkProxyName(parsed);
+          _definition = resolved;
+          _nameController.text = linkProxyName(resolved);
           _error = '内核校验未通过：$issue';
         });
         return;
       }
       setState(() {
-        _definition = parsed;
-        _nameController.text = linkProxyName(parsed);
+        _definition = resolved;
+        _nameController.text = linkProxyName(resolved);
         _error = null;
       });
       if (extraCount > 0) {

@@ -18,7 +18,7 @@
 
 ---
 
-## 2. 定制清单（共 61 个文件：26 独占新增 + 35 上游修改）
+## 2. 定制清单（共 62 个文件：26 独占新增 + 36 上游修改）
 
 ### 2.1 包名并存、应用名与严格签名守卫
 
@@ -46,7 +46,7 @@
 | **批量/自动更新拦截** | `lib/providers/actions/resources.dart` | 在 `updateAll()` 与 `_due()` 两处均 `await ensureLoaded()` 并严格跳过已锁定脚本。 |
 | **未锁定脚本更新保留 `customProxyConfigs`** | `lib/common/script_custom_proxies.dart`、`lib/common/common.dart`、`lib/providers/actions/scripts.dart` | 采用 JS 词法感知扫描器（正确跳过单双引号字符串、模板字符串、单/多行注释与正则字面量，并做括号配对校验）：更新未锁定脚本时，若本地脚本含非空 `customProxyConfigs` 块（支持 `const/let/var customProxyConfigs = [...]/{...}` 与对象属性 `customProxyConfigs: [...]/{...}`），而远程脚本不含 `customProxyConfigs` 或仅含空占位（如 `[]`/`{}`），自动合并保留本地块（空占位原地替换值，无块时插在 `main` 之前），并在手动更新完成时弹成功横幅提示；若本地文件损坏或非 UTF-8 则安全降级为纯远程内容不阻断修复。 |
 | **简体中文 UI 入口** | `lib/pages/editor.dart`、`lib/views/config/scripts.dart`、`lib/views/resources.dart` | ① 脚本列表（`ScriptsView`）：尾部显示「已锁定」胶囊标签，长按/右键菜单提供「锁定脚本 / 解锁脚本」开关；② 脚本详情/编辑器（`EditorPage`）：顶部操作栏提供一键锁/解锁图标按钮；③ 资源页（`ResourcesView`）：脚本行显示「已锁定」标签并在菜单提供锁/解锁；④ 对已锁定脚本手动点单条同步时二次弹窗确认。 |
-| **单元测试** | `test/common/script_custom_proxies_test.dart`、`test/providers/script_lock_test.dart` | 覆盖 JS 词法提取/合并全场景、锁定持久化、跳过 `updateAll`/`_due`、未锁定脚本保留 `customProxyConfigs` 及删脚本清锁。 |
+| **单元测试** | `test/common/script_custom_proxies_test.dart`、`test/providers/script_lock_test.dart`、`test/widgets/uncovered_views_test.dart` | 覆盖 JS 词法提取/合并全场景、锁定持久化、跳过 `updateAll`/`_due`、未锁定脚本保留 `customProxyConfigs`、删脚本清锁及 `_RecordingScriptsAction.updateScript` 签名适配。 |
 
 ### 2.4 单节点入库 + 落地链式一屏（阶段 B，不含 WARP 注册）
 
@@ -93,7 +93,7 @@
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 61 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+  - 内置 62 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
 
 ---
 
