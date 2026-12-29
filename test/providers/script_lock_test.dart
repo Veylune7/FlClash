@@ -129,8 +129,12 @@ void main() {
         .setLocked(locked.id, locked: true);
 
     final resources = container.read(resourcesActionProvider.notifier);
-    final failures = await resources.updateAll();
+    var skippedCount = 0;
+    final failures = await resources.updateAll(
+      onLockedScriptsSkipped: (count) => skippedCount = count,
+    );
     expect(failures, isEmpty);
+    expect(skippedCount, 1);
     expect(requests, ['unlocked']);
     expect(await File(await locked.path).readAsString(), 'local-locked');
     expect(
@@ -139,6 +143,14 @@ void main() {
     );
 
     requests.clear();
+    final scriptsAction = container.read(scriptsActionProvider.notifier);
+    expect(await scriptsAction.updateScript(locked), isFalse);
+    expect(requests, isEmpty);
+    expect(await scriptsAction.updateScript(locked, force: true), isTrue);
+    expect(requests, ['locked']);
+
+    requests.clear();
+    await File(await locked.path).writeAsStringAtomically('local-locked');
     await store.scriptsDao.setAll([locked, unlocked.copyWith(lastUpdateTime: old)]);
     await resources.autoUpdate();
     expect(requests, ['unlocked']);

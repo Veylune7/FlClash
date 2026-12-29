@@ -153,4 +153,52 @@ void main() {
       resolveMultiplierColor(ProxyMultiplierTier.deepPlum, brightness),
     );
   });
+
+  testWidgets('dot and label stay vertically centered and pinned to top-right', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const TestApp(
+        child: SizedBox(
+          width: 140,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: Text('很长的节点标题用于测试两行换行时倍率徽章固定在右上角', maxLines: 2),
+                ),
+              ),
+              ProxyMultiplierBadge(multiplier: ProxyMultiplier(1.5), height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final badgeFinder = find.byType(ProxyMultiplierBadge);
+    final rowFinder = find.descendant(of: badgeFinder, matching: find.byType(Row));
+    final dotFinder = find.descendant(
+      of: badgeFinder,
+      matching: find.byType(DecoratedBox),
+    );
+    final textFinder = find.text('1.5x');
+
+    final row = tester.widget<Row>(rowFinder);
+    final text = tester.widget<Text>(textFinder);
+    expect(row.crossAxisAlignment, CrossAxisAlignment.center);
+    expect(text.style?.height, 1.0);
+    expect(text.style?.leadingDistribution, TextLeadingDistribution.even);
+
+    final dotCenterY = tester.getCenter(dotFinder).dy;
+    final textCenterY = tester.getCenter(textFinder).dy;
+    expect((dotCenterY - textCenterY).abs(), lessThanOrEqualTo(0.5));
+
+    final badgeRect = tester.getRect(badgeFinder);
+    final outerRowRect = tester.getRect(find.byType(Row).first);
+    expect(badgeRect.top, closeTo(outerRowRect.top, 0.5));
+    expect(badgeRect.height, closeTo(20, 0.5));
+  });
 }

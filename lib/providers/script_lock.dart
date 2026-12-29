@@ -23,6 +23,8 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
     return _loadFuture ??= _load();
   }
 
+  Future<Set<int>> currentLockedIds() => _writes.run(ensureLoaded);
+
   Future<Set<int>> _load() async {
     final stored = await preferences.getLockedScriptIds();
     if (!ref.mounted) {
@@ -35,7 +37,7 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
   }
 
   Future<bool> isLocked(int scriptId) async {
-    final ids = await ensureLoaded();
+    final ids = await currentLockedIds();
     return ids.contains(scriptId);
   }
 

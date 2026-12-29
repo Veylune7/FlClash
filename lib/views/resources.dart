@@ -6,9 +6,11 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/script_lock.dart';
 import 'package:fl_clash/state.dart';
@@ -105,11 +107,61 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     setState(() => _resources = _readResources());
   }
 
+  List<ExternalProvider> _runtimeRuleProviders(
+    List<ExternalProvider> allExternal,
+    List<ClashProvider> appRuleProviders,
+  ) {
+    final appLabels = {for (final p in appRuleProviders) p.label};
+    return [
+      for (final provider in allExternal)
+        if (provider.type == 'Rule' && !appLabels.contains(provider.name))
+          provider,
+    ];
+  }
+
   Future<void> _updateAll() async {
+    var lockedSkipped = 0;
+    var preservedCount = 0;
+    final resources = _resources ?? _noResources;
+    final runtimeRules = _runtimeRuleProviders(
+      ref.read(providersProvider),
+      resources.ruleProviders,
+    );
+    final proxiesAction = ref.read(proxiesActionProvider.notifier);
+    final runtimeFailures = <UpdatingMessage>[];
     final failures = await ref
         .read(resourcesActionProvider.notifier)
-        .updateAll();
-    dialogs.showFailures(failures);
+        .updateAll(
+          onLockedScriptsSkipped: (count) => lockedSkipped = count,
+          onCustomProxyConfigsPreserved: (count) => preservedCount = count,
+        );
+    await Future.wait([
+      for (final provider in runtimeRules)
+        if (provider.vehicleType == 'HTTP')
+          proxiesAction
+              .updateProvider(provider, showLoading: true)
+              .catchError((Object error) {
+                runtimeFailures.add(
+                  UpdatingMessage(
+                    label: provider.name,
+                    message: compactError(error),
+                  ),
+                );
+              }),
+    ]);
+    final allFailures = [...failures, ...runtimeFailures];
+    dialogs.showFailures(allFailures);
+    if (!mounted) return;
+    if (lockedSkipped > 0) {
+      dialogs.showBanner(
+        '已跳过 $lockedSkipped 个已锁定脚本（如需更新请长按该脚本单独同步）',
+      );
+    } else if (preservedCount > 0) {
+      dialogs.showBanner(
+        '已更新脚本，并保留本地 customProxyConfigs 配置',
+        level: BannerLevel.success,
+      );
+    }
   }
 
   Future<void> _updateInterval() async {
@@ -170,10 +222,15 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     final resources = _resources;
     final (:iconSets, :ruleProviders, :scripts, :modules) =
         resources ?? _noResources;
+    final runtimeRuleProviders = _runtimeRuleProviders(
+      ref.watch(providersProvider),
+      ruleProviders,
+    );
     final resourceKeys = [
       for (final geoResource in GeoResource.values) geoResource.updatingKey,
       for (final iconSet in iconSets) iconSet.updatingKey,
       for (final provider in ruleProviders) provider.updatingKey,
+      for (final provider in runtimeRuleProviders) provider.updatingKey,
       for (final script in scripts) script.updatingKey,
       for (final module in modules) module.updatingKey,
     ];
@@ -239,6 +296,14 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                     provider,
                     preloaded: _fileInfos,
                     key: ValueKey(provider.id),
+                  ),
+                ),
+                generateSliverSection(
+                  title: '当前配置规则集',
+                  items: runtimeRuleProviders,
+                  itemBuilder: (provider) => _RuntimeRuleProviderItem(
+                    provider,
+                    key: ValueKey('runtime_rule_${provider.name}'),
                   ),
                 ),
                 generateSliverSection(
@@ -582,6 +647,131 @@ class _IconSetItem extends ConsumerWidget {
   }
 }
 
+class _RuntimeRuleProviderItem extends ConsumerWidget {
+  final ExternalProvider provider;
+
+  const _RuntimeRuleProviderItem(this.provider, {super.key});
+
+  Future<FileInfo?> _loadFileInfo() async {
+    final path = provider.path;
+    if (path == null || path.isEmpty) return null;
+    try {
+      return await File(path).getFileInfo();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  void _preview(BuildContext context, WidgetRef ref) {
+    final path = provider.path;
+    if (path == null || path.isEmpty) return;
+    final core = ref.read(coreHandlerProvider);
+    final isMrs = path.toLowerCase().endsWith('.mrs');
+    unawaited(
+      BaseNavigator.push<void>(
+        context,
+        EditorPage(
+          title: provider.name,
+          load: isMrs
+              ? () async =>
+                    CodeForgeDocument.fromText(await core.api.dumpRules(path))
+              : () => openEditorFile(path),
+          schema: EditorSchema.provider,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isUpdating = ref.watch(isUpdatingProvider(provider.updatingKey));
+    final canSync = provider.vehicleType == 'HTTP';
+    final hasPath = provider.path != null && provider.path!.isNotEmpty;
+    final providerTime = provider.updateAt.microsecondsSinceEpoch > 0
+        ? provider.updateAt
+        : null;
+    return _FileInfoBuilder(
+      source: (provider.path, provider.updateAt),
+      updatingKey: provider.updatingKey,
+      preloaded: const {},
+      load: _loadFileInfo,
+      builder: (context, fileInfo, pending) {
+        final effectiveTime = providerTime ?? fileInfo?.lastModified;
+        final sizeText = fileInfo?.size.traffic.show;
+        final countText = provider.count > 0 ? provider.count.compact : null;
+        final chip = sizeText ?? countText;
+        final menuItems = [
+          if (canSync && !isUpdating)
+            PopupMenuItem(
+              glyph: AppGlyphs.sync,
+              label: context.appLocalizations.sync,
+              onPressed: () {
+                globalState.safeRun<void>(
+                  () => ref
+                      .read(proxiesActionProvider.notifier)
+                      .updateProvider(provider, showLoading: true),
+                  title: provider.name,
+                  silence: false,
+                );
+              },
+            ),
+          if (hasPath)
+            PopupMenuItem(
+              glyph: AppGlyphs.eye,
+              label: context.appLocalizations.preview,
+              onPressed: () => _preview(context, ref),
+            ),
+        ];
+        final subtitleStyle = context.listCaptionStyle;
+        return ContextMenuRegion(
+          menuItems: menuItems.isEmpty ? null : menuItems,
+          child: DecorationListItem(
+            onPressed: hasPath ? () => _preview(context, ref) : null,
+            title: Text(
+              provider.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: effectiveTime != null || pending
+                ? LastUpdateTimeText(
+                    lastUpdateDate: effectiveTime,
+                    style: subtitleStyle,
+                  )
+                : Text(
+                    provider.count > 0
+                        ? context.appLocalizations.rulesCount(
+                            provider.count,
+                            provider.count.compact,
+                          )
+                        : context.appLocalizations.unknown,
+                    style: subtitleStyle,
+                  ),
+            trailing: AnimatedSwitcher(
+              duration: context.motionDuration(commonDuration),
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: AlignmentDirectional.centerEnd,
+                children: [...previousChildren, ?currentChild],
+              ),
+              child: isUpdating
+                  ? const ActivityIndicator(key: ValueKey('updating'), size: 24)
+                  : chip == null
+                  ? const SizedBox.shrink()
+                  : TonalChip(
+                      key: const ValueKey('chip'),
+                      label: chip,
+                      color: context.raisedSurfaceLevel.colorOf(
+                        context.colorScheme,
+                      ),
+                      foregroundColor: context.colorScheme.onSurfaceVariant,
+                    ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _RuleProviderItem extends ConsumerWidget {
   final ClashProvider provider;
   final Map<String, FileInfo?> preloaded;
@@ -643,6 +833,7 @@ class _ScriptItem extends ConsumerWidget {
         .read(scriptsActionProvider.notifier)
         .updateScript(
           script,
+          force: isLocked,
           onCustomProxyConfigsPreserved: () {
             dialogs.showBanner(
               '已更新，并保留本地 customProxyConfigs 配置',

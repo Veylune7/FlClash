@@ -220,6 +220,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     await globalState.safeRun(
       () => _scriptsAction.updateScript(
         script,
+        force: isLocked,
         onCustomProxyConfigsPreserved: _notifyCustomProxyConfigsPreserved,
       ),
       title: script.label,

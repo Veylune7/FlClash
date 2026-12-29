@@ -187,27 +187,49 @@ class ProxyMultiplierBadge extends StatelessWidget {
     if (color == null) {
       return const SizedBox.shrink();
     }
+    final textStyle = AppTextStyle.caption2
+        .of(context, emphasized: true)
+        .copyWith(
+          color: color,
+          height: 1.0,
+          leadingDistribution: TextLeadingDistribution.even,
+        )
+        .toTabular;
+    final badge = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      spacing: 4,
+      children: [
+        DecoratedBox(
+          decoration: ShapeDecoration(color: color, shape: AppShape.circle),
+          child: const SizedBox.square(dimension: 5),
+        ),
+        Text(
+          multiplier.label,
+          maxLines: 1,
+          softWrap: false,
+          strutStyle: StrutStyle.fromTextStyle(
+            textStyle,
+            height: 1.0,
+            leading: 0,
+            leadingDistribution: TextLeadingDistribution.even,
+            forceStrutHeight: true,
+          ),
+          textHeightBehavior: const TextHeightBehavior(
+            applyHeightToFirstAscent: false,
+            applyHeightToLastDescent: false,
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
+          style: textStyle,
+        ),
+      ],
+    );
+    if (height == null) {
+      return badge;
+    }
     return SizedBox(
       height: height,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          DecoratedBox(
-            decoration: ShapeDecoration(color: color, shape: AppShape.circle),
-            child: const SizedBox.square(dimension: 6),
-          ),
-          Text(
-            multiplier.label,
-            maxLines: 1,
-            softWrap: false,
-            style: AppTextStyle.caption2
-                .of(context, emphasized: true)
-                .copyWith(color: color)
-                .toTabular,
-          ),
-        ],
-      ),
+      child: Center(widthFactor: 1, child: badge),
     );
   }
 }

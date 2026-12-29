@@ -55,12 +55,19 @@ class ScriptsAction extends _$ScriptsAction {
 
   Future<bool> updateScript(
     Script script, {
+    bool force = false,
     void Function()? onCustomProxyConfigsPreserved,
-  }) => changeUrl(
-    script,
-    script.url!,
-    onCustomProxyConfigsPreserved: onCustomProxyConfigsPreserved,
-  );
+  }) async {
+    if (!force &&
+        await ref.read(lockedScriptIdsProvider.notifier).isLocked(script.id)) {
+      return false;
+    }
+    return changeUrl(
+      script,
+      script.url!,
+      onCustomProxyConfigsPreserved: onCustomProxyConfigsPreserved,
+    );
+  }
 
   /// False when [script] was deleted, moved or edited during the download.
   Future<bool> changeUrl(

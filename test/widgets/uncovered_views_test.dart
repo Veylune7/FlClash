@@ -85,6 +85,7 @@ class _RecordingScriptsAction extends ScriptsAction {
   @override
   Future<bool> updateScript(
     Script script, {
+    bool force = false,
     void Function()? onCustomProxyConfigsPreserved,
   }) async {
     updated.add(script);

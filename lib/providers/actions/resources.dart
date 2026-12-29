@@ -35,7 +35,10 @@ class ResourcesAction extends _$ResourcesAction {
 
   /// A geo file fails here only when the Core turns the request down; a
   /// download that fails later reaches the user from [GeoResourceAction].
-  Future<List<UpdatingMessage>> updateAll() async {
+  Future<List<UpdatingMessage>> updateAll({
+    void Function(int count)? onLockedScriptsSkipped,
+    void Function(int count)? onCustomProxyConfigsPreserved,
+  }) async {
     final appLocalizations = currentAppLocalizations;
     final geoResourceAction = ref.read(geoResourceActionProvider.notifier);
     final failures = <UpdatingMessage>[];
@@ -64,8 +67,15 @@ class ResourcesAction extends _$ResourcesAction {
       database.scriptsDao.query().get(),
       database.clashProvidersDao.query().get(),
       database.mitmModulesDao.query().get(),
-      ref.read(lockedScriptIdsProvider.notifier).ensureLoaded(),
+      ref.read(lockedScriptIdsProvider.notifier).currentLockedIds(),
     ).wait;
+    var lockedSkipped = 0;
+    var preservedCount = 0;
+    for (final script in scripts) {
+      if (script.url != null && lockedScripts.contains(script.id)) {
+        lockedSkipped++;
+      }
+    }
     await Future.wait([
       for (final geoResource in GeoResource.values)
         update(
@@ -95,7 +105,14 @@ class ResourcesAction extends _$ResourcesAction {
           update(
             script.updatingKey,
             script.label,
-            () => ref.read(scriptsActionProvider.notifier).updateScript(script),
+            () => ref
+                .read(scriptsActionProvider.notifier)
+                .updateScript(
+                  script,
+                  onCustomProxyConfigsPreserved: () {
+                    preservedCount++;
+                  },
+                ),
           ),
       for (final module in modules)
         if (module.isRemote)
@@ -107,6 +124,12 @@ class ResourcesAction extends _$ResourcesAction {
                 .updateModule(module),
           ),
     ]);
+    if (lockedSkipped > 0) {
+      onLockedScriptsSkipped?.call(lockedSkipped);
+    }
+    if (preservedCount > 0) {
+      onCustomProxyConfigsPreserved?.call(preservedCount);
+    }
     return failures;
   }
 
@@ -166,7 +189,7 @@ class ResourcesAction extends _$ResourcesAction {
       final scripts = ref.read(scriptsActionProvider.notifier);
       final lockedScripts = await ref
           .read(lockedScriptIdsProvider.notifier)
-          .ensureLoaded();
+          .currentLockedIds();
       for (final id
           in await database.scriptsDao.query().map((s) => s.id).get()) {
         if (lockedScripts.contains(id)) {
