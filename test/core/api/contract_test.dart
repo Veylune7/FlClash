@@ -300,9 +300,12 @@ void main() {
               if (name == 'probe.speedTest') {
                 final params = core.params[name]! as Json;
                 expect(params['provider'], 'cloudflare');
-                expect(params['durationMs'], 8000);
+                expect(params['serverHost'], 'speed.example.com:8080');
+                expect(params['serverName'], 'Example · Tokyo (JP)');
+                expect(params['durationMs'], 10000);
                 expect(params['streams'], 4);
                 expect(params['maxBytes'], 200 * 1024 * 1024);
+                expect(params['includeUpload'], isTrue);
               }
               expect(
                 core.called,
