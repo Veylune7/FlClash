@@ -136,7 +136,7 @@
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 90 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+  - 内置 91 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
 
 ---
 
