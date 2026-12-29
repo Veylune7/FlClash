@@ -5476,4 +5476,56 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => 'Non généré';
+
+  @override
+  String get proxyConfigInfo => 'Infos de configuration';
+
+  @override
+  String get proxyPurityCheck => 'Vérifier la pureté IP';
+
+  @override
+  String get proxyConnectivityCheck => 'Test de connectivité';
+
+  @override
+  String get proxyShareLink => 'Lien de partage';
+
+  @override
+  String get proxyShareLinkUnavailable => 'Aucun lien de partage pour ce nœud';
+
+  @override
+  String get proxyConfigUnavailable =>
+      'Impossible de lire la configuration du nœud';
+
+  @override
+  String get proxyConfigTapToCopy => 'Touchez le lien pour le copier';
+
+  @override
+  String get proxyOutboundIpFailed =>
+      'Impossible de trouver l’IP sortante du nœud';
+
+  @override
+  String get ipInfoTitle => 'Infos IP';
+
+  @override
+  String get ipInfoRegion => 'Pays/région';
+
+  @override
+  String get ipInfoCity => 'Ville';
+
+  @override
+  String get ipInfoIsp => 'Opérateur';
+
+  @override
+  String get ipInfoUnavailable => 'Non disponible';
+
+  @override
+  String get ipInfoLocal =>
+      'Adresse locale ou réservée, non recherchée en ligne';
+
+  @override
+  String get ipInfoFailed =>
+      'Échec de la recherche, seules les infos connues sont affichées';
+
+  @override
+  String get ipInfoCopyEndpoint => 'Copier l’adresse';
 }

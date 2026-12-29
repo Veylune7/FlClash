@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class LockedScriptIdsNotifier extends Notifier<Set<int>> {
+  final _writes = SerialTaskScheduler();
+  Future<Set<int>>? _loadFuture;
+  bool _loaded = false;
+
+  @override
+  Set<int> build() {
+    _loaded = false;
+    _loadFuture = null;
+    unawaited(ensureLoaded());
+    return const <int>{};
+  }
+
+  Future<Set<int>> ensureLoaded() async {
+    if (_loaded) {
+      return state;
+    }
+    return _loadFuture ??= _load();
+  }
+
+  Future<Set<int>> _load() async {
+    final stored = await preferences.getLockedScriptIds();
+    if (!ref.mounted) {
+      return stored;
+    }
+    final next = Set<int>.unmodifiable(stored);
+    _loaded = true;
+    state = next;
+    return next;
+  }
+
+  Future<bool> isLocked(int scriptId) async {
+    final ids = await ensureLoaded();
+    return ids.contains(scriptId);
+  }
+
+  Future<void> setLocked(int scriptId, {required bool locked}) {
+    return _writes.run(() async {
+      final current = await ensureLoaded();
+      if (!ref.mounted) {
+        return;
+      }
+      if (current.contains(scriptId) == locked) {
+        return;
+      }
+      final next = Set<int>.from(current);
+      if (locked) {
+        next.add(scriptId);
+      } else {
+        next.remove(scriptId);
+      }
+      final unmodifiable = Set<int>.unmodifiable(next);
+      state = unmodifiable;
+      await preferences.saveLockedScriptIds(unmodifiable);
+    });
+  }
+
+  Future<bool> toggle(int scriptId) async {
+    var nextLocked = false;
+    await _writes.run(() async {
+      final current = await ensureLoaded();
+      nextLocked = !current.contains(scriptId);
+      if (!ref.mounted) {
+        return;
+      }
+      final next = Set<int>.from(current);
+      if (nextLocked) {
+        next.add(scriptId);
+      } else {
+        next.remove(scriptId);
+      }
+      final unmodifiable = Set<int>.unmodifiable(next);
+      state = unmodifiable;
+      await preferences.saveLockedScriptIds(unmodifiable);
+    });
+    return nextLocked;
+  }
+
+  Future<void> remove(int scriptId) => setLocked(scriptId, locked: false);
+}
+
+final lockedScriptIdsProvider =
+    NotifierProvider<LockedScriptIdsNotifier, Set<int>>(
+      LockedScriptIdsNotifier.new,
+    );

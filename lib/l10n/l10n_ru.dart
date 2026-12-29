@@ -5422,4 +5422,54 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => 'Не создан';
+
+  @override
+  String get proxyConfigInfo => 'Сведения о конфигурации';
+
+  @override
+  String get proxyPurityCheck => 'Проверка чистоты IP';
+
+  @override
+  String get proxyConnectivityCheck => 'Проверка доступности';
+
+  @override
+  String get proxyShareLink => 'Ссылка для передачи';
+
+  @override
+  String get proxyShareLinkUnavailable =>
+      'Для этого узла нет ссылки для передачи';
+
+  @override
+  String get proxyConfigUnavailable => 'Не удалось прочитать конфигурацию узла';
+
+  @override
+  String get proxyConfigTapToCopy => 'Нажмите на ссылку, чтобы скопировать';
+
+  @override
+  String get proxyOutboundIpFailed => 'Не удалось определить исходящий IP узла';
+
+  @override
+  String get ipInfoTitle => 'Сведения об IP';
+
+  @override
+  String get ipInfoRegion => 'Страна/регион';
+
+  @override
+  String get ipInfoCity => 'Город';
+
+  @override
+  String get ipInfoIsp => 'Провайдер';
+
+  @override
+  String get ipInfoUnavailable => 'Недоступно';
+
+  @override
+  String get ipInfoLocal =>
+      'Локальный или зарезервированный адрес не проверяется';
+
+  @override
+  String get ipInfoFailed => 'Запрос не удался, показаны известные данные';
+
+  @override
+  String get ipInfoCopyEndpoint => 'Копировать адрес';
 }

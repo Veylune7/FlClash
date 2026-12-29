@@ -1564,5 +1564,21 @@
   "certificate": "証明書",
   "mitmNoCertificateTip": "HTTPS の復号には、FlClash がこの端末で生成するルート証明書が必要です。",
   "generate": "生成",
-  "mitmTrustNotGenerated": "未生成"
+  "mitmTrustNotGenerated": "未生成",
+  "proxyConfigInfo": "設定情報",
+  "proxyPurityCheck": "IP 品質チェック",
+  "proxyConnectivityCheck": "接続テスト",
+  "proxyShareLink": "共有リンク",
+  "proxyShareLinkUnavailable": "このノードの共有リンクは作成できません",
+  "proxyConfigUnavailable": "このノードの設定を読み取れません",
+  "proxyConfigTapToCopy": "共有リンクをタップしてコピー",
+  "proxyOutboundIpFailed": "このノードの出口 IP を取得できません",
+  "ipInfoTitle": "IP 情報",
+  "ipInfoRegion": "国/地域",
+  "ipInfoCity": "都市",
+  "ipInfoIsp": "プロバイダー",
+  "ipInfoUnavailable": "取得できません",
+  "ipInfoLocal": "ローカルまたは予約済みアドレスのため照会しません",
+  "ipInfoFailed": "オンライン照会に失敗したため既知の情報のみ表示します",
+  "ipInfoCopyEndpoint": "アドレスをコピー"
 }

@@ -5173,4 +5173,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => '未生成';
+
+  @override
+  String get proxyConfigInfo => '設定情報';
+
+  @override
+  String get proxyPurityCheck => 'IP 品質チェック';
+
+  @override
+  String get proxyConnectivityCheck => '接続テスト';
+
+  @override
+  String get proxyShareLink => '共有リンク';
+
+  @override
+  String get proxyShareLinkUnavailable => 'このノードの共有リンクは作成できません';
+
+  @override
+  String get proxyConfigUnavailable => 'このノードの設定を読み取れません';
+
+  @override
+  String get proxyConfigTapToCopy => '共有リンクをタップしてコピー';
+
+  @override
+  String get proxyOutboundIpFailed => 'このノードの出口 IP を取得できません';
+
+  @override
+  String get ipInfoTitle => 'IP 情報';
+
+  @override
+  String get ipInfoRegion => '国/地域';
+
+  @override
+  String get ipInfoCity => '都市';
+
+  @override
+  String get ipInfoIsp => 'プロバイダー';
+
+  @override
+  String get ipInfoUnavailable => '取得できません';
+
+  @override
+  String get ipInfoLocal => 'ローカルまたは予約済みアドレスのため照会しません';
+
+  @override
+  String get ipInfoFailed => 'オンライン照会に失敗したため既知の情報のみ表示します';
+
+  @override
+  String get ipInfoCopyEndpoint => 'アドレスをコピー';
 }

@@ -187,6 +187,38 @@ class Preferences {
     await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
   }
 
+  Future<Set<int>> getLockedScriptIds() async {
+    try {
+      final sharedPreferencesIns = await _store.value;
+      final raw = sharedPreferencesIns?.getStringList(lockedScriptIdsKey);
+      if (raw == null) {
+        return {};
+      }
+      final ids = <int>{};
+      for (final item in raw) {
+        final id = int.tryParse(item);
+        if (id != null) {
+          ids.add(id);
+        }
+      }
+      return ids;
+    } catch (e) {
+      commonPrint.log(
+        'getLockedScriptIds error ${e.toString()}',
+        logLevel: LogLevel.warning,
+      );
+      return {};
+    }
+  }
+
+  Future<void> saveLockedScriptIds(Set<int> ids) async {
+    final sharedPreferencesIns = await _store.value;
+    final sorted = ids.toList()..sort();
+    await sharedPreferencesIns?.setStringList(lockedScriptIdsKey, [
+      for (final id in sorted) id.toString(),
+    ]);
+  }
+
   Future<void> clearPreferences() async {
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.clear();

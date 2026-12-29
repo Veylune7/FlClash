@@ -5125,4 +5125,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => '未生成';
+
+  @override
+  String get proxyConfigInfo => '配置信息';
+
+  @override
+  String get proxyPurityCheck => '纯净度检测';
+
+  @override
+  String get proxyConnectivityCheck => '连通性测试';
+
+  @override
+  String get proxyShareLink => '分享链接';
+
+  @override
+  String get proxyShareLinkUnavailable => '该节点暂不支持生成分享链接';
+
+  @override
+  String get proxyConfigUnavailable => '无法读取该节点的配置';
+
+  @override
+  String get proxyConfigTapToCopy => '点击分享链接可复制';
+
+  @override
+  String get proxyOutboundIpFailed => '无法获取该节点的出口 IP';
+
+  @override
+  String get ipInfoTitle => 'IP 信息';
+
+  @override
+  String get ipInfoRegion => '国家/地区';
+
+  @override
+  String get ipInfoCity => '城市';
+
+  @override
+  String get ipInfoIsp => '运营商';
+
+  @override
+  String get ipInfoUnavailable => '暂不可用';
+
+  @override
+  String get ipInfoLocal => '本地或保留地址，不进行在线查询';
+
+  @override
+  String get ipInfoFailed => '在线查询失败，仅显示已知信息';
+
+  @override
+  String get ipInfoCopyEndpoint => '复制地址';
 }

@@ -9,6 +9,12 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config_info_sheet.dart';
+import 'connectivity_sheet.dart';
+import 'inspect_sheet.dart';
+import 'multiplier_badge.dart';
+import 'purity_sheet.dart';
+
 void selectGroupProxy(
   WidgetRef ref, {
   required String groupName,
@@ -41,6 +47,10 @@ bool _isAddableToLocal(Proxy proxy, {required bool isCustomProfile}) {
       GroupTypeExtension.getGroupType(proxy.type) == null;
 }
 
+bool _isNode(Proxy proxy) =>
+    !reservedCustomProxyNames.contains(proxy.name) &&
+    GroupTypeExtension.getGroupType(proxy.type) == null;
+
 class ProxyCard extends ConsumerWidget {
   final String groupName;
   final Proxy proxy;
@@ -59,12 +69,12 @@ class ProxyCard extends ConsumerWidget {
 
   Measure get measure => globalState.measure;
 
-  Widget _buildProxyNameText(BuildContext context) {
+  Widget _buildProxyNameText(BuildContext context, String title) {
     if (type == ProxyCardType.compact) {
       return SizedBox(
         height: measure.textHeight(AppTextStyle.subheadline) * 1,
         child: EmojiText(
-          proxy.name,
+          title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyle.subheadline.of(context),
@@ -74,7 +84,7 @@ class ProxyCard extends ConsumerWidget {
       return SizedBox(
         height: measure.textHeight(AppTextStyle.subheadline) * 2,
         child: EmojiText(
-          proxy.name,
+          title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyle.subheadline.of(context),
@@ -126,6 +136,32 @@ class ProxyCard extends ConsumerWidget {
           label: appLocalizations.addToLocalProxies,
           onPressed: () => _handleAddToLocalProxies(ref),
         ),
+      if (_isNode(proxy)) ...[
+        PopupMenuItem(
+          glyph: AppGlyphs.info,
+          label: appLocalizations.proxyConfigInfo,
+          onPressed: () => ProxyInspectSheet.show(
+            context,
+            ProxyConfigInfoSheet(proxyName: proxy.name),
+          ),
+        ),
+        PopupMenuItem(
+          glyph: AppGlyphs.verified,
+          label: appLocalizations.proxyPurityCheck,
+          onPressed: () => ProxyInspectSheet.show(
+            context,
+            ProxyPuritySheet(proxyName: proxy.name),
+          ),
+        ),
+        PopupMenuItem(
+          glyph: AppGlyphs.radar,
+          label: appLocalizations.proxyConnectivityCheck,
+          onPressed: () => ProxyInspectSheet.show(
+            context,
+            ProxyConnectivitySheet(proxyName: proxy.name),
+          ),
+        ),
+      ],
     ];
   }
 
@@ -138,7 +174,10 @@ class ProxyCard extends ConsumerWidget {
       testUrl: testUrl,
       alignment: isLoose ? Alignment.centerLeft : Alignment.centerRight,
     );
-    final proxyNameText = _buildProxyNameText(context);
+    final name = _isNode(proxy)
+        ? proxyTitleOf(proxy.name)
+        : (badge: null, title: proxy.name);
+    final proxyNameText = _buildProxyNameText(context, name.title);
     final typeStyle = AppTextStyle.footnote
         .of(context)
         .copyWith(
@@ -214,6 +253,11 @@ class ProxyCard extends ConsumerWidget {
                   spacing: 4,
                   children: [
                     Expanded(child: proxyNameText),
+                    if (name.badge case final multiplier?)
+                      ProxyMultiplierBadge(
+                        multiplier: multiplier,
+                        height: measure.textHeight(AppTextStyle.subheadline),
+                      ),
                     if (pinned)
                       SelectionBadge(glyph: Glyphs.pin, tonal: !inUse)
                     else if (inUse)

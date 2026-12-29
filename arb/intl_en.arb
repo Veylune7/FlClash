@@ -1769,5 +1769,21 @@
   "certificate": "Certificate",
   "mitmNoCertificateTip": "Decrypting HTTPS needs a root certificate that FlClash generates on this device.",
   "generate": "Generate",
-  "mitmTrustNotGenerated": "Not generated"
+  "mitmTrustNotGenerated": "Not generated",
+  "proxyConfigInfo": "Configuration info",
+  "proxyPurityCheck": "IP purity check",
+  "proxyConnectivityCheck": "Connectivity test",
+  "proxyShareLink": "Share link",
+  "proxyShareLinkUnavailable": "No share link is available for this node",
+  "proxyConfigUnavailable": "The configuration of this node could not be read",
+  "proxyConfigTapToCopy": "Tap the share link to copy it",
+  "proxyOutboundIpFailed": "The outbound IP of this node could not be found",
+  "ipInfoTitle": "IP info",
+  "ipInfoRegion": "Country/Region",
+  "ipInfoCity": "City",
+  "ipInfoIsp": "ISP",
+  "ipInfoUnavailable": "Not available",
+  "ipInfoLocal": "Local or reserved address, not looked up online",
+  "ipInfoFailed": "Online lookup failed, showing what is known",
+  "ipInfoCopyEndpoint": "Copy address"
 }

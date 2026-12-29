@@ -59,11 +59,12 @@ class ResourcesAction extends _$ResourcesAction {
       }
     }
 
-    final (iconSets, scripts, providers, modules) = await (
+    final (iconSets, scripts, providers, modules, lockedScripts) = await (
       database.iconSetsDao.query().get(),
       database.scriptsDao.query().get(),
       database.clashProvidersDao.query().get(),
       database.mitmModulesDao.query().get(),
+      ref.read(lockedScriptIdsProvider.notifier).ensureLoaded(),
     ).wait;
     await Future.wait([
       for (final geoResource in GeoResource.values)
@@ -90,7 +91,7 @@ class ResourcesAction extends _$ResourcesAction {
             () => updateRuleProvider(provider),
           ),
       for (final script in scripts)
-        if (script.url != null)
+        if (script.url != null && !lockedScripts.contains(script.id))
           update(
             script.updatingKey,
             script.label,
@@ -163,8 +164,14 @@ class ResourcesAction extends _$ResourcesAction {
         }
       }
       final scripts = ref.read(scriptsActionProvider.notifier);
+      final lockedScripts = await ref
+          .read(lockedScriptIdsProvider.notifier)
+          .ensureLoaded();
       for (final id
           in await database.scriptsDao.query().map((s) => s.id).get()) {
+        if (lockedScripts.contains(id)) {
+          continue;
+        }
         final script = await database.scriptsDao.get(id).getSingleOrNull();
         if (script?.url != null && _isDue(script!.lastUpdateTime)) {
           yield (script.label, () => scripts.updateScript(script));

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'custom_proxy_edit.dart';
 import 'custom_proxy_share_links.dart';
+import 'single_node_intake.dart';
 
 class CustomProxiesView extends ConsumerStatefulWidget {
   const CustomProxiesView({super.key});
@@ -339,6 +340,13 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
             ListEditorAddAction(
               onAdd: _handleAddOrUpdate,
               onQuickEdit: _handleQuickEdit,
+              menuItems: [
+                PopupMenuItem(
+                  glyph: AppGlyphs.link,
+                  label: '单节点入库 / 落地',
+                  onPressed: () => unawaited(pushSingleNodeIntake(context)),
+                ),
+              ],
             ),
         ],
         selectionActions: _buildSelectionActions(

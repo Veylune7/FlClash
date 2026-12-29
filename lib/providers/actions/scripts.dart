@@ -37,6 +37,8 @@ class ScriptsAction extends _$ScriptsAction {
       await file.safeDelete();
     });
     if (!ref.mounted) return;
+    await ref.read(lockedScriptIdsProvider.notifier).remove(id);
+    if (!ref.mounted) return;
     final inUse = ref.read(currentProfileProvider)?.scriptId == id;
     ref
         .read(profilesProvider.notifier)
@@ -51,22 +53,68 @@ class ScriptsAction extends _$ScriptsAction {
       .read(setupActionProvider.notifier)
       .applyProfileDebounce(silence: true);
 
-  Future<void> updateScript(Script script) => changeUrl(script, script.url!);
+  Future<bool> updateScript(
+    Script script, {
+    void Function()? onCustomProxyConfigsPreserved,
+  }) => changeUrl(
+    script,
+    script.url!,
+    onCustomProxyConfigsPreserved: onCustomProxyConfigsPreserved,
+  );
 
   /// False when [script] was deleted, moved or edited during the download.
-  Future<bool> changeUrl(Script script, String url) async {
+  Future<bool> changeUrl(
+    Script script,
+    String url, {
+    void Function()? onCustomProxyConfigsPreserved,
+  }) async {
     final keys = ref.read(updatingKeysProvider.notifier);
     final operation = keys.start(script.updatingKey);
     try {
       final response = await request.getTextResponseForUrl(url);
-      return await _writes.run(
-        () async =>
-            ref.mounted &&
-            keys.isActive(script.updatingKey, operation) &&
-            await _publish(script, response.data ?? '', url: url),
-      );
+      return await _writes.run(() async {
+        if (!ref.mounted || !keys.isActive(script.updatingKey, operation)) {
+          return false;
+        }
+        final remoteText = response.data ?? '';
+        final merged = await _mergeLocalCustomProxyConfigs(script, remoteText);
+        final saved = await _publish(script, merged.content, url: url);
+        if (saved && merged.preserved) {
+          commonPrint.log(
+            'Preserved local customProxyConfigs while updating script '
+            '${script.label}',
+          );
+          onCustomProxyConfigsPreserved?.call();
+        }
+        return saved;
+      });
     } finally {
       keys.stop(script.updatingKey, operation);
+    }
+  }
+
+  Future<CustomProxyConfigsMergeResult> _mergeLocalCustomProxyConfigs(
+    Script script,
+    String remoteText,
+  ) async {
+    try {
+      final file = File(await script.path);
+      if (!await file.exists()) {
+        return CustomProxyConfigsMergeResult(
+          content: remoteText,
+          preserved: false,
+        );
+      }
+      final localText = await file.readAsString();
+      return preserveCustomProxyConfigs(
+        local: localText,
+        remote: remoteText,
+      );
+    } catch (_) {
+      return CustomProxyConfigsMergeResult(
+        content: remoteText,
+        preserved: false,
+      );
     }
   }
 

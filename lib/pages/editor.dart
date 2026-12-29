@@ -104,6 +104,8 @@ class EditorPage extends ConsumerStatefulWidget {
   onPop;
   final bool? readOnly;
   final EditorSchema schema;
+  final List<IconButtonData> Function(BuildContext context, WidgetRef ref)?
+  extraIconActionsBuilder;
 
   const EditorPage({
     super.key,
@@ -118,6 +120,7 @@ class EditorPage extends ConsumerStatefulWidget {
     this.readOnly,
     this.language = Language.yaml,
     this.schema = EditorSchema.config,
+    this.extraIconActionsBuilder,
   }) : assert(content == null || load == null);
 
   @override
@@ -435,6 +438,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
                   enabled: widget.titleEditable && !_saving,
                 ),
                 iconActions: [
+                  if (widget.extraIconActionsBuilder case final builder?)
+                    ...builder(context, ref),
                   IconButtonData(
                     glyph: AppGlyphs.search,
                     tooltip: appLocalizations.search,

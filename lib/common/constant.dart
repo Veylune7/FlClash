@@ -146,7 +146,11 @@ const systemDnsRecordKey = 'system_dns_record';
 const bootRecordKey = 'boot_record';
 const sharedStateKey = 'sharedState';
 const hostCredentialKey = 'host_credential';
-const repository = 'concord-net/FlClash';
+const lockedScriptIdsKey = 'locked_script_ids';
+const repository = String.fromEnvironment(
+  'APP_UPDATE_REPOSITORY',
+  defaultValue: 'Veylune7/FlClash',
+);
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;
 const defaultTestUrl = 'https://www.gstatic.com/generate_204';

@@ -41,6 +41,7 @@ export 'proxy.dart';
 export 'proxy_index.dart';
 export 'recipe.dart';
 export 'request.dart';
+export 'script_custom_proxies.dart';
 export 'search.dart';
 export 'snowflake.dart';
 export 'string.dart';

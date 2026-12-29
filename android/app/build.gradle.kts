@@ -13,14 +13,29 @@ val localProperties = Properties().apply {
     }
 }
 
-val releaseStoreFile = file("keystore.jks")
-val releaseStorePassword = localProperties.getProperty("storePassword")
-val releaseKeyAlias = localProperties.getProperty("keyAlias")
-val releaseKeyPassword = localProperties.getProperty("keyPassword")
+fun nonBlank(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile =
+    nonBlank(System.getenv("KEYSTORE_PATH"))?.let { file(it) } ?: file("keystore.jks")
+val releaseStorePassword =
+    nonBlank(System.getenv("KEYSTORE_PASSWORD")) ?: nonBlank(localProperties.getProperty("storePassword"))
+val releaseKeyAlias =
+    nonBlank(System.getenv("KEY_ALIAS")) ?: nonBlank(localProperties.getProperty("keyAlias"))
+val releaseKeyPassword =
+    nonBlank(System.getenv("KEY_PASSWORD")) ?: nonBlank(localProperties.getProperty("keyPassword"))
 val hasReleaseSigning = releaseStoreFile.exists() &&
     releaseStorePassword != null &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null
+val requireReleaseSigning =
+    System.getenv("REQUIRE_RELEASE_SIGNING").equals("true", ignoreCase = true)
+if (requireReleaseSigning && !hasReleaseSigning) {
+    throw org.gradle.api.GradleException(
+        "REQUIRE_RELEASE_SIGNING=true but release signing credentials " +
+            "(KEYSTORE_PATH/KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD) are incomplete " +
+            "or keystore file is missing.",
+    )
+}
 
 android {
     namespace = "com.follow.clash"
@@ -33,7 +48,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.follow.clash"
+        applicationId = "com.follow.clash.fork"
         minSdk = flutter.minSdkVersion
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode

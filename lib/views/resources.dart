@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/script_lock.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -268,21 +269,25 @@ class _ResourceItem extends StatelessWidget {
   final String title;
   final String? url;
   final String? chip;
+  final bool chipEmphasized;
   final DateTime? lastUpdateTime;
   final bool pending;
   final bool isUpdating;
   final Future<void> Function() onSync;
   final VoidCallback? onEdit;
+  final List<PopupMenuItem> extraMenuItems;
 
   const _ResourceItem({
     required this.title,
     required this.url,
     required this.chip,
+    this.chipEmphasized = false,
     required this.lastUpdateTime,
     this.pending = false,
     required this.isUpdating,
     required this.onSync,
     this.onEdit,
+    this.extraMenuItems = const [],
   });
 
   Future<void> _copyLink(BuildContext context, String url) async {
@@ -313,6 +318,7 @@ class _ResourceItem extends StatelessWidget {
           label: appLocalizations.edit,
           onPressed: onEdit,
         ),
+      ...extraMenuItems,
       if (url != null)
         PopupMenuItem(
           glyph: AppGlyphs.copy,
@@ -340,8 +346,12 @@ class _ResourceItem extends StatelessWidget {
           : TonalChip(
               key: const ValueKey('chip'),
               label: chip,
-              color: context.raisedSurfaceLevel.colorOf(colorScheme),
-              foregroundColor: colorScheme.onSurfaceVariant,
+              color: chipEmphasized
+                  ? colorScheme.primaryContainer
+                  : context.raisedSurfaceLevel.colorOf(colorScheme),
+              foregroundColor: chipEmphasized
+                  ? colorScheme.onPrimaryContainer
+                  : colorScheme.onSurfaceVariant,
             ),
     );
   }
@@ -607,9 +617,47 @@ class _ScriptItem extends ConsumerWidget {
 
   const _ScriptItem(this.script, {required this.preloaded, super.key});
 
+  Future<void> _toggleLock(WidgetRef ref) async {
+    final locked = await ref
+        .read(lockedScriptIdsProvider.notifier)
+        .toggle(script.id);
+    dialogs.showBanner(
+      locked ? '已锁定脚本，将跳过全部更新与自动更新' : '已解锁脚本，将参与全部更新与自动更新',
+    );
+  }
+
+  Future<void> _syncScript(WidgetRef ref, {required bool isLocked}) async {
+    if (isLocked) {
+      final confirmed = await dialogs.showMessage(
+        title: '脚本已锁定',
+        message: TextSpan(
+          text: '「${script.label}」当前已锁定，不会随全部更新或自动更新刷新。是否仍要手动从远程更新？',
+        ),
+        confirmText: '继续更新',
+      );
+      if (confirmed != true) {
+        return;
+      }
+    }
+    await ref
+        .read(scriptsActionProvider.notifier)
+        .updateScript(
+          script,
+          onCustomProxyConfigsPreserved: () {
+            dialogs.showBanner(
+              '已更新，并保留本地 customProxyConfigs 配置',
+              level: BannerLevel.success,
+            );
+          },
+        );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isUpdating = ref.watch(isUpdatingProvider(script.updatingKey));
+    final isLocked = ref.watch(
+      lockedScriptIdsProvider.select((ids) => ids.contains(script.id)),
+    );
     return _FileInfoBuilder(
       source: script,
       updatingKey: script.updatingKey,
@@ -618,11 +666,19 @@ class _ScriptItem extends ConsumerWidget {
       builder: (context, fileInfo, _) => _ResourceItem(
         title: script.label,
         url: script.url,
-        chip: fileInfo?.size.traffic.show,
+        chip: isLocked ? '已锁定' : fileInfo?.size.traffic.show,
+        chipEmphasized: isLocked,
         lastUpdateTime: script.lastUpdateTime,
         isUpdating: isUpdating,
-        onSync: () =>
-            ref.read(scriptsActionProvider.notifier).updateScript(script),
+        extraMenuItems: [
+          PopupMenuItem(
+            glyph: isLocked ? AppGlyphs.lockOpen : AppGlyphs.lock,
+            label: isLocked ? '解锁脚本' : '锁定脚本',
+            subtitle: isLocked ? '恢复参与全部更新与自动更新' : '跳过全部更新与自动更新',
+            onPressed: () => unawaited(_toggleLock(ref)),
+          ),
+        ],
+        onSync: () => _syncScript(ref, isLocked: isLocked),
       ),
     );
   }

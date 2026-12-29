@@ -5418,4 +5418,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => 'Not generated';
+
+  @override
+  String get proxyConfigInfo => 'Configuration info';
+
+  @override
+  String get proxyPurityCheck => 'IP purity check';
+
+  @override
+  String get proxyConnectivityCheck => 'Connectivity test';
+
+  @override
+  String get proxyShareLink => 'Share link';
+
+  @override
+  String get proxyShareLinkUnavailable =>
+      'No share link is available for this node';
+
+  @override
+  String get proxyConfigUnavailable =>
+      'The configuration of this node could not be read';
+
+  @override
+  String get proxyConfigTapToCopy => 'Tap the share link to copy it';
+
+  @override
+  String get proxyOutboundIpFailed =>
+      'The outbound IP of this node could not be found';
+
+  @override
+  String get ipInfoTitle => 'IP info';
+
+  @override
+  String get ipInfoRegion => 'Country/Region';
+
+  @override
+  String get ipInfoCity => 'City';
+
+  @override
+  String get ipInfoIsp => 'ISP';
+
+  @override
+  String get ipInfoUnavailable => 'Not available';
+
+  @override
+  String get ipInfoLocal => 'Local or reserved address, not looked up online';
+
+  @override
+  String get ipInfoFailed => 'Online lookup failed, showing what is known';
+
+  @override
+  String get ipInfoCopyEndpoint => 'Copy address';
 }

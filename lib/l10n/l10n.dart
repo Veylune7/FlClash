@@ -9500,6 +9500,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not generated'**
   String get mitmTrustNotGenerated;
+
+  /// No description provided for @proxyConfigInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration info'**
+  String get proxyConfigInfo;
+
+  /// No description provided for @proxyPurityCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'IP purity check'**
+  String get proxyPurityCheck;
+
+  /// No description provided for @proxyConnectivityCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Connectivity test'**
+  String get proxyConnectivityCheck;
+
+  /// No description provided for @proxyShareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link'**
+  String get proxyShareLink;
+
+  /// No description provided for @proxyShareLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No share link is available for this node'**
+  String get proxyShareLinkUnavailable;
+
+  /// No description provided for @proxyConfigUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The configuration of this node could not be read'**
+  String get proxyConfigUnavailable;
+
+  /// No description provided for @proxyConfigTapToCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the share link to copy it'**
+  String get proxyConfigTapToCopy;
+
+  /// No description provided for @proxyOutboundIpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The outbound IP of this node could not be found'**
+  String get proxyOutboundIpFailed;
+
+  /// No description provided for @ipInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'IP info'**
+  String get ipInfoTitle;
+
+  /// No description provided for @ipInfoRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Country/Region'**
+  String get ipInfoRegion;
+
+  /// No description provided for @ipInfoCity.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get ipInfoCity;
+
+  /// No description provided for @ipInfoIsp.
+  ///
+  /// In en, this message translates to:
+  /// **'ISP'**
+  String get ipInfoIsp;
+
+  /// No description provided for @ipInfoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get ipInfoUnavailable;
+
+  /// No description provided for @ipInfoLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local or reserved address, not looked up online'**
+  String get ipInfoLocal;
+
+  /// No description provided for @ipInfoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Online lookup failed, showing what is known'**
+  String get ipInfoFailed;
+
+  /// No description provided for @ipInfoCopyEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy address'**
+  String get ipInfoCopyEndpoint;
 }
 
 class _AppLocalizationsDelegate

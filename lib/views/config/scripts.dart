@@ -8,6 +8,7 @@ import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/script_lock.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -70,13 +71,19 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     );
   }
 
-  List<PopupMenuItem> _buildMenuItems(Script script) {
+  List<PopupMenuItem> _buildMenuItems(Script script, {required bool isLocked}) {
     final appLocalizations = context.appLocalizations;
     return [
       PopupMenuItem(
         glyph: AppGlyphs.edit,
         label: appLocalizations.edit,
         onPressed: () => _handleToEditor(script),
+      ),
+      PopupMenuItem(
+        glyph: isLocked ? AppGlyphs.lockOpen : AppGlyphs.lock,
+        label: isLocked ? '解锁脚本' : '锁定脚本',
+        subtitle: isLocked ? '恢复参与全部更新与自动更新' : '跳过全部更新与自动更新',
+        onPressed: () => unawaited(_handleToggleLock(script)),
       ),
       if (script.url != null) ...[
         PopupMenuItem(
@@ -105,12 +112,18 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       key: ValueKey(script.id),
       index: index,
       child: Consumer(
-        builder: (_, ref, child) => ContextMenuRegion(
-          menuItems: ref.watch(isUpdatingProvider(script.updatingKey))
-              ? null
-              : _buildMenuItems(script),
-          child: child!,
-        ),
+        builder: (_, ref, child) {
+          final isUpdating = ref.watch(isUpdatingProvider(script.updatingKey));
+          final isLocked = ref.watch(
+            lockedScriptIdsProvider.select((ids) => ids.contains(script.id)),
+          );
+          return ContextMenuRegion(
+            menuItems: isUpdating
+                ? null
+                : _buildMenuItems(script, isLocked: isLocked),
+            child: child!,
+          );
+        },
         child: ItemPositionProvider(
           position: ItemPosition.get(index, scripts.length),
           child: DecorationListItem(
@@ -138,6 +151,34 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     );
   }
 
+  Future<void> _handleToggleLock(Script script) async {
+    final locked = await ref
+        .read(lockedScriptIdsProvider.notifier)
+        .toggle(script.id);
+    if (!mounted) {
+      return;
+    }
+    dialogs.showBanner(
+      locked ? '已锁定脚本，将跳过全部更新与自动更新' : '已解锁脚本，将参与全部更新与自动更新',
+    );
+  }
+
+  Future<void> _toggleScriptLockInEditor(WidgetRef ref, int scriptId) async {
+    final locked = await ref
+        .read(lockedScriptIdsProvider.notifier)
+        .toggle(scriptId);
+    dialogs.showBanner(
+      locked ? '已锁定脚本，将跳过全部更新与自动更新' : '已解锁脚本，将参与全部更新与自动更新',
+    );
+  }
+
+  void _notifyCustomProxyConfigsPreserved() {
+    dialogs.showBanner(
+      '已更新，并保留本地 customProxyConfigs 配置',
+      level: BannerLevel.success,
+    );
+  }
+
   Future<void> _handleEditUrl(Script script) async {
     final url = await dialogs.showUrlInput(
       title: context.appLocalizations.url,
@@ -145,7 +186,11 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     );
     if (url == null || url == script.url || !mounted) return;
     final saved = await globalState.safeRun(
-      () => _scriptsAction.changeUrl(script, url),
+      () => _scriptsAction.changeUrl(
+        script,
+        url,
+        onCustomProxyConfigsPreserved: _notifyCustomProxyConfigsPreserved,
+      ),
       title: script.label,
     );
     if (saved == false && mounted) {
@@ -154,8 +199,29 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
   }
 
   Future<void> _handleUpdate(Script script) async {
+    final isLocked = await ref
+        .read(lockedScriptIdsProvider.notifier)
+        .isLocked(script.id);
+    if (!mounted) {
+      return;
+    }
+    if (isLocked) {
+      final confirmed = await dialogs.showMessage(
+        title: '脚本已锁定',
+        message: TextSpan(
+          text: '「${script.label}」当前已锁定，不会随全部更新或自动更新刷新。是否仍要手动从远程更新？',
+        ),
+        confirmText: '继续更新',
+      );
+      if (confirmed != true || !mounted) {
+        return;
+      }
+    }
     await globalState.safeRun(
-      () => _scriptsAction.updateScript(script),
+      () => _scriptsAction.updateScript(
+        script,
+        onCustomProxyConfigsPreserved: _notifyCustomProxyConfigsPreserved,
+      ),
       title: script.label,
     );
   }
@@ -223,6 +289,26 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
           onSave: (title, content) =>
               _handleEditorSave(title, content, script: script),
           language: Language.javaScript,
+          extraIconActionsBuilder: script == null
+              ? null
+              : (_, editorRef) {
+                  final isLocked = editorRef.watch(
+                    lockedScriptIdsProvider.select(
+                      (ids) => ids.contains(script.id),
+                    ),
+                  );
+                  return [
+                    IconButtonData(
+                      glyph: isLocked ? AppGlyphs.lock : AppGlyphs.lockOpen,
+                      tooltip: isLocked ? '解锁脚本' : '锁定脚本',
+                      onPressed: () {
+                        unawaited(
+                          _toggleScriptLockInEditor(editorRef, script.id),
+                        );
+                      },
+                    ),
+                  ];
+                },
           load: () async => script == null
               ? CodeForgeDocument.fromText(scriptTemplate)
               : openEditorFile(await script.path, ifMissing: scriptTemplate),
@@ -328,23 +414,39 @@ class _ScriptTrailing extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isUpdating = ref.watch(isUpdatingProvider(script.updatingKey));
+    final isLocked = ref.watch(
+      lockedScriptIdsProvider.select((ids) => ids.contains(script.id)),
+    );
+    final colorScheme = context.colorScheme;
     // Inset here, not in the row, so the sort handle that replaces it sits flush.
     return Padding(
       padding: EdgeInsetsDirectional.only(end: context.listInsets.trailing),
-      child: AnimatedSwitcher(
-        duration: context.motionDuration(commonDuration),
-        layoutBuilder: (current, previous) => Stack(
-          alignment: AlignmentDirectional.centerEnd,
-          children: [...previous, ?current],
-        ),
-        child: isUpdating
-            ? const ActivityIndicator(key: ValueKey('loading'), size: 24)
-            : LastUpdateTimeText(
-                key: const ValueKey('time'),
-                lastUpdateDate: script.lastUpdateTime,
-                compact: true,
-                style: context.listCaptionStyle,
-              ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          if (isLocked)
+            TonalChip(
+              label: '已锁定',
+              color: colorScheme.primaryContainer,
+              foregroundColor: colorScheme.onPrimaryContainer,
+            ),
+          AnimatedSwitcher(
+            duration: context.motionDuration(commonDuration),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: AlignmentDirectional.centerEnd,
+              children: [...previous, ?current],
+            ),
+            child: isUpdating
+                ? const ActivityIndicator(key: ValueKey('loading'), size: 24)
+                : LastUpdateTimeText(
+                    key: const ValueKey('time'),
+                    lastUpdateDate: script.lastUpdateTime,
+                    compact: true,
+                    style: context.listCaptionStyle,
+                  ),
+          ),
+        ],
       ),
     );
   }

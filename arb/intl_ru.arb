@@ -1564,5 +1564,21 @@
   "certificate": "Сертификат",
   "mitmNoCertificateTip": "Для расшифровки HTTPS нужен корневой сертификат, который FlClash создаёт на этом устройстве.",
   "generate": "Создать",
-  "mitmTrustNotGenerated": "Не создан"
+  "mitmTrustNotGenerated": "Не создан",
+  "proxyConfigInfo": "Сведения о конфигурации",
+  "proxyPurityCheck": "Проверка чистоты IP",
+  "proxyConnectivityCheck": "Проверка доступности",
+  "proxyShareLink": "Ссылка для передачи",
+  "proxyShareLinkUnavailable": "Для этого узла нет ссылки для передачи",
+  "proxyConfigUnavailable": "Не удалось прочитать конфигурацию узла",
+  "proxyConfigTapToCopy": "Нажмите на ссылку, чтобы скопировать",
+  "proxyOutboundIpFailed": "Не удалось определить исходящий IP узла",
+  "ipInfoTitle": "Сведения об IP",
+  "ipInfoRegion": "Страна/регион",
+  "ipInfoCity": "Город",
+  "ipInfoIsp": "Провайдер",
+  "ipInfoUnavailable": "Недоступно",
+  "ipInfoLocal": "Локальный или зарезервированный адрес не проверяется",
+  "ipInfoFailed": "Запрос не удался, показаны известные данные",
+  "ipInfoCopyEndpoint": "Копировать адрес"
 }

@@ -20,9 +20,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dialers.dart';
+import 'export_yaml.dart';
 import 'groups.dart';
 import 'providers.dart';
 import 'rules.dart';
+import 'single_node_intake.dart';
+import 'template_generator.dart';
 
 void showCustomProfileSheet(BuildContext context, int profileId) {
   showNestedSheet<void>(
@@ -235,6 +238,27 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
     }
   }
 
+  void _handleExportYaml() {
+    final profile = ref.read(profileProvider(widget.profileId));
+    if (profile != null) {
+      unawaited(exportCustomProfileYaml(context, ref, profile));
+    }
+  }
+
+  void _handleSingleNodeIntake() {
+    unawaited(pushSingleNodeIntake(context, initialProfileId: widget.profileId));
+  }
+
+  void _handleGenerateTemplate() {
+    unawaited(
+      pushStandardTemplateGenerator(
+        context,
+        profileId: widget.profileId,
+        isEmpty: _isEmpty,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
@@ -277,6 +301,11 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
               label: appLocalizations.runtimeConfig,
               onPressed: _handlePreview,
             ),
+            PopupMenuItem(
+              glyph: AppGlyphs.export,
+              label: '导出 YAML',
+              onPressed: _handleExportYaml,
+            ),
           ],
           isLoading: _importing,
           actions: [
@@ -288,6 +317,12 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
               popupBuilder: (_) => PopupMenu(
                 items: [
                   PopupMenuItem(
+                    glyph: AppGlyphs.sparkle,
+                    label: '从标准模板生成',
+                    onPressed: _handleGenerateTemplate,
+                  ),
+                  PopupMenuItem(
+                    section: const PopupMenuSection(),
                     glyph: AppGlyphs.cloudDownload,
                     label: appLocalizations.importUrl,
                     onPressed: _handleImportFromUrl,
@@ -296,6 +331,12 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
                     glyph: AppGlyphs.importFile,
                     label: appLocalizations.importFile,
                     onPressed: _handleImportFromFile,
+                  ),
+                  PopupMenuItem(
+                    section: const PopupMenuSection(),
+                    glyph: AppGlyphs.link,
+                    label: '添加单节点 / 落地',
+                    onPressed: _handleSingleNodeIntake,
                   ),
                 ],
               ),

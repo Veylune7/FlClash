@@ -5473,4 +5473,55 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => 'No generado';
+
+  @override
+  String get proxyConfigInfo => 'Información de configuración';
+
+  @override
+  String get proxyPurityCheck => 'Comprobar pureza de IP';
+
+  @override
+  String get proxyConnectivityCheck => 'Prueba de conectividad';
+
+  @override
+  String get proxyShareLink => 'Enlace para compartir';
+
+  @override
+  String get proxyShareLinkUnavailable => 'No hay enlace para este nodo';
+
+  @override
+  String get proxyConfigUnavailable =>
+      'No se pudo leer la configuración del nodo';
+
+  @override
+  String get proxyConfigTapToCopy => 'Toca el enlace para copiarlo';
+
+  @override
+  String get proxyOutboundIpFailed =>
+      'No se pudo obtener la IP de salida del nodo';
+
+  @override
+  String get ipInfoTitle => 'Información de IP';
+
+  @override
+  String get ipInfoRegion => 'País/región';
+
+  @override
+  String get ipInfoCity => 'Ciudad';
+
+  @override
+  String get ipInfoIsp => 'Operador';
+
+  @override
+  String get ipInfoUnavailable => 'No disponible';
+
+  @override
+  String get ipInfoLocal =>
+      'Dirección local o reservada, no se consulta en línea';
+
+  @override
+  String get ipInfoFailed => 'Falló la consulta, se muestra lo conocido';
+
+  @override
+  String get ipInfoCopyEndpoint => 'Copiar dirección';
 }

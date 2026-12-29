@@ -1564,5 +1564,21 @@
   "certificate": "证书",
   "mitmNoCertificateTip": "解密 HTTPS 需要 FlClash 在本机生成的根证书。",
   "generate": "生成",
-  "mitmTrustNotGenerated": "未生成"
+  "mitmTrustNotGenerated": "未生成",
+  "proxyConfigInfo": "配置信息",
+  "proxyPurityCheck": "纯净度检测",
+  "proxyConnectivityCheck": "连通性测试",
+  "proxyShareLink": "分享链接",
+  "proxyShareLinkUnavailable": "该节点暂不支持生成分享链接",
+  "proxyConfigUnavailable": "无法读取该节点的配置",
+  "proxyConfigTapToCopy": "点击分享链接可复制",
+  "proxyOutboundIpFailed": "无法获取该节点的出口 IP",
+  "ipInfoTitle": "IP 信息",
+  "ipInfoRegion": "国家/地区",
+  "ipInfoCity": "城市",
+  "ipInfoIsp": "运营商",
+  "ipInfoUnavailable": "暂不可用",
+  "ipInfoLocal": "本地或保留地址，不进行在线查询",
+  "ipInfoFailed": "在线查询失败，仅显示已知信息",
+  "ipInfoCopyEndpoint": "复制地址"
 }

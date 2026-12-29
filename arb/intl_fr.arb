@@ -1564,5 +1564,21 @@
   "certificate": "Certificat",
   "mitmNoCertificateTip": "Le déchiffrement HTTPS nécessite un certificat racine que FlClash génère sur cet appareil.",
   "generate": "Générer",
-  "mitmTrustNotGenerated": "Non généré"
+  "mitmTrustNotGenerated": "Non généré",
+  "proxyConfigInfo": "Infos de configuration",
+  "proxyPurityCheck": "Vérifier la pureté IP",
+  "proxyConnectivityCheck": "Test de connectivité",
+  "proxyShareLink": "Lien de partage",
+  "proxyShareLinkUnavailable": "Aucun lien de partage pour ce nœud",
+  "proxyConfigUnavailable": "Impossible de lire la configuration du nœud",
+  "proxyConfigTapToCopy": "Touchez le lien pour le copier",
+  "proxyOutboundIpFailed": "Impossible de trouver l’IP sortante du nœud",
+  "ipInfoTitle": "Infos IP",
+  "ipInfoRegion": "Pays/région",
+  "ipInfoCity": "Ville",
+  "ipInfoIsp": "Opérateur",
+  "ipInfoUnavailable": "Non disponible",
+  "ipInfoLocal": "Adresse locale ou réservée, non recherchée en ligne",
+  "ipInfoFailed": "Échec de la recherche, seules les infos connues sont affichées",
+  "ipInfoCopyEndpoint": "Copier l’adresse"
 }

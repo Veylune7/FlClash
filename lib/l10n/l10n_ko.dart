@@ -5260,4 +5260,52 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mitmTrustNotGenerated => '생성되지 않음';
+
+  @override
+  String get proxyConfigInfo => '구성 정보';
+
+  @override
+  String get proxyPurityCheck => 'IP 품질 검사';
+
+  @override
+  String get proxyConnectivityCheck => '연결 테스트';
+
+  @override
+  String get proxyShareLink => '공유 링크';
+
+  @override
+  String get proxyShareLinkUnavailable => '이 노드의 공유 링크를 만들 수 없습니다';
+
+  @override
+  String get proxyConfigUnavailable => '이 노드의 구성을 읽을 수 없습니다';
+
+  @override
+  String get proxyConfigTapToCopy => '공유 링크를 누르면 복사됩니다';
+
+  @override
+  String get proxyOutboundIpFailed => '이 노드의 출구 IP를 가져올 수 없습니다';
+
+  @override
+  String get ipInfoTitle => 'IP 정보';
+
+  @override
+  String get ipInfoRegion => '국가/지역';
+
+  @override
+  String get ipInfoCity => '도시';
+
+  @override
+  String get ipInfoIsp => '통신사';
+
+  @override
+  String get ipInfoUnavailable => '사용할 수 없음';
+
+  @override
+  String get ipInfoLocal => '로컬 또는 예약 주소는 온라인 조회하지 않습니다';
+
+  @override
+  String get ipInfoFailed => '온라인 조회에 실패해 알려진 정보만 표시합니다';
+
+  @override
+  String get ipInfoCopyEndpoint => '주소 복사';
 }

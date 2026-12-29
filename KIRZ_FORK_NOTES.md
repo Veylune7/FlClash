@@ -1,0 +1,129 @@
+# Kirz FlClash Fork 说明文档（阶段 A + 阶段 B + 代理与连接增强）
+
+> 本文档记录个人 Fork 分支 `kirz`（基于 `concord-net/FlClash@main`）的基线提交、包名并存、严格签名守卫、更新隔离、脚本锁定与 `customProxyConfigs` 保护机制、单节点入库与落地链式一屏、托管最小补齐（G1 标准分流模板生成器 + G3 自定义配置导出 YAML）、代理页长按三件套/倍率徽章/连接详情 IP 信息卡、CI 工作流以及已知限制。
+
+---
+
+## 1. 基线信息
+
+- **上游仓库**：`https://github.com/concord-net/FlClash.git`
+- **上游分支**：`main`
+- **基线 Commit**：`3bd22c4`（`perf(site): keep a phone's frames short, stop a flick at each scene and match the app's dashboard`）
+- **子模块只读引用（未修改）**：
+  - `concord`：`75f4014f32e149732979cf167485820199263400`（`fix(config): apply source permissions once after scripts`）
+  - `plugins/prism_ui`：`c661c8040033daac613f12e8bedae0f4d061e69f`（`fix(glass): pack contrast UV and fade within the Metal buffer limit`）
+- **应用版本（`pubspec.yaml`）**：`0.9.7+2026110401`
+- **CI 工具链锁定**：Flutter `3.50.3` / Rust `1.100.0` / Go `1.27.3` / Android NDK `r28c` / Java `17`
+- **目标 Fork 仓库与分支**：`Veylune7/FlClash@kirz`（仓库待创建并推送）
+
+---
+
+## 2. 定制清单（共 61 个文件：26 独占新增 + 35 上游修改）
+
+### 2.1 包名并存、应用名与严格签名守卫
+
+| 文件 | 改动说明 |
+| --- | --- |
+| `android/app/build.gradle.kts` | `applicationId` 由 `com.follow.clash` 改为 `com.follow.clash.fork`（debug 后缀 `.dev` -> `com.follow.clash.fork.dev`），与原版 FlClash 完全并存；`namespace` 与 `Components.PACKAGE_NAME` 保持 `com.follow.clash` 以兼容 Kotlin 类路径与 MethodChannel 名称；新增环境变量优先签名读取（`KEYSTORE_PATH`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`）与 `REQUIRE_RELEASE_SIGNING=true` 硬守卫（缺任一凭证或文件直接抛 `GradleException`，绝不回退 debug 签名）。 |
+| `android/common/src/main/res/values/strings.xml` | `app_name` 改为 `FlClash Fork`，`service_channel_name` 改为 `FlClash Fork Service`；自动覆盖启动器应用名、磁贴名称、VPN 会话名与 `FilesProvider` 根目录显示名。 |
+
+> **深链 Scheme 并存与冲突风险**：`android/app/src/main/AndroidManifest.xml` 中原有深链 scheme（`clash://`、`clashmeta://`、`flclash://`，host=`install-config`）**刻意保留原样**，确保机场一键导入订阅正常可用。当手机同时安装原版 FlClash、Bettbox 或其他 Clash 客户端时，系统触发深链会弹出应用选择器或默认拉起曾设为默认打开的客户端；可在 Android 系统「默认应用 / 打开链接」中手动切换，或在应用内直接复制订阅链接导入。
+
+### 2.2 应用内更新隔离
+
+| 文件 | 改动说明 |
+| --- | --- |
+| `lib/common/constant.dart` | `repository` 改为 `String.fromEnvironment('APP_UPDATE_REPOSITORY', defaultValue: 'Veylune7/FlClash')`，将 Releases API、Atom Feed、Latest Redirect、安装包下载链接与关于页仓库链接统一隔离至个人 Fork 仓库（`Veylune7/FlClash` 尚未创建，建仓前手动检查更新会返回 404，绝不会拉取或误装官方 `concord-net/FlClash` 安装包）。 |
+| `lib/models/config.dart` 及 `lib/models/generated/config.{g,freezed}.dart` | `AppSettingProps.autoCheckUpdate` 默认值由 `true` 改为 `false`，默认关闭自动检查更新（同步更新生成文件默认值，零代码生成依赖即可一致编译）。 |
+
+### 2.3 脚本锁定与 `customProxyConfigs` 保留保护
+
+针对痛点：**在资源页点击右上角「全部更新」或后台自动更新时，容易把 `concordScript` 里本地粘贴的 `customProxyConfigs` 链式落地配置覆盖丢失**，采用双层防护（零数据库 schema 改动、零 Rust Concord 改动）：
+
+| 模块 | 文件 | 说明 |
+| --- | --- | --- |
+| **持久化存储** | `lib/common/constant.dart`、`lib/common/preferences.dart`、`lib/providers/script_lock.dart`、`lib/providers/providers.dart` | 复用现有 `SharedPreferences`（键 `locked_script_ids`）持久化锁定脚本 ID 集合；`LockedScriptIdsNotifier` 经 `SerialTaskScheduler` 串行读写，冷启动提供 `ensureLoaded()` 避免与后台更新竞态；删除脚本时自动清理锁定记录。 |
+| **批量/自动更新拦截** | `lib/providers/actions/resources.dart` | 在 `updateAll()` 与 `_due()` 两处均 `await ensureLoaded()` 并严格跳过已锁定脚本。 |
+| **未锁定脚本更新保留 `customProxyConfigs`** | `lib/common/script_custom_proxies.dart`、`lib/common/common.dart`、`lib/providers/actions/scripts.dart` | 采用 JS 词法感知扫描器（正确跳过单双引号字符串、模板字符串、单/多行注释与正则字面量，并做括号配对校验）：更新未锁定脚本时，若本地脚本含非空 `customProxyConfigs` 块（支持 `const/let/var customProxyConfigs = [...]/{...}` 与对象属性 `customProxyConfigs: [...]/{...}`），而远程脚本不含 `customProxyConfigs` 或仅含空占位（如 `[]`/`{}`），自动合并保留本地块（空占位原地替换值，无块时插在 `main` 之前），并在手动更新完成时弹成功横幅提示；若本地文件损坏或非 UTF-8 则安全降级为纯远程内容不阻断修复。 |
+| **简体中文 UI 入口** | `lib/pages/editor.dart`、`lib/views/config/scripts.dart`、`lib/views/resources.dart` | ① 脚本列表（`ScriptsView`）：尾部显示「已锁定」胶囊标签，长按/右键菜单提供「锁定脚本 / 解锁脚本」开关；② 脚本详情/编辑器（`EditorPage`）：顶部操作栏提供一键锁/解锁图标按钮；③ 资源页（`ResourcesView`）：脚本行显示「已锁定」标签并在菜单提供锁/解锁；④ 对已锁定脚本手动点单条同步时二次弹窗确认。 |
+| **单元测试** | `test/common/script_custom_proxies_test.dart`、`test/providers/script_lock_test.dart` | 覆盖 JS 词法提取/合并全场景、锁定持久化、跳过 `updateAll`/`_due`、未锁定脚本保留 `customProxyConfigs` 及删脚本清锁。 |
+
+### 2.4 单节点入库 + 落地链式一屏（阶段 B，不含 WARP 注册）
+
+在原生自定义配置管线内，补齐单节点快捷入库与一屏完成落地链式绑定（零数据库 schema 改动、零 Rust Concord 改动）：
+
+| 模块 | 文件 | 说明 |
+| --- | --- | --- |
+| **纯逻辑模型** | `lib/models/single_node_intake.dart` | 支持分享链接与单节点 YAML 自动识别提取；复用 `freeProxyName` 做重名自动编号；复用 `dialerLoopsOf` 做直接/传递环路校验；检测前置代理或策略组 `disable-udp` / 无 UDP 能力并给出警告；生成统一的入库计划（`CustomProxies` + `ProxyGroups` + `ProxyDialers`）。 |
+| **一屏录入 UI 与入口** | `lib/views/profiles/custom/single_node_intake.dart`、`lib/views/profiles/custom/custom_proxies.dart`、`lib/views/profiles/custom/custom.dart` | 支持剪贴板粘贴、扫码（复用 `ScanPage`）、导入本地文件、手动输入；节点用途切换「落地节点 / 常规节点」；落地节点在同一屏选定目标自定义配置、前置策略组或节点（自动过滤成环目标并展示 UDP 警告）与加入的策略组；明确提示仅在自定义配置管线内生效（与脚本互斥）。入口挂载于「代理节点库」添加菜单与自定义配置右上角菜单。 |
+| **单元测试** | `test/models/single_node_intake_test.dart` | 覆盖分享链接/YAML 提取、重名去重、UDP 警告、直接/传递环路拦截与常规/落地两类保存计划。 |
+
+### 2.5 托管最小补齐 G1 + G3（阶段 B）
+
+| 模块 | 文件 | 说明 |
+| --- | --- | --- |
+| **G1 一键标准分流模板生成器** | `lib/models/custom_profile_template.dart`、`lib/views/profiles/custom/template_generator.dart`、`lib/views/profiles/custom/custom.dart` | 在自定义配置右上角提供「从标准模板生成」入口：勾选已有普通订阅（自动作为 `proxy-providers` 引用，多订阅可选自动前缀），复用内置 `defaultFilters` 地区正则与广告/流量信息排除正则自动生成地区组与可选自动测速组，按依赖顺序（如 AI / YouTube 优先于 Google）生成常用服务分流组与 MetaCubeX `.mrs` 规则集引用（已有同 URL 规则集自动复用），并可选写入防泄露 DNS 覆写；通过原生 `ProfilesAction.importCustomProfile` 落地，生成后完全可手工二次编辑。 |
+| **G3 自定义配置导出 YAML** | `lib/models/custom_profile_export.dart`、`lib/views/profiles/custom/export_yaml.dart`、`lib/views/profiles/custom/custom.dart`、`lib/views/profiles/profiles.dart` | 在自定义配置页标题菜单与配置列表长按/右键菜单提供「导出 YAML / 导出文件」入口：输出完整可移植 YAML（含 `proxies` 及其无环 `dialer-proxy`、`proxy-groups`、`proxy-providers`、`rule-providers`、`dns`/`ntp`/`sniffer`/`tun` 覆写与 `rules`，不含本机绝对路径），经 `encodeYamlTask` 异步编码并用系统文件选择器保存。 |
+| **单元测试** | `test/models/custom_profile_template_test.dart`、`test/models/custom_profile_export_test.dart` | 覆盖地区正则复用、策略组/规则依赖顺序、规则集 URL 去重、多订阅前缀、DNS 覆写、远程/本地 provider 导出路径以及成环 `dialer-proxy` 剔除。 |
+
+### 2.6 代理页长按三件套、倍率徽章与连接详情 IP 信息卡（`d238119`）
+
+在代理页卡片与连接详情页补齐节点核验与信息展示能力（零数据库 schema 改动、零 Rust Concord 改动）：
+
+| 模块 | 文件 | 说明 |
+| --- | --- | --- |
+| **代理页长按三件套** | `lib/views/proxies/card.dart`、`lib/views/proxies/inspect_sheet.dart`、`lib/views/proxies/config_info_sheet.dart`、`lib/views/proxies/purity_sheet.dart`、`lib/views/proxies/connectivity_sheet.dart` | 节点卡片长按/右键菜单新增三项检查：①「配置信息」通过 `core.api.proxyDefinition` 读取节点 YAML 并调用 `encodeLinks` 生成可点按复制的分享链接，支持只读查看完整 YAML；②「纯净度检测」通过 `lookupOutboundIp` 获取节点出口 IP 并接入现有 `ipQualityProvider` / `IpScoreDial` / `IpScoreBreakdown` 展示组织、ASN 与纯净度评分（遵循 `hideIp` 隐私遮罩）；③「连通性测试」以 4 路并发调用 `checkServices` 检测全部内置服务可用性、地区与延迟。仅对真实节点显示，策略组与内置保留目标不展示。 |
+| **节点倍率徽章** | `lib/views/proxies/multiplier_badge.dart`、`lib/views/proxies/card.dart` | 解析节点名称中的倍率标识（支持 `0.1x`、`2X`、`1.5倍`、`倍率:3`、`[0.5]` 等，`0–100` 区间），剥离标题中的重复倍率片段并在卡片右侧显示 6 档分级胶囊徽章；`1x` 标准倍率默认隐藏不占位。 |
+| **连接详情 IP 信息卡** | `lib/features/connection/ip_info_lookup.dart`、`lib/features/connection/ip_info_sheet.dart`、`lib/features/connection/tracker_info_detail.dart` | 将连接详情中的「来源 / 目标 / 远程目标」地址行升级为 `IpInfoEntry`，点击弹出 `IpInfoSheet` 展示国家/地区、城市、运营商、ASN 及复制地址按钮；内网/回环/保留 IP 本地判定不发在线请求，公网 IP 先用已有 GeoIP/ASN 并向 `ipquery.io` / `ipwho.is` 做在线补全（失败优雅回退已知信息）。 |
+| **多语言与单元测试** | `arb/intl_*.arb`（7 个）、`lib/l10n/l10n*.dart`（8 个）、`test/features/ip_info_test.dart`、`test/views/multiplier_badge_test.dart`、`test/views/proxy_inspect_test.dart`、`test/views/requests_test.dart` | 同步补齐全部 7 种语言 ARB 键（16 个新键）与生成文件；新增 3 个单测文件覆盖倍率解析与渲染、节点检查弹窗、IP 解析与在线查询，并更新 `requests_test.dart` 适配地址行点击行为。 |
+
+**真机验收要点**：
+1. **倍率徽章**：在代理页查看名称含 `0.2x`、`0.5x`、`1x`、`2x`、`5x`、`10x` 等倍率的节点，确认标题自动去除多余倍率文本、右侧显示分级徽章且 `1x` 不显示、策略组不误显徽章。
+2. **长按三件套**：长按任一真实代理节点依次点开「配置信息」（查看分享链接点击复制 + 查看完整 YAML）、「纯净度检测」（出口 IP、ASN/组织、评分表盘及刷新，开启隐私隐藏 IP 时正确脱敏）、「连通性测试」（各服务状态/地区/延迟并发回显及重新检测）。
+3. **连接详情 IP 信息卡**：在「连接 / 请求」详情页点击公网目标 IP 确认弹出 IP 信息卡并补全地区/城市/运营商与一键复制；点击 `127.0.0.1` / `192.168.x.x` 等局域网 IP 确认提示「本地或保留地址，不进行在线查询」。
+
+### 2.7 GitHub Actions 工作流（2 个独占新增）
+
+- **`.github/workflows/kirz-build-android.yml`**：
+  - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；
+  - 检出前将子模块 SSH URL 自动改写为 HTTPS，确保 `concord` 与 `plugins/prism_ui` 子模块正常拉取；
+  - **严格签名守卫**：缺少 `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` 任一 Secret 直接 `exit 1` 失败，绝不回退 debug 签名；打包后再用 `apksigner verify` 校验非 `CN=Android Debug` 证书；
+  - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
+  - 仅构建 Android arm64-v8a Release APK，产物命名 `FlClash-Fork-v<version>-<short_sha>-android-arm64-v8a.apk` 并附 `.sha256`。
+- **`.github/workflows/kirz-sync-upstream.yml`**：
+  - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
+  - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
+  - 内置 61 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+
+---
+
+## 3. 上游同步与冲突处理
+
+1. 默认由 `Kirz Sync Upstream` 每周一自动同步 `concord-net/FlClash@main`。
+2. 如收到 `[Upstream Sync Conflict ...]` 或 `[Upstream Sync Guard Failed ...]` Issue，按以下步骤本地手动合并：
+   ```bash
+   git fetch origin kirz
+   git checkout kirz
+   git remote add upstream https://github.com/concord-net/FlClash.git 2>/dev/null || true
+   git fetch upstream main
+   git merge upstream/main
+   # 若 arb/intl_*.arb 与 lib/l10n/*.dart 发生冲突：先合并 arb/*.arb 中的新增键，再运行 flutter gen-l10n 重新生成 lib/l10n/*.dart（勿手改生成文件）
+   # 解决冲突并核对定制清单与不变量后推送
+   git push origin kirz
+   ```
+3. 后续如有新增定制文件，需同步更新 `.github/workflows/kirz-sync-upstream.yml` 的 `protected_files` 与 `guard_errors`，并更新本文档。
+
+---
+
+## 4. 已知限制与待办事项
+
+- **待建仓与推送**：`Veylune7/FlClash` 仓库尚未在 GitHub 创建，当前所有改动仅保留在本地 `kirz` 分支；建仓并推送前，应用内更新检查不会找到有效 Release。
+- **必需 GitHub Secrets**：
+  - `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`（必填，缺一即终止构建）
+  - `SYNC_PAT`（可选，具备 `repo` + `workflow` 权限；配置后可在上游改动 `.github/workflows/**` 时自动推送，并级联触发 Android 构建）
+- **本地无 Flutter 工具链**：阶段 A 与阶段 B 均仅做静态编辑、规则校验与脚本自查，未执行本地 `flutter analyze` / `flutter test` / `flutter build`；首次推送 `kirz` 到 GitHub 后，将以 `Kirz Build Android arm64 APK` workflow 的分析、单测与构建日志作为首轮编译验证。
+- **单节点入库与落地链式边界**：落地节点与 `ProxyDialers` 仅在 FlClash 原生「自定义配置」管线内生效，不会注入普通 URL 订阅或脚本（`concordScript`）管线；若需与机场订阅配合使用，可先通过「从标准模板生成」将订阅聚合进自定义配置，再一屏添加落地节点。
+- **G3 导出 YAML 中的本地提供者说明**：当自定义配置引用远程 URL 订阅与远程规则集时，导出的 YAML 完整包含 `type: http` 与原始 `url` 可直接跨设备导入；若引用了纯本地文件订阅或本地规则集，则以相对路径 `./providers/...` / `./ruleset/...` 占位，跨设备导入时需手动补齐对应本地文件或改为远程订阅。
+- **上游测试默认值提示**：若将来在公开仓库运行上游全量 `build.yaml`，其中 3 个测试文件（`test/models/config_test.dart`、`test/widgets/update_dialog_test.dart`、`test/widgets/uncovered_views_test.dart`）原断言默认 `autoCheckUpdate == true`，本阶段为最小化上游冲突面未改动上游测试文件，已由专属 `kirz-build-android.yml` 运行相关单测。
+- **未触碰区域**：零改动 Rust `concord/`、零改动 Drift 数据库 schema（v27）。
+- **多语言合并高频冲突提示**：`d238119` 改动了 `arb/intl_*.arb`（7 个）与生成文件 `lib/l10n/l10n*.dart`（8 个）；后续同步上游新增文案时容易在文件尾部产生 JSON/生成代码冲突，解决时只需合并 `arb/intl_*.arb` 键值并执行 `flutter gen-l10n`（或 `flutter pub get`）即可自动重生 `lib/l10n/`。
