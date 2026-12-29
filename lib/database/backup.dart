@@ -29,6 +29,8 @@ final class BackupException implements Exception {
 /// Archive entries mirror the data directory, so an entry name is also the
 /// file's path relative to the home directory.
 abstract final class BackupEntries {
+  static const aggregateProfiles = aggregateProfilesFileName;
+
   static String profile(Object id) => '$profilesDirectoryName/$id.yaml';
 
   static String script(Object id) => 'scripts/$id.js';

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/aggregate_profile.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -16,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
+import 'aggregate.dart';
 import 'edit.dart';
 import 'preview.dart';
 import 'resources.dart';
@@ -357,7 +359,14 @@ class ProfileItem extends ConsumerWidget {
   SubscriptionInfo? get _subscriptionInfo =>
       profile.type == ProfileType.url ? profile.subscriptionInfo : null;
 
-  String _subtitle(BuildContext context) {
+  String _subtitle(BuildContext context, AggregateProfileSpec? aggregateSpec) {
+    if (aggregateSpec != null) {
+      if (aggregateSpec.lastReport?.allSourcesMissing == true ||
+          aggregateSpec.sources.isEmpty) {
+        return '聚合 · 源订阅已缺失';
+      }
+      return '聚合 · ${aggregateSpec.sources.length} 个订阅';
+    }
     final info = _subscriptionInfo;
     if (info != null && info.usage != null) {
       final used = info.upload + info.download;
@@ -426,24 +435,61 @@ class ProfileItem extends ConsumerWidget {
     BaseNavigator.push(context, CustomProfileView(profileId: id));
   }
 
-  void _handleEdit(BuildContext context) {
+  void _handlePushAggregatePage(BuildContext context, int id) {
+    unawaited(BaseNavigator.push(context, AggregateProfileView(profileId: id)));
+  }
+
+  Future<void> _handleSyncAggregate(BuildContext context, WidgetRef ref) async {
+    final result = await globalState.safeRun(
+      () => ref
+          .read(aggregateProfilesProvider.notifier)
+          .syncSourcesAndRebuild(profile.id),
+      title: profile.realLabel,
+    );
+    if (result == null || !context.mounted) return;
+    if (result.syncFailures.isNotEmpty) {
+      dialogs.showFailures(result.syncFailures);
+    }
+    if (result.report.lastError.isNotEmpty) {
+      dialogs.showBanner(result.report.lastError, level: BannerLevel.warning);
+    } else {
+      dialogs.showBanner(
+        '源订阅同步完成，已合并 ${result.report.totalProxies} 个节点',
+        level: BannerLevel.success,
+      );
+    }
+  }
+
+  void _handleEdit(BuildContext context, {required bool isAggregate}) {
     if (profile.type == ProfileType.custom) {
       _handlePushCustomProfilePage(context, profile.id);
+    } else if (isAggregate) {
+      _handlePushAggregatePage(context, profile.id);
     } else {
       unawaited(showEditProfile(context, profile));
     }
   }
 
-  List<PopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
+  List<PopupMenuItem> _menuItems(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isAggregate,
+  }) {
     final appLocalizations = context.appLocalizations;
     final isUrl = profile.type == ProfileType.url;
     final isCustom = profile.type == ProfileType.custom;
     return [
       PopupMenuItem(
         glyph: AppGlyphs.edit,
-        label: appLocalizations.edit,
-        onPressed: () => _handleEdit(context),
+        label: isAggregate ? '编辑聚合源' : appLocalizations.edit,
+        onPressed: () => _handleEdit(context, isAggregate: isAggregate),
       ),
+      if (isAggregate)
+        PopupMenuItem(
+          glyph: AppGlyphs.sync,
+          label: '同步源订阅',
+          onPressed: () => unawaited(_handleSyncAggregate(context, ref)),
+        ),
       if (isCustom) ...[
         PopupMenuItem(
           glyph: AppGlyphs.textShort,
@@ -535,10 +581,16 @@ class ProfileItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
+    final aggregateSpec = ref.watch(
+      aggregateProfilesProvider.select((specs) => specs[profile.id]),
+    );
+    final isAggregate = aggregateSpec != null;
     final subscriptionInfo = _subscriptionInfo;
     final isSelected = profile.id == groupValue;
     return ContextMenuRegion(
-      menuBuilder: isUpdating ? null : (context) => _menuItems(context, ref),
+      menuBuilder: isUpdating
+          ? null
+          : (context) => _menuItems(context, ref, isAggregate: isAggregate),
       child: Card(
         enterActionsOnRight: true,
         radius: AppCorner.xl,
@@ -566,7 +618,7 @@ class ProfileItem extends ConsumerWidget {
             style: AppTextStyle.headline.of(context),
           ),
           subtitle: Text(
-            _subtitle(context),
+            _subtitle(context, aggregateSpec),
             style: AppTextStyle.footnote.of(context).toLighter,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

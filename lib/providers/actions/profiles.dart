@@ -42,6 +42,7 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<void> deleteProfile(int id) async {
     await ref.read(profilesProvider.notifier).del(id);
+    await ref.read(aggregateProfilesProvider.notifier).removeAggregate(id);
     await clearEffect(id);
     final currentProfileId = ref.read(currentProfileIdProvider);
     if (currentProfileId == id) {
@@ -69,9 +70,13 @@ class ProfilesAction extends _$ProfilesAction {
     final users = await ref
         .read(clashProvidersActionProvider.notifier)
         .profilesReferencing(ProviderKind.proxy, profile.realLabel);
+    final aggregateUsers = ref
+        .read(aggregateProfilesProvider.notifier)
+        .usersOfSource(profile.id);
+    final seen = <int>{profile.id};
     return [
-      for (final user in users)
-        if (user.id != profile.id) user,
+      for (final user in [...users, ...aggregateUsers])
+        if (seen.add(user.id)) user,
     ];
   }
 

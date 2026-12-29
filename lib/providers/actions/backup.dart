@@ -93,12 +93,15 @@ class BackupAction extends _$BackupAction {
         configMap: configMap,
         databaseSnapshotPath: databaseSnapshotPath,
         homeDirPath: await appPath.homeDirPath,
-        entries: BackupEntries.of(
-          profileIds: profileIds,
-          scriptIds: scriptIds,
-          providers: providers,
-          mitmModules: mitmModules,
-        ),
+        entries: [
+          ...BackupEntries.of(
+            profileIds: profileIds,
+            scriptIds: scriptIds,
+            providers: providers,
+            mitmModules: mitmModules,
+          ),
+          BackupEntries.aggregateProfiles,
+        ],
       ));
     } on BackupException catch (e) {
       throw _backupError(e);
@@ -141,6 +144,8 @@ class BackupAction extends _$BackupAction {
     await action.recheckConsent();
     await action.clean();
     if (ref.mounted) {
+      await ref.read(aggregateProfilesProvider.notifier).reloadFromDisk();
+      ref.read(aggregateProfilesProvider.notifier).reconcileAllDebounced();
       unawaited(ref.read(resourcesActionProvider.notifier).autoUpdateModules());
     }
   }
@@ -179,7 +184,10 @@ class BackupAction extends _$BackupAction {
     final homeDirPath = await appPath.homeDirPath;
     final replacedDirPath = join(stagingDirPath, 'replaced');
     final changes = <String, File?>{};
-    for (final entry in BackupEntries.ofData(snapshot)) {
+    for (final entry in [
+      ...BackupEntries.ofData(snapshot),
+      BackupEntries.aggregateProfiles,
+    ]) {
       final staged = File(BackupEntries.resolve(stagingDirPath, entry));
       if (await staged.exists()) changes[entry] = staged;
     }

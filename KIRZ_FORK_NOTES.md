@@ -1,6 +1,6 @@
-# Kirz FlClash Fork 说明文档（阶段 A + 阶段 B + 代理与连接增强 + Shizuku 保后台）
+# Kirz FlClash Fork 说明文档（阶段 A + 阶段 B + 代理与连接增强 + Shizuku 保后台 + 聚合配置）
 
-> 本文档记录个人 Fork 分支 `kirz`（基于 `concord-net/FlClash@main`）的基线提交、包名并存、严格签名守卫、更新隔离、脚本锁定与 `customProxyConfigs` 保护机制、单节点入库与落地链式一屏、托管最小补齐（G1 标准分流模板生成器 + G3 自定义配置导出 YAML）、代理页长按三件套/倍率徽章/连接详情 IP 信息卡、Shizuku 标准档后台保活、CI 工作流以及已知限制。
+> 本文档记录个人 Fork 分支 `kirz`（基于 `concord-net/FlClash@main`）的基线提交、包名并存、严格签名守卫、更新隔离、脚本锁定与 `customProxyConfigs` 保护机制、单节点入库与落地链式一屏、托管最小补齐（G1 标准分流模板生成器 + G3 自定义配置导出 YAML）、代理页长按三件套/倍率徽章/连接详情 IP 信息卡、Shizuku 标准档后台保活、多订阅聚合配置（直通脚本覆写管线）、CI 工作流以及已知限制。
 
 ---
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 2. 定制清单（共 74 个文件：33 独占新增 + 41 上游修改）
+## 2. 定制清单（共 84 个文件：37 独占新增 + 47 上游修改）
 
 ### 2.1 包名并存、应用名与严格签名守卫
 
@@ -99,18 +99,36 @@
 3. **四项回读**：确认「保后台服务」显示 `已验证（UID 2000 · 4/4 项生效）`，下方「电池优化白名单 / 允许后台运行 / 允许任意后台运行 / 活跃待机桶」均回读为「已生效」；在 Shizuku 中撤权或停止服务后切回应用，确认页面自动降级提示且 VPN 代理不受影响。
 4. **系统保活跳转**：点击「忽略电池优化 / 始终开启 VPN / 允许后台高耗电 / 自启动 / 应用详情」均正常跳转或优雅回退到应用详情并弹横幅提示。
 
-### 2.8 GitHub Actions 工作流（2 个独占新增）
+### 2.8 多订阅聚合配置（修正版路线 C MVP，直通覆写脚本管线）
+
+将多个普通订阅的 inline `proxies` 经 Concord 内核规范化读取后展平合并为本地 `ProfileType.file` 配置，直接复用现有 `sourceRecipeOf` → Concord `Source`/`Script`/`Patch`/`Load` 管线与 `ExtendView`（100% 兼容 MyClash 覆写脚本、脚本锁定与 `customProxyConfigs` 链式落地保留；零 Rust Concord 改动、零 Drift schema 升级）：
+
+| 模块 | 文件 | 说明 |
+| --- | --- | --- |
+| **纯逻辑合并模型** | `lib/models/aggregate_profile.dart` | 每源固定唯一可编辑短标签（默认 `S1`/`S2`，实时拦截 `.com`/广告词/地区词/倍率正则防误判）；白名单仅取 inline `proxies`（剥离远程 `dns`/`tun`/`inbounds`）；重名归一化加 `#2` 序号；同源 `dialer-proxy` 随改名跟随，指向源策略组或缺失节点的 `dialer-proxy` 不动点剔除并计数；统计跳过的嵌套 `proxy-providers` 并检测源内私有 `dns`/`hosts` 供 UI 告警；无脚本时自带兜底 `Proxy` 选择组 + `MATCH` 规则；合并为空返回 `null` 保留旧文件。 |
+| **配方存储与备份** | `lib/common/constant.dart`、`lib/common/path.dart`、`lib/database/backup.dart`、`lib/providers/actions/backup.dart` | 当前开发宿主无 Flutter/Dart 工具链，为避免手改 2,000+ 行 `@freezed` 生成文件，配方原子存储于 `homeDir/aggregate_profiles.json` 并通过 `BackupEntries.aggregateProfiles` 纳入 `.zip` 备份与恢复（回滚安全）；删除聚合配置时同步清理配方。后续具备 `build_runner` 环境时可平滑迁入 `ProfileOverrides`（`profiles.overrides` JSON 列）。 |
+| **响应式协调器与预校验** | `lib/providers/aggregate_profiles.dart`、`lib/providers/providers.dart`、`lib/providers/actions/profiles.dart`、`lib/manager/app_manager.dart` | 经 `core.previewProfile(Recipe(source: path), document: true)` 取内核规范化文档（解 YAML 锚点、保 `short-id` 前导零字符串）；合并后写临时文件带绑定脚本执行 `previewProfile` 验证通过再原子替换；字节一致跳过写盘与 `touchProfile` 免重载断流；监听 `profilesProvider`（源 `lastUpdateDate` 变更含 `saveContent` / 源删除）与 `coreStatusProvider`（启动核对）经 `SerialTaskScheduler` 防抖串行重建；删源时经 `providerUsers()` 弹窗提醒。 |
+| **`prism_ui` 交互与入口** | `lib/views/profiles/aggregate.dart`、`lib/views/profiles/add.dart`、`lib/views/profiles/profiles.dart` | `AddProfileMenu` 新增「聚合配置」入口；卡片副标题区分普通本地文件（「聚合 · N 个订阅」/「聚合 · 源订阅已缺失」），菜单支持编辑聚合源 / 同步源订阅 / 扩展（挂 MyClash 脚本）/ 预览 / 导出 / 删除；`AggregateProfileView` 支持名称、快捷选脚本（标出已锁定）、增删排序源（禁删最后一项）、编辑短标签（改标签提示 `selectedMap` 重置）、一键同步全部源与合并报告展示。 |
+| **单元测试** | `test/models/aggregate_profile_test.dart` | 覆盖短标签默认生成与正则拦截、`short-id` 字符串保留、重名去重、`dialer-proxy` 同源重映射与无效组剔除、私有 DNS/hosts 与嵌套 provider 检出、空合并保护、JSON 序列化与受影响聚合计算。 |
+
+**真机验收要点**：
+1. **新建与短标签校验**：点配置页右上角 `+ → 聚合配置`，勾选 2+ 条已有订阅，尝试把短标签改为 `sub.com`、`主力机场`、`HK1`、`2x`、`[1.5]` 确认被拦截提示；使用默认 `S1`/`S2`，快捷选中 MyClash 脚本，点右上角 `✓` 保存并合并。
+2. **MyClash 脚本与 `customProxyConfigs` 联动**：切换到该聚合配置，点「预览运行配置」确认所有源节点已带上 `S1`/`S2` 前缀且 MyClash 地区分组与 `customProxyConfigs` 链式落地完整生效；节点卡末尾倍率徽章正常显示无误判。
+3. **增删源与刷新语义**：编辑聚合配置移除其中 1 个源（尝试移除最后一个源确认被拦截提示），保存后确认热重载自动剔除该源节点；点击「同步源订阅」确认源订阅更新后聚合配置自动重建，节点无变化时不触发无意义断流重载；在配置页尝试删除被聚合引用的源订阅确认弹窗列出受影响聚合配置。
+4. **告警报告与备份**：若源订阅含私有 DNS/hosts 或嵌套 `proxy-providers`，确认编辑页底部「最近一次合并报告」清晰列出对应告警与节点统计；执行备份与恢复确认 `aggregate_profiles.json` 一并还原。
+
+### 2.9 GitHub Actions 工作流（2 个独占新增）
 
 - **`.github/workflows/kirz-build-android.yml`**：
   - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；
   - 检出前将子模块 SSH URL 自动改写为 HTTPS，确保 `concord` 与 `plugins/prism_ui` 子模块正常拉取；
   - **严格签名守卫**：缺少 `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` 任一 Secret 直接 `exit 1` 失败，绝不回退 debug 签名；打包后再用 `apksigner verify` 校验非 `CN=Android Debug` 证书；
-  - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、Shizuku 保后台、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
+  - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、聚合配置、Shizuku 保后台、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
   - 仅构建 Android arm64-v8a Release APK，产物命名 `FlClash-Fork-v<version>-<short_sha>-android-arm64-v8a.apk` 并附 `.sha256`。
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 74 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+  - 内置 84 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
 
 ---
 
@@ -143,4 +161,6 @@
 - **G3 导出 YAML 中的本地提供者说明**：当自定义配置引用远程 URL 订阅与远程规则集时，导出的 YAML 完整包含 `type: http` 与原始 `url` 可直接跨设备导入；若引用了纯本地文件订阅或本地规则集，则以相对路径 `./providers/...` / `./ruleset/...` 占位，跨设备导入时需手动补齐对应本地文件或改为远程订阅。
 - **上游测试默认值提示**：若将来在公开仓库运行上游全量 `build.yaml`，其中 3 个测试文件（`test/models/config_test.dart`、`test/widgets/update_dialog_test.dart`、`test/widgets/uncovered_views_test.dart`）原断言默认 `autoCheckUpdate == true`，本阶段为最小化上游冲突面未改动上游测试文件，已由专属 `kirz-build-android.yml` 运行相关单测。
 - **未触碰区域**：零改动 Rust `concord/`、零改动 Drift 数据库 schema（v27）。
+- **聚合配置配方存储迁移备忘**：当前采用 `homeDir/aggregate_profiles.json` + `BackupEntries.aggregateProfiles`（已支持备份/恢复与删配置清理，避免在无 Flutter 工具链环境手改 `@freezed` 生成文件）；后续在具备 `dart run build_runner build` 环境时，可将 `AggregateProfileSpec` 作为可选字段迁入 `ProfileOverrides`（`profiles.overrides` JSON 列）并在首次启动自动迁移旧 JSON。
+- **聚合配置私有 DNS 边界（MVP）**：MVP 会检测并提示源订阅含私有 DNS（如山海机场）或 `hosts`，但暂不自动展开；稳健版（V2）可通过 Concord Patch 阶段注入 `proxy-server-nameserver-policy` 或安全内联 `hosts`（保留 TLS SNI）彻底支持。
 - **多语言合并高频冲突提示**：`d238119` 改动了 `arb/intl_*.arb`（7 个）与生成文件 `lib/l10n/l10n*.dart`（8 个）；后续同步上游新增文案时容易在文件尾部产生 JSON/生成代码冲突，解决时只需合并 `arb/intl_*.arb` 键值并执行 `flutter gen-l10n`（或 `flutter pub get`）即可自动重生 `lib/l10n/`。

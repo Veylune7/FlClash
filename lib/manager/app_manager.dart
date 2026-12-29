@@ -67,6 +67,16 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         _showIgnoredInbounds(next);
       }
     });
+    ref.listenManual(profilesProvider, (prev, next) {
+      ref
+          .read(aggregateProfilesProvider.notifier)
+          .onProfilesChanged(prev, next);
+    });
+    ref.listenManual(coreStatusProvider, (prev, next) {
+      if (next == CoreStatus.connected && prev != CoreStatus.connected) {
+        ref.read(aggregateProfilesProvider.notifier).reconcileAllDebounced();
+      }
+    }, fireImmediately: true);
     if (system.isMacOS && !developerBuild) {
       unawaited(restoreLegacySystemDns());
     }
