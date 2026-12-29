@@ -229,6 +229,7 @@ class ProxyCard extends ConsumerWidget {
             (profile) => profile?.type == ProfileType.custom,
           ),
         );
+        final multiplier = name.badge;
         return ContextMenuRegion(
           menuItems: _menuItems(
             context,
@@ -253,15 +254,15 @@ class ProxyCard extends ConsumerWidget {
                   spacing: 4,
                   children: [
                     Expanded(child: proxyNameText),
-                    if (name.badge case final multiplier?)
-                      ProxyMultiplierBadge(
-                        multiplier: multiplier,
-                        height: measure.textHeight(AppTextStyle.subheadline),
-                      ),
                     if (pinned)
                       SelectionBadge(glyph: Glyphs.pin, tonal: !inUse)
                     else if (inUse)
                       const SelectionBadge(),
+                    if (multiplier != null)
+                      ProxyMultiplierBadge(
+                        multiplier: multiplier,
+                        height: measure.textHeight(AppTextStyle.subheadline),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),

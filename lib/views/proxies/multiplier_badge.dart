@@ -1,16 +1,10 @@
 /* Licensed under GPL v3. Multiplier parsing adapted from Bettbox. */
 
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-enum ProxyMultiplierTier {
-  mistBlue,
-  cobaltBlue,
-  standard,
-  indigoPurple,
-  deepPurple,
-  deepPlum,
-}
+enum ProxyMultiplierTier { standard, regular, high }
 
 @immutable
 class ProxyMultiplier {
@@ -19,18 +13,16 @@ class ProxyMultiplier {
   const ProxyMultiplier(this.value);
 
   static const _epsilon = 1e-6;
+  static const _highThreshold = 10.0;
 
   bool get isStandard => (value - 1.0).abs() <= _epsilon;
 
   bool get shouldDisplay => !isStandard;
 
   ProxyMultiplierTier get tier {
-    if (value <= 0.2 + _epsilon) return ProxyMultiplierTier.mistBlue;
-    if (value < 1.0 - _epsilon) return ProxyMultiplierTier.cobaltBlue;
     if (isStandard) return ProxyMultiplierTier.standard;
-    if (value < 5.0 - _epsilon) return ProxyMultiplierTier.indigoPurple;
-    if (value <= 8.0 + _epsilon) return ProxyMultiplierTier.deepPurple;
-    return ProxyMultiplierTier.deepPlum;
+    if (value >= _highThreshold - _epsilon) return ProxyMultiplierTier.high;
+    return ProxyMultiplierTier.regular;
   }
 
   String get label {
@@ -151,25 +143,40 @@ final _titles = <String, ({ProxyMultiplier? badge, String title})>{};
   );
 }
 
-Color? resolveMultiplierColor(ProxyMultiplierTier tier, Brightness brightness) {
-  final isDark = brightness == Brightness.dark;
+typedef ProxyMultiplierColors = ({Color? background, Color foreground});
+
+const _highBadgePadding = EdgeInsets.symmetric(horizontal: 6, vertical: 3);
+const _highIconSize = 12.0;
+const _highIconGap = 3.0;
+
+// Both alphas keep 4.5:1 on the card and block surfaces a proxy card takes.
+const _lightRegularAlpha = 0.65;
+const _darkRegularAlpha = 0.6;
+
+ProxyMultiplierColors? resolveMultiplierColors(
+  ProxyMultiplierTier tier,
+  ColorScheme colorScheme,
+) {
+  final isDark = colorScheme.brightness == Brightness.dark;
   return switch (tier) {
-    ProxyMultiplierTier.mistBlue =>
-      isDark ? const Color(0xFF8FAEC9) : const Color(0xFF6382A6),
-    ProxyMultiplierTier.cobaltBlue =>
-      isDark ? const Color(0xFF7EA4E6) : const Color(0xFF3B62A8),
     ProxyMultiplierTier.standard => null,
-    ProxyMultiplierTier.indigoPurple =>
-      isDark ? const Color(0xFFA38DF0) : const Color(0xFF5642A6),
-    ProxyMultiplierTier.deepPurple =>
-      isDark ? const Color(0xFFB886F2) : const Color(0xFF5B2E91),
-    ProxyMultiplierTier.deepPlum =>
-      isDark ? const Color(0xFFCD86EA) : const Color(0xFF4E1D6E),
+    ProxyMultiplierTier.regular => (
+      background: null,
+      foreground: colorScheme.onSurface.withValues(
+        alpha: isDark ? _darkRegularAlpha : _lightRegularAlpha,
+      ),
+    ),
+    ProxyMultiplierTier.high => (
+      background: isDark ? const Color(0xFFBD5600) : const Color(0xFFB85408),
+      foreground: Colors.white,
+    ),
   };
 }
 
 class ProxyMultiplierBadge extends StatelessWidget {
   final ProxyMultiplier multiplier;
+
+  /// The height of the title line the badge centers on.
   final double? height;
 
   const ProxyMultiplierBadge({
@@ -180,50 +187,52 @@ class ProxyMultiplierBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = resolveMultiplierColor(
-      multiplier.tier,
-      context.colorScheme.brightness,
-    );
-    if (color == null) {
+    final tier = multiplier.tier;
+    final colors = resolveMultiplierColors(tier, context.colorScheme);
+    if (colors == null) {
       return const SizedBox.shrink();
     }
-    final textStyle = AppTextStyle.caption2
-        .of(context, emphasized: true)
-        .copyWith(
-          color: color,
-          height: 1.0,
-          leadingDistribution: TextLeadingDistribution.even,
-        )
-        .toTabular;
-    final badge = Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      spacing: 4,
-      children: [
-        DecoratedBox(
-          decoration: ShapeDecoration(color: color, shape: AppShape.circle),
-          child: const SizedBox.square(dimension: 5),
-        ),
-        Text(
-          multiplier.label,
-          maxLines: 1,
-          softWrap: false,
-          strutStyle: StrutStyle.fromTextStyle(
-            textStyle,
-            height: 1.0,
-            leading: 0,
-            leadingDistribution: TextLeadingDistribution.even,
-            forceStrutHeight: true,
-          ),
-          textHeightBehavior: const TextHeightBehavior(
-            applyHeightToFirstAscent: false,
-            applyHeightToLastDescent: false,
-            leadingDistribution: TextLeadingDistribution.even,
-          ),
-          style: textStyle,
-        ),
-      ],
+    final isHigh = tier == ProxyMultiplierTier.high;
+    final size = AppTextStyle.caption2.size;
+    final style = AppTextStyle.custom(
+      context,
+      size: size,
+      leading: size,
+      weight: isHigh ? FontWeight.w700 : FontWeight.w400,
+    ).copyWith(color: colors.foreground);
+    final label = Text(
+      multiplier.label,
+      maxLines: 1,
+      softWrap: false,
+      semanticsLabel: isHigh
+          ? '高倍率 ${multiplier.label}'
+          : '倍率 ${multiplier.label}',
+      style: style.toTabular,
     );
+    final Widget badge = isHigh
+        ? DecoratedBox(
+            decoration: ShapeDecoration(
+              color: colors.background,
+              shape: AppShape.full,
+            ),
+            child: Padding(
+              padding: _highBadgePadding,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: _highIconGap,
+                children: [
+                  GlyphIcon(
+                    AppGlyphs.warning,
+                    size: _highIconSize,
+                    fill: 1,
+                    color: colors.foreground,
+                  ),
+                  label,
+                ],
+              ),
+            ),
+          )
+        : label;
     if (height == null) {
       return badge;
     }
