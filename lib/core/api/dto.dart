@@ -856,15 +856,21 @@ class ServiceItem {
 @immutable
 class SpeedTestEvent {
   final String phase;
+  final double progress;
   final int bytes;
   final int totalBytes;
   final int elapsedMs;
   final int ttfbMs;
+  final double latencyMs;
+  final double jitterMs;
   final double instantMbps;
   final double averageMbps;
   final double peakMbps;
+  final double downloadMbps;
+  final double uploadMbps;
   final String url;
   final String server;
+  final String route;
   final int httpStatus;
   final List<String> chains;
   final bool done;
@@ -873,15 +879,21 @@ class SpeedTestEvent {
 
   const SpeedTestEvent({
     this.phase = '',
+    this.progress = 0,
     required this.bytes,
     required this.totalBytes,
     required this.elapsedMs,
     this.ttfbMs = 0,
+    this.latencyMs = 0,
+    this.jitterMs = 0,
     required this.instantMbps,
     required this.averageMbps,
     this.peakMbps = 0,
+    this.downloadMbps = 0,
+    this.uploadMbps = 0,
     this.url = '',
     this.server = '',
+    this.route = '',
     this.httpStatus = 0,
     this.chains = const [],
     required this.done,
@@ -891,21 +903,72 @@ class SpeedTestEvent {
 
   factory SpeedTestEvent.fromJson(JsonMap json) => SpeedTestEvent(
     phase: json['phase'] as String? ?? '',
+    progress: (json['progress'] as num?)?.toDouble() ?? 0,
     bytes: (json['bytes'] as num?)?.toInt() ?? 0,
     totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
     elapsedMs: (json['elapsedMs'] as num?)?.toInt() ?? 0,
     ttfbMs: (json['ttfbMs'] as num?)?.toInt() ?? 0,
+    latencyMs: (json['latencyMs'] as num?)?.toDouble() ?? 0,
+    jitterMs: (json['jitterMs'] as num?)?.toDouble() ?? 0,
     instantMbps: (json['instantMbps'] as num?)?.toDouble() ?? 0,
     averageMbps: (json['averageMbps'] as num?)?.toDouble() ?? 0,
     peakMbps: (json['peakMbps'] as num?)?.toDouble() ?? 0,
+    downloadMbps: (json['downloadMbps'] as num?)?.toDouble() ?? 0,
+    uploadMbps: (json['uploadMbps'] as num?)?.toDouble() ?? 0,
     url: json['url'] as String? ?? '',
     server: json['server'] as String? ?? '',
+    route: json['route'] as String? ?? '',
     httpStatus: (json['httpStatus'] as num?)?.toInt() ?? 0,
     chains: _strings(json['chains']),
     done: json['done'] as bool? ?? false,
     endReason: json['endReason'] as String?,
     error: json['error'] as String?,
   );
+}
+
+@immutable
+class SpeedTestServerInfo {
+  final String host;
+  final String name;
+  final String cc;
+  final String sponsor;
+  final double latencyMs;
+
+  const SpeedTestServerInfo({
+    required this.host,
+    this.name = '',
+    this.cc = '',
+    this.sponsor = '',
+    this.latencyMs = 0,
+  });
+
+  factory SpeedTestServerInfo.fromJson(JsonMap json) => SpeedTestServerInfo(
+    host: json['host'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    cc: json['cc'] as String? ?? '',
+    sponsor: json['sponsor'] as String? ?? '',
+    latencyMs: (json['latencyMs'] as num?)?.toDouble() ?? 0,
+  );
+
+  JsonMap toJson() => {
+    'host': host,
+    if (name.isNotEmpty) 'name': name,
+    if (cc.isNotEmpty) 'cc': cc,
+    if (sponsor.isNotEmpty) 'sponsor': sponsor,
+    'latencyMs': latencyMs,
+  };
+
+  String get displayLabel {
+    final s = sponsor.trim();
+    final n = name.trim();
+    final c = cc.trim();
+    if (s.isNotEmpty && n.isNotEmpty) {
+      return c.isNotEmpty ? '$s · $n ($c)' : '$s · $n';
+    }
+    if (s.isNotEmpty) return s;
+    if (n.isNotEmpty) return n;
+    return host;
+  }
 }
 
 @immutable

@@ -382,12 +382,23 @@ abstract interface class CoreApi {
 
   Stream<SpeedTestEvent> speedTest(
     String proxy, {
-    required String provider,
+    String? provider,
+    List<String> urls = const [],
+    String? serverHost,
+    String? serverName,
     int? maxBytes,
     int? durationMs,
     int? connectTimeoutMs,
     int? stallTimeoutMs,
     int? streams,
+    bool? includeUpload,
+  });
+
+  Future<List<SpeedTestServerInfo>> speedTestServers(
+    String proxy, {
+    String? search,
+    int? timeout,
+    Duration? guard,
   });
 
   Future<JsonMap?> mitmCertificate();

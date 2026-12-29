@@ -1,0 +1,320 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:fl_clash/common/path.dart';
+import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/speed_test.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/views/speed_test/speed_test_page.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../helpers/core_mocks.dart';
+import '../helpers/host_scaffold.dart';
+import '../helpers/test_app.dart';
+
+const _view = Size(500, 1200);
+
+void main() {
+  late CoreMocks mocks;
+  late Directory tempDir;
+
+  setUp(() async {
+    mocks = coreMocks();
+    tempDir = await Directory.systemTemp.createTemp('flclash_speed_test_');
+    AppPath.supportDirectory = () async => tempDir;
+    AppPath.temporaryDirectory = () async => tempDir;
+    AppPath.cacheDirectory = () async => tempDir;
+    AppPath.downloadDirectory = () async => tempDir;
+    await appPath.rebind();
+  });
+
+  tearDown(() async {
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  Future<void> pumpPage(WidgetTester tester, Widget page) async {
+    tester.view.physicalSize = _view;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      TestApp(
+        overrides: [
+          viewSizeProvider.overrideWithBuild((_, _) => _view),
+          appSettingProvider.overrideWithBuild(
+            (_, _) => const AppSettingProps(),
+          ),
+          groupsProvider.overrideWithBuild((_, _) => const <Group>[]),
+          coreHandlerProvider.overrideWithValue(mocks.controller),
+        ],
+        child: HostScaffold(body: page),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  test('speed test models, gauge math, billing and 14-day pruning', () {
+    expect(
+      SpeedTestProvider.values.map((p) => p.id),
+      ['cloudflare', 'apple', 'speedtest'],
+    );
+    expect(speedTestDurations, [5, 10, 15, 20]);
+    expect(speedTestStreamOptions, [1, 4, 8]);
+    expect(
+      defaultSpeedTestFuseFor(isHighMultiplier: false),
+      SpeedTestFuse.mb200,
+    );
+    expect(
+      defaultSpeedTestFuseFor(isHighMultiplier: true),
+      SpeedTestFuse.mb50,
+    );
+    expect(
+      formatTransferBytes(billedTrafficBytes(25 * 1024 * 1024, 25)),
+      '625 MB',
+    );
+    expect(
+      formatTransferBytes(billedTrafficBytes(SpeedTestFuse.mb50.bytes, 25)),
+      '1.22 GB',
+    );
+
+    expect(speedGaugeFraction(0), 0);
+    expect(speedGaugeFraction(100), closeTo(0.5, 0.001));
+    expect(speedGaugeFraction(1500), 1);
+    expect(formatSpeedValue(1250), '1.25');
+    expect(formatSpeedUnit(1250), 'Gbps');
+    expect(formatSpeedMbps(84.2), '84.2 Mbps');
+
+    expect(
+      validateCustomSpeedTestUrl('https://speed.cloudflare.com/__down?bytes=1'),
+      isNull,
+    );
+    expect(validateCustomSpeedTestUrl('http://example.com/a'), isNotNull);
+    expect(
+      validateCustomSpeedTestUrl('https://u:p@example.com/a'),
+      isNotNull,
+    );
+
+    final now = DateTime(2026, 12, 29);
+    final fresh = SpeedTestRecord(
+      time: now.subtract(const Duration(days: 2)).millisecondsSinceEpoch,
+      proxy: 'HK-01',
+      provider: SpeedTestProvider.cloudflare,
+      downloadMbps: 120,
+      uploadMbps: 40,
+    );
+    final stale = SpeedTestRecord(
+      time: now.subtract(const Duration(days: 20)).millisecondsSinceEpoch,
+      proxy: 'OLD',
+      provider: SpeedTestProvider.apple,
+      downloadMbps: 10,
+    );
+    final pruned = pruneSpeedTestRecords([stale, fresh], now: now);
+    expect(pruned.map((r) => r.proxy), ['HK-01']);
+
+    const settings = SpeedTestSettings(
+      provider: SpeedTestProvider.speedtest,
+      durationSec: 15,
+      streams: 8,
+      fuse: SpeedTestFuse.mb500,
+      includeUpload: false,
+      pinnedServer: SpeedTestServerNode(
+        host: 'speed.tokyo.jp:8080',
+        name: 'Tokyo',
+        cc: 'JP',
+        sponsor: 'ISP',
+      ),
+    );
+    final roundTrip = SpeedTestSettings.fromJson(settings.toJson());
+    expect(roundTrip.provider, SpeedTestProvider.speedtest);
+    expect(roundTrip.durationSec, 15);
+    expect(roundTrip.streams, 8);
+    expect(roundTrip.fuse, SpeedTestFuse.mb500);
+    expect(roundTrip.includeUpload, isFalse);
+    expect(roundTrip.pinnedServer?.displayLabel, 'ISP · Tokyo (JP)');
+  });
+
+  testWidgets(
+    'SpeedTestPage streams latency, download and upload and cancels cleanly on done',
+    (tester) async {
+      final calls =
+          <
+            ({
+              String proxy,
+              String? provider,
+              int? maxBytes,
+              int? durationMs,
+              int? streams,
+              bool? includeUpload,
+            })
+          >[];
+      var cancelledCount = 0;
+      final controller = StreamController<SpeedTestEvent>(
+        onCancel: () => cancelledCount++,
+      );
+      addTearDown(() async {
+        if (!controller.isClosed) {
+          await controller.close();
+        }
+      });
+
+      when(
+        () => mocks.api.speedTest(
+          any(),
+          provider: any(named: 'provider'),
+          urls: any(named: 'urls'),
+          serverHost: any(named: 'serverHost'),
+          serverName: any(named: 'serverName'),
+          maxBytes: any(named: 'maxBytes'),
+          durationMs: any(named: 'durationMs'),
+          connectTimeoutMs: any(named: 'connectTimeoutMs'),
+          stallTimeoutMs: any(named: 'stallTimeoutMs'),
+          streams: any(named: 'streams'),
+          includeUpload: any(named: 'includeUpload'),
+        ),
+      ).thenAnswer((invocation) {
+        calls.add((
+          proxy: invocation.positionalArguments[0] as String,
+          provider: invocation.namedArguments[#provider] as String?,
+          maxBytes: invocation.namedArguments[#maxBytes] as int?,
+          durationMs: invocation.namedArguments[#durationMs] as int?,
+          streams: invocation.namedArguments[#streams] as int?,
+          includeUpload: invocation.namedArguments[#includeUpload] as bool?,
+        ));
+        return controller.stream;
+      });
+
+      await pumpPage(tester, const SpeedTestPage(initialProxy: 'Tokyo-01'));
+
+      expect(calls, isEmpty);
+      expect(find.text('开始测速'), findsOneWidget);
+      expect(find.text('Tokyo-01'), findsOneWidget);
+
+      await tester.tap(find.text('开始测速'));
+      await tester.pump();
+
+      expect(calls, hasLength(1));
+      expect(calls.first.proxy, 'Tokyo-01');
+      expect(calls.first.provider, 'cloudflare');
+      expect(calls.first.durationMs, 10000);
+      expect(calls.first.streams, 4);
+      expect(calls.first.maxBytes, SpeedTestFuse.mb200.bytes);
+      expect(calls.first.includeUpload, isTrue);
+
+      controller.add(
+        const SpeedTestEvent(
+          phase: 'latency',
+          progress: 0.5,
+          bytes: 0,
+          totalBytes: 200 * 1024 * 1024,
+          elapsedMs: 500,
+          latencyMs: 28.0,
+          jitterMs: 2.3,
+          instantMbps: 0,
+          averageMbps: 0,
+          server: 'speed.cloudflare.com (NRT)',
+          chains: ['Tokyo-01'],
+          done: false,
+        ),
+      );
+      await tester.pump();
+      expect(find.textContaining('28'), findsWidgets);
+
+      controller.add(
+        const SpeedTestEvent(
+          phase: 'downloading',
+          progress: 0.5,
+          bytes: 40 * 1024 * 1024,
+          totalBytes: 200 * 1024 * 1024,
+          elapsedMs: 5000,
+          latencyMs: 28.0,
+          jitterMs: 2.3,
+          instantMbps: 180.0,
+          averageMbps: 172.0,
+          peakMbps: 185.0,
+          downloadMbps: 172.0,
+          server: 'speed.cloudflare.com (NRT)',
+          httpStatus: 200,
+          chains: ['Tokyo-01'],
+          done: false,
+        ),
+      );
+      await tester.pump();
+      expect(find.text('180'), findsWidgets);
+
+      controller.add(
+        const SpeedTestEvent(
+          phase: 'completed',
+          progress: 1.0,
+          bytes: 120 * 1024 * 1024,
+          totalBytes: 200 * 1024 * 1024,
+          elapsedMs: 10000,
+          latencyMs: 28.0,
+          jitterMs: 2.3,
+          instantMbps: 172.0,
+          averageMbps: 172.0,
+          peakMbps: 185.0,
+          downloadMbps: 172.0,
+          uploadMbps: 64.5,
+          server: 'speed.cloudflare.com (NRT)',
+          httpStatus: 200,
+          chains: ['Tokyo-01'],
+          done: true,
+          endReason: 'completed',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(cancelledCount, 1);
+      expect(find.text('测速完成'), findsOneWidget);
+      expect(find.text('重新测速'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'high multiplier node defaults fuse to 50MB, allows cycling to 200MB and confirms',
+    (tester) async {
+      final maxBytesSent = <int?>[];
+      when(
+        () => mocks.api.speedTest(
+          any(),
+          provider: any(named: 'provider'),
+          urls: any(named: 'urls'),
+          serverHost: any(named: 'serverHost'),
+          serverName: any(named: 'serverName'),
+          maxBytes: any(named: 'maxBytes'),
+          durationMs: any(named: 'durationMs'),
+          connectTimeoutMs: any(named: 'connectTimeoutMs'),
+          stallTimeoutMs: any(named: 'stallTimeoutMs'),
+          streams: any(named: 'streams'),
+          includeUpload: any(named: 'includeUpload'),
+        ),
+      ).thenAnswer((invocation) {
+        maxBytesSent.add(invocation.namedArguments[#maxBytes] as int?);
+        return const Stream<SpeedTestEvent>.empty();
+      });
+
+      await pumpPage(tester, const SpeedTestPage(initialProxy: '专线 25x'));
+
+      expect(maxBytesSent, isEmpty);
+      expect(find.textContaining('字节保险丝 50 MB'), findsOneWidget);
+      expect(find.textContaining('1.22 GB'), findsOneWidget);
+
+      await tester.tap(find.textContaining('字节保险丝 50 MB'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('字节保险丝 200 MB'), findsOneWidget);
+
+      await tester.tap(find.text('开始测速'));
+      await tester.pumpAndSettle();
+      expect(find.text('高倍率节点测速确认'), findsOneWidget);
+      expect(maxBytesSent, isEmpty);
+
+      await tester.tap(find.text('继续测速'));
+      await tester.pumpAndSettle();
+      expect(maxBytesSent, [SpeedTestFuse.mb200.bytes]);
+    },
+  );
+}

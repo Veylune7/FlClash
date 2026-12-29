@@ -94,6 +94,11 @@ class AppPath {
     return join(mHomeDirPath, aggregateProfilesFileName);
   }
 
+  Future<String> get speedTestDataPath async {
+    final mHomeDirPath = await homeDirPath;
+    return join(mHomeDirPath, speedTestDataFileName);
+  }
+
   Future<String> get usageDatabasePath async {
     final mHomeDirPath = await homeDirPath;
     return join(mHomeDirPath, 'usage.sqlite');

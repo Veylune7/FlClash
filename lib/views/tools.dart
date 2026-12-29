@@ -20,6 +20,7 @@ import 'config/shizuku_keep_alive.dart';
 import 'config/tailscale.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
+import 'speed_test/speed_test_page.dart';
 import 'theme.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
@@ -70,6 +71,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       items: [
         const _NetworkItem(),
         const _DnsItem(),
+        const SpeedTestEntryItem(),
         if (system.isAndroid) const _AccessItem(),
         const TailscaleEntry(),
       ],

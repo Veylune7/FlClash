@@ -226,3 +226,4 @@ const main = (config) => {
 const backupDatabaseName = 'database.sqlite';
 const configJsonName = 'config.json';
 const aggregateProfilesFileName = 'aggregate_profiles.json';
+const speedTestDataFileName = 'speed_test_data.json';

@@ -9,12 +9,12 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../speed_test/speed_test_page.dart';
 import 'config_info_sheet.dart';
 import 'connectivity_sheet.dart';
 import 'inspect_sheet.dart';
 import 'multiplier_badge.dart';
 import 'purity_sheet.dart';
-import 'speed_test_sheet.dart';
 
 void selectGroupProxy(
   WidgetRef ref, {
@@ -166,9 +166,9 @@ class ProxyCard extends ConsumerWidget {
           PopupMenuItem(
             glyph: AppGlyphs.speed,
             label: '测速',
-            onPressed: () => ProxyInspectSheet.show(
+            onPressed: () => BaseNavigator.push(
               context,
-              ProxySpeedTestSheet(proxyName: proxy.name),
+              SpeedTestPage(initialProxy: proxy.name),
             ),
           ),
       ],

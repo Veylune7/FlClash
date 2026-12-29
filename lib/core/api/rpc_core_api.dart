@@ -517,30 +517,54 @@ final class RpcCoreApi implements CoreApi {
   @override
   Stream<SpeedTestEvent> speedTest(
     String proxy, {
-    required String provider,
+    String? provider,
+    List<String> urls = const [],
+    String? serverHost,
+    String? serverName,
     int? maxBytes,
     int? durationMs,
     int? connectTimeoutMs,
     int? stallTimeoutMs,
     int? streams,
+    bool? includeUpload,
   }) {
     return client
         .watch<Object?, SpeedTestEvent>(
           'probe.speedTest',
           params: {
             'proxy': proxy,
-            'provider': provider,
+            'provider': ?provider,
+            if (urls.isNotEmpty) 'urls': urls,
+            'serverHost': ?serverHost,
+            'serverName': ?serverName,
             'maxBytes': ?maxBytes,
             'durationMs': ?durationMs,
             'connectTimeoutMs': ?connectTimeoutMs,
             'stallTimeoutMs': ?stallTimeoutMs,
             'streams': ?streams,
+            'includeUpload': ?includeUpload,
           },
           decodeEvent: SpeedTestEvent.fromJson,
           isLast: (event) => event.done,
         )
         .expand((frame) => frame.events);
   }
+
+  @override
+  Future<List<SpeedTestServerInfo>> speedTestServers(
+    String proxy, {
+    String? search,
+    int? timeout,
+    Duration? guard,
+  }) => _call(
+    'probe.speedTestServers',
+    (r) => [
+      for (final item in _object(r)['servers'] as List)
+        SpeedTestServerInfo.fromJson(_object(item)),
+    ],
+    params: {'proxy': proxy, 'search': ?search, 'timeout': ?timeout},
+    timeout: guard,
+  );
 
   @override
   Future<JsonMap?> mitmCertificate() => _call(
