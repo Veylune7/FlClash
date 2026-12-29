@@ -1,0 +1,2609 @@
+diff --git a/crates/api/src/control/proxy.rs b/crates/api/src/control/proxy.rs
+index a1efca5..f1fbd58 100644
+--- a/crates/api/src/control/proxy.rs
++++ b/crates/api/src/control/proxy.rs
+@@ -1,6 +1,7 @@
+ use concord_common::Origin;
+ use concord_engine::{
+-    DelayTarget, NodeStateView, NodeView, SelectError, SelectFailure, Selected, StatusRanges,
++    DelayTarget, NodeStateView, NodeView, SelectError, SelectFailure, Selected, SpeedTestConfig,
++    StatusRanges, validate_speed_test_provider, validate_speed_test_proxy, validate_speed_test_url,
+ };
+ use concord_proto::ApiError;
+ use concord_proto::types::*;
+@@ -210,4 +211,38 @@ impl Control {
+             items: items.into_iter().map(convert::service_item).collect(),
+         })
+     }
++
++    pub(super) async fn probe_speed_test(
++        &self,
++        params: SpeedTestParams,
++    ) -> Result<Subscription<Empty, SpeedTestEvent>, ApiError> {
++        validate_speed_test_proxy(&params.proxy)
++            .map_err(|msg| ApiError::invalid_field("proxy", msg))?;
++        validate_speed_test_provider(params.provider.as_deref())
++            .map_err(|msg| ApiError::invalid_field("provider", msg))?;
++        let is_custom = params
++            .provider
++            .as_deref()
++            .is_none_or(|value| value.trim().eq_ignore_ascii_case("custom"));
++        if is_custom && params.urls.is_empty() {
++            return Err(ApiError::invalid_field(
++                "urls",
++                "at least one speed test url is required",
++            ));
++        }
++        for (index, url) in params.urls.iter().enumerate() {
++            validate_speed_test_url(url)
++                .map_err(|msg| ApiError::invalid_field(format!("urls[{index}]"), msg))?;
++        }
++        let config = SpeedTestConfig {
++            provider: params.provider,
++            max_bytes: params.max_bytes,
++            duration_ms: params.duration_ms,
++            connect_timeout_ms: params.connect_timeout_ms,
++            stall_timeout_ms: params.stall_timeout_ms,
++            streams: params.streams,
++        };
++        let events = streams::speed_test(self.engine.clone(), params.proxy, params.urls, config);
++        Ok(Subscription::new(None, events))
++    }
+ }
+diff --git a/crates/api/src/convert.rs b/crates/api/src/convert.rs
+index 42b4340..af224d0 100644
+--- a/crates/api/src/convert.rs
++++ b/crates/api/src/convert.rs
+@@ -63,7 +63,7 @@ pub use self::capture::{
+ pub use self::mesh::{mesh_ping, mesh_status};
+ 
+ pub use self::module::{module_status, module_view};
+-pub use self::probe::{outbound_ip, service_item};
++pub use self::probe::{outbound_ip, service_item, speed_test_event};
+ pub use self::profile::{
+     compose_rejected, compose_report, profile_inspect, profile_preview, rejected_at,
+ };
+diff --git a/crates/api/src/convert/probe.rs b/crates/api/src/convert/probe.rs
+index 198e7c7..a3d21a6 100644
+--- a/crates/api/src/convert/probe.rs
++++ b/crates/api/src/convert/probe.rs
+@@ -1,5 +1,5 @@
+-use concord_engine::{OutboundIpResult, ServiceItem as EngineService};
+-use concord_proto::types::{OutboundIp, ServiceItem};
++use concord_engine::{OutboundIpResult, ServiceItem as EngineService, SpeedTestSample};
++use concord_proto::types::{OutboundIp, ServiceItem, SpeedTestEvent};
+ 
+ pub fn outbound_ip(result: OutboundIpResult) -> OutboundIp {
+     let OutboundIpResult {
+@@ -51,6 +51,43 @@ pub fn service_item(item: EngineService) -> ServiceItem {
+     }
+ }
+ 
++pub fn speed_test_event(sample: SpeedTestSample) -> SpeedTestEvent {
++    let SpeedTestSample {
++        phase,
++        bytes,
++        total_bytes,
++        elapsed_ms,
++        ttfb_ms,
++        instant_mbps,
++        average_mbps,
++        peak_mbps,
++        url,
++        server,
++        http_status,
++        chains,
++        done,
++        end_reason,
++        error,
++    } = sample;
++    SpeedTestEvent {
++        phase: phase.to_owned(),
++        bytes,
++        total_bytes,
++        elapsed_ms,
++        ttfb_ms,
++        instant_mbps,
++        average_mbps,
++        peak_mbps,
++        url,
++        server,
++        http_status,
++        chains,
++        done,
++        end_reason: end_reason.map(str::to_owned),
++        error,
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use serde_json::json;
+@@ -83,4 +120,33 @@ mod tests {
+             json!({"name": "", "status": "failed", "checkedAt": 0, "epoch": 0, "version": 0})
+         );
+     }
++
++    #[test]
++    fn a_speed_test_event_maps_full_snapshot_and_omits_empty_optionals() {
++        let sample = SpeedTestSample {
++            phase: "completed",
++            bytes: 1024,
++            total_bytes: 2048,
++            elapsed_ms: 8000,
++            ttfb_ms: 120,
++            instant_mbps: 120.5,
++            average_mbps: 112.2,
++            peak_mbps: 140.0,
++            url: "https://speed.cloudflare.com/__down?bytes=26214400".into(),
++            server: "speed.cloudflare.com".into(),
++            http_status: 200,
++            chains: vec!["HK-01".into()],
++            done: true,
++            end_reason: Some("durationLimit"),
++            error: None,
++        };
++        let wire = serde_json::to_value(speed_test_event(sample)).unwrap();
++        assert_eq!(wire["phase"], "completed");
++        assert_eq!(wire["ttfbMs"], 120);
++        assert_eq!(wire["peakMbps"], 140.0);
++        assert_eq!(wire["server"], "speed.cloudflare.com");
++        assert_eq!(wire["httpStatus"], 200);
++        assert_eq!(wire["endReason"], "durationLimit");
++        assert!(wire.get("error").is_none());
++    }
+ }
+diff --git a/crates/api/src/watch.rs b/crates/api/src/watch.rs
+index 602113e..953654b 100644
+--- a/crates/api/src/watch.rs
++++ b/crates/api/src/watch.rs
+@@ -4,16 +4,18 @@ use std::time::Duration;
+ 
+ use concord_common::ConnRecord;
+ use concord_engine::{
+-    DelayTarget, Engine, GroupView, NodeStateView, NodeView, ProxyView, ProxyViews, StatusRanges,
++    DelayTarget, Engine, GroupView, NodeStateView, NodeView, ProxyView, ProxyViews,
++    SpeedTestConfig, StatusRanges,
+ };
+ use concord_proto::types::{
+     ConnectionSnapshot, DelayRunEvent, EngineStatus, GroupInfo, MeshStatus, NodeInfo, ProxyDelta,
+-    ProxyGroups, Traffic,
++    ProxyGroups, SpeedTestEvent, Traffic,
+ };
+ use futures_util::stream;
+ use futures_util::{FutureExt, StreamExt};
+ use tokio::sync::watch;
+ use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep};
++use tokio_util::sync::CancellationToken;
+ use tokio_util::task::AbortOnDropHandle;
+ 
+ use crate::bus::{ConnStream, EventBus};
+@@ -311,6 +313,49 @@ pub fn delay_run(
+     QueueStream::new(queue, AbortOnDropHandle::new(driver)).boxed()
+ }
+ 
++struct CloseSpeedTestOnDrop(Arc<PolicyQueue<SpeedTestEvent>>);
++
++impl Drop for CloseSpeedTestOnDrop {
++    fn drop(&mut self) {
++        self.0.close();
++    }
++}
++
++struct SpeedTestGuard {
++    cancel: CancellationToken,
++    _driver: AbortOnDropHandle<()>,
++}
++
++impl Drop for SpeedTestGuard {
++    fn drop(&mut self) {
++        self.cancel.cancel();
++    }
++}
++
++pub fn speed_test(
++    engine: Arc<Engine>,
++    proxy: String,
++    urls: Vec<String>,
++    config: SpeedTestConfig,
++) -> EventStream<SpeedTestEvent> {
++    let queue = PolicyQueue::new(policy_of("probe.speedTest"), 8);
++    let sink = CloseSpeedTestOnDrop(queue.clone());
++    let cancel = CancellationToken::new();
++    let cancel_task = cancel.clone();
++    let driver = engine.tasks().spawn(async move {
++        engine
++            .probe_speed_test(&proxy, &urls, config, cancel_task, |sample| {
++                sink.0.push(convert::speed_test_event(sample));
++            })
++            .await;
++    });
++    let guard = SpeedTestGuard {
++        cancel,
++        _driver: AbortOnDropHandle::new(driver),
++    };
++    QueueStream::new(queue, guard).boxed()
++}
++
+ #[cfg(test)]
+ mod tests {
+     use std::collections::BTreeMap;
+diff --git a/crates/engine/src/engine/views.rs b/crates/engine/src/engine/views.rs
+index 6ea2ed2..34771a0 100644
+--- a/crates/engine/src/engine/views.rs
++++ b/crates/engine/src/engine/views.rs
+@@ -10,7 +10,7 @@ use super::{Applied, Engine};
+ use crate::apply;
+ use crate::faults::ServiceFault;
+ use crate::lan;
+-use crate::probe::{OutboundIpResult, ServiceItem};
++use crate::probe::{OutboundIpResult, ServiceItem, SpeedTestConfig, SpeedTestSample};
+ use crate::views::{
+     Capabilities, Features, GeneralView, MemoryDetail, MemoryStats, RuleView, TunView, WarningView,
+ };
+@@ -249,6 +249,19 @@ impl Engine {
+     ) -> Vec<ServiceItem> {
+         self.prober.services(&proxy, &names, timeout).await
+     }
++
++    pub async fn probe_speed_test(
++        &self,
++        proxy: &str,
++        urls: &[String],
++        config: SpeedTestConfig,
++        cancel: tokio_util::sync::CancellationToken,
++        on_sample: impl FnMut(SpeedTestSample),
++    ) {
++        self.prober
++            .speed_test(proxy, urls, config, cancel, on_sample)
++            .await;
++    }
+ }
+ 
+ fn users_of(general: &concord_config::general::General) -> Vec<String> {
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index ba3f388..9228f12 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -54,7 +54,10 @@ pub use host::{
+     ResourceProfile, TcpBufferCeilings, TunOwner,
+ };
+ pub use oom::WatchdogConfig;
+-pub use probe::{OutboundIpResult, ServiceItem};
++pub use probe::{
++    OutboundIpResult, ServiceItem, SpeedTestConfig, SpeedTestSample, validate_speed_test_provider,
++    validate_speed_test_proxy, validate_speed_test_url,
++};
+ pub use route::{RouteCounters, RouteWatch};
+ pub use tun::TunStartError;
+ #[cfg(unix)]
+diff --git a/crates/engine/src/probe/ctx.rs b/crates/engine/src/probe/ctx.rs
+index 9c55332..21c5a35 100644
+--- a/crates/engine/src/probe/ctx.rs
++++ b/crates/engine/src/probe/ctx.rs
+@@ -55,6 +55,13 @@ impl Ctx {
+         }
+     }
+ 
++    pub fn with_token(token: CancellationToken, timeout: Duration) -> Self {
++        Self {
++            token: token.child_token(),
++            deadline: Instant::now() + timeout,
++        }
++    }
++
+     /// Ends with the parent, or after `timeout`, whichever is first.
+     pub fn child(&self, timeout: Duration) -> Self {
+         Self {
+diff --git a/crates/engine/src/probe/mod.rs b/crates/engine/src/probe/mod.rs
+index ac6e1e0..b0c998c 100644
+--- a/crates/engine/src/probe/mod.rs
++++ b/crates/engine/src/probe/mod.rs
+@@ -4,6 +4,7 @@ mod outbound_ip;
+ mod region;
+ mod rules;
+ mod services;
++mod speed_test;
+ #[cfg(test)]
+ mod testing;
+ #[cfg(test)]
+@@ -23,6 +24,10 @@ use tokio_util::sync::CancellationToken;
+ 
+ pub use outbound_ip::OutboundIpResult;
+ pub use services::ServiceItem;
++pub use speed_test::{
++    SpeedTestConfig, SpeedTestSample, validate_speed_test_provider, validate_speed_test_proxy,
++    validate_speed_test_url,
++};
+ 
+ const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+ const PROBE_CONCURRENCY: usize = 10;
+@@ -72,6 +77,7 @@ struct Claims {
+     next: AtomicU64,
+     lookups: Mutex<Vec<LookupClaim>>,
+     services: Mutex<HashMap<String, (u64, CancellationToken)>>,
++    speed_test: Mutex<Option<(u64, CancellationToken)>>,
+ }
+ 
+ impl Claims {
+diff --git a/crates/engine/src/probe/speed_test.rs b/crates/engine/src/probe/speed_test.rs
+new file mode 100644
+index 0000000..391117e
+--- /dev/null
++++ b/crates/engine/src/probe/speed_test.rs
+@@ -0,0 +1,1966 @@
++use std::pin::pin;
++use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
++use std::sync::Mutex;
++use std::time::Duration;
++
++use bytes::Bytes;
++use concord_common::BoxStream;
++use concord_common::redirect::{MAX_REDIRECTS, is_redirect_status};
++use concord_common::sync::lock;
++use concord_download::http::Target;
++use concord_tls::{TlsConnector, TlsOptions};
++use futures_util::StreamExt;
++use futures_util::future::join_all;
++use http::{HeaderMap, Method, Request, Response, StatusCode, header};
++use http_body_util::{BodyDataStream, Full};
++use hyper::body::Incoming;
++use hyper::client::conn::http1;
++use hyper_util::rt::TokioIo;
++use serde::Deserialize;
++use tokio::sync::Notify;
++use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep, sleep_until};
++use tokio_util::sync::CancellationToken;
++use url::{Position, Url};
++
++use super::ctx::Ctx;
++use super::{BROWSER_USER_AGENT, Dialed, Prober};
++
++const CLOUDFLARE_DOWNLOAD_URL: &str = "https://speed.cloudflare.com/__down?bytes=26214400";
++const APPLE_CONFIG_URL: &str = "https://mensura.cdn-apple.com/api/v1/gm/config";
++const SPEEDTEST_SERVERS_URL: &str =
++    "https://www.speedtest.net/api/js/servers?engine=js&limit=10&https_functional=true";
++const SPEEDTEST_CHUNK_BYTES: u64 = 25_000_000;
++const SPEEDTEST_MAX_SERVERS: usize = 10;
++const SPEEDTEST_FALLBACKS: usize = 3;
++
++const DEFAULT_MAX_BYTES: u64 = 200 * 1024 * 1024;
++const MAX_SPEED_TEST_BYTES: u64 = 512 * 1024 * 1024;
++const DEFAULT_DURATION: Duration = Duration::from_secs(8);
++const MAX_SPEED_TEST_DURATION: Duration = Duration::from_secs(30);
++/// Leaves room inside the 30 s cap for discovery and the first byte.
++const MAX_TRANSFER_DURATION: Duration = Duration::from_secs(15);
++const CAP_MARGIN: Duration = Duration::from_millis(500);
++const MIN_CANDIDATE_WAIT: Duration = Duration::from_secs(3);
++const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
++const DEFAULT_STALL_TIMEOUT: Duration = Duration::from_secs(5);
++const DEFAULT_STREAMS: usize = 4;
++const MAX_STREAMS: usize = 4;
++const REPORT_INTERVAL: Duration = Duration::from_millis(200);
++const SLIDING_WINDOW: Duration = Duration::from_secs(1);
++const MIN_SAMPLE_STEP: Duration = Duration::from_millis(50);
++const MIN_RATE_SPAN: Duration = Duration::from_millis(50);
++const WARMUP_MIN_ELAPSED: Duration = Duration::from_millis(400);
++const WARMUP_RAMP_RATIO: f64 = 0.25;
++const MIN_PEAK_ELAPSED: Duration = Duration::from_millis(200);
++const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(5);
++const SPEEDTEST_LATENCY_TIMEOUT: Duration = Duration::from_secs(3);
++const MAX_META_BODY: usize = 256 * 1024;
++const MAX_WORKER_ERRORS: usize = 6;
++const MAX_ERRORS_BEFORE_FIRST_BYTE: usize = 2;
++const BUILT_IN_EXIT: &str = "speed test requires a proxy node, not a built-in policy";
++
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++pub struct SpeedTestConfig {
++    pub provider: Option<String>,
++    pub max_bytes: Option<u64>,
++    pub duration_ms: Option<u64>,
++    pub connect_timeout_ms: Option<u64>,
++    pub stall_timeout_ms: Option<u64>,
++    pub streams: Option<u32>,
++}
++
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct SpeedTestSample {
++    pub phase: &'static str,
++    pub bytes: u64,
++    pub total_bytes: u64,
++    pub elapsed_ms: u64,
++    pub ttfb_ms: u64,
++    pub instant_mbps: f64,
++    pub average_mbps: f64,
++    pub peak_mbps: f64,
++    pub url: String,
++    pub server: String,
++    pub http_status: u16,
++    pub chains: Vec<String>,
++    pub done: bool,
++    pub end_reason: Option<&'static str>,
++    pub error: Option<String>,
++}
++
++pub fn validate_speed_test_proxy(proxy: &str) -> Result<(), &'static str> {
++    let trimmed = proxy.trim();
++    if trimmed.is_empty() {
++        return Err("proxy must not be empty");
++    }
++    if matches!(
++        trimmed.to_ascii_uppercase().as_str(),
++        "DIRECT" | "COMPATIBLE" | "REJECT" | "REJECT-DROP" | "PASS"
++    ) {
++        return Err(BUILT_IN_EXIT);
++    }
++    Ok(())
++}
++
++/// Chains list the exit first, so a group that resolved to DIRECT is caught here.
++fn validate_exit(chains: &[String]) -> Result<(), &'static str> {
++    match chains.first() {
++        Some(exit) => validate_speed_test_proxy(exit),
++        None => Ok(()),
++    }
++}
++
++pub fn validate_speed_test_provider(provider: Option<&str>) -> Result<(), &'static str> {
++    let Some(raw) = provider else {
++        return Ok(());
++    };
++    let lower = raw.trim().to_ascii_lowercase();
++    if matches!(lower.as_str(), "cloudflare" | "apple" | "speedtest" | "custom") {
++        Ok(())
++    } else {
++        Err("provider must be cloudflare, apple, speedtest, or custom")
++    }
++}
++
++pub fn validate_speed_test_url(raw: &str) -> Result<(), &'static str> {
++    let parsed = Url::parse(raw).map_err(|_| "invalid speed test url")?;
++    if parsed.host_str().is_none() {
++        return Err("speed test url must include a host");
++    }
++    if !parsed.username().is_empty() || parsed.password().is_some() {
++        return Err("speed test url must not contain credentials");
++    }
++    if parsed.scheme() != "https" {
++        return Err("speed test url must use https");
++    }
++    Ok(())
++}
++
++fn validate_url_for_engine(raw: &str) -> Result<(), &'static str> {
++    match validate_speed_test_url(raw) {
++        Ok(()) => Ok(()),
++        #[cfg(test)]
++        Err("speed test url must use https") => {
++            let parsed = Url::parse(raw).map_err(|_| "invalid speed test url")?;
++            let is_loopback = matches!(
++                parsed.host_str(),
++                Some("127.0.0.1" | "localhost" | "[::1]" | "::1")
++            );
++            if parsed.scheme() == "http" && is_loopback {
++                Ok(())
++            } else {
++                Err("speed test url must use https")
++            }
++        }
++        Err(err) => Err(err),
++    }
++}
++
++fn bounded_duration(millis: Option<u64>, fallback: Duration) -> Duration {
++    millis
++        .filter(|value| *value > 0)
++        .map_or(fallback, Duration::from_millis)
++        .min(MAX_SPEED_TEST_DURATION)
++}
++
++/// Time for discovery and the first byte that still leaves the whole transfer inside the cap.
++fn setup_budget(duration: Duration) -> Duration {
++    MAX_SPEED_TEST_DURATION
++        .saturating_sub(duration)
++        .saturating_sub(CAP_MARGIN)
++}
++
++/// Shares what is left of the setup budget among the remaining candidates.
++fn candidate_wait(remaining: Duration, candidates_left: usize, limit: Duration) -> Duration {
++    let left = u32::try_from(candidates_left.max(1)).unwrap_or(u32::MAX);
++    (remaining / left)
++        .max(MIN_CANDIDATE_WAIT)
++        .min(remaining)
++        .min(limit)
++}
++
++fn bounded_max_bytes(max_bytes: Option<u64>) -> u64 {
++    match max_bytes {
++        Some(value) if value > 0 => value.min(MAX_SPEED_TEST_BYTES),
++        _ => DEFAULT_MAX_BYTES,
++    }
++}
++
++fn bounded_streams(streams: Option<u32>) -> usize {
++    match streams {
++        Some(value) if value > 0 => (value as usize).clamp(1, MAX_STREAMS),
++        _ => DEFAULT_STREAMS,
++    }
++}
++
++fn mbps(bytes: u64, elapsed: Duration) -> f64 {
++    let secs = elapsed.as_secs_f64();
++    if secs <= 0.0 || bytes == 0 {
++        return 0.0;
++    }
++    let value = (bytes as f64) * 8.0 / (secs * 1_000_000.0);
++    if value.is_finite() { value } else { 0.0 }
++}
++
++fn elapsed_millis(elapsed: Duration) -> u64 {
++    u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
++}
++
++fn is_html_content_type(headers: &HeaderMap) -> bool {
++    headers
++        .get(header::CONTENT_TYPE)
++        .and_then(|value| value.to_str().ok())
++        .is_some_and(|value| {
++            let lower = value.to_ascii_lowercase();
++            lower.contains("text/html") || lower.contains("application/xhtml")
++        })
++}
++
++fn wants_connection_close(headers: &HeaderMap) -> bool {
++    headers
++        .get(header::CONNECTION)
++        .and_then(|value| value.to_str().ok())
++        .is_some_and(|value| {
++            value
++                .split(',')
++                .any(|token| token.trim().eq_ignore_ascii_case("close"))
++        })
++}
++
++fn terminal_error(end_reason: &'static str, message: impl Into<String>) -> SpeedTestSample {
++    SpeedTestSample {
++        phase: "failed",
++        done: true,
++        end_reason: Some(end_reason),
++        error: Some(message.into()),
++        ..SpeedTestSample::default()
++    }
++}
++
++struct RateTracker {
++    points: Vec<(Duration, u64)>,
++    peak_mbps: f64,
++}
++
++impl RateTracker {
++    fn new() -> Self {
++        Self {
++            points: vec![(Duration::ZERO, 0)],
++            peak_mbps: 0.0,
++        }
++    }
++
++    fn record(&mut self, elapsed: Duration, bytes: u64) {
++        if let Some(last) = self.points.last_mut()
++            && elapsed <= last.0
++        {
++            last.1 = bytes;
++            return;
++        }
++        if self.points.len() >= 2 {
++            let prev_t = self.points[self.points.len() - 2].0;
++            if elapsed.saturating_sub(prev_t) < MIN_SAMPLE_STEP
++                && let Some(last) = self.points.last_mut()
++            {
++                *last = (elapsed, bytes);
++                return;
++            }
++        }
++        self.points.push((elapsed, bytes));
++    }
++
++    fn bytes_at(&self, target: Duration) -> u64 {
++        if target.is_zero() || self.points.len() <= 1 {
++            return 0;
++        }
++        for pair in self.points.windows(2) {
++            let (t0, b0) = pair[0];
++            let (t1, b1) = pair[1];
++            if target <= t1 {
++                let span = t1.saturating_sub(t0);
++                if span.is_zero() {
++                    return b1;
++                }
++                let frac = (target.saturating_sub(t0).as_secs_f64() / span.as_secs_f64())
++                    .clamp(0.0, 1.0);
++                let interpolated = ((b1.saturating_sub(b0) as f64) * frac).round();
++                return b0.saturating_add(interpolated as u64);
++            }
++        }
++        self.points.last().map_or(0, |(_, bytes)| *bytes)
++    }
++
++    fn instant_mbps(&self, elapsed: Duration, bytes: u64) -> f64 {
++        if bytes == 0 || elapsed < MIN_RATE_SPAN {
++            return 0.0;
++        }
++        let cutoff = elapsed.saturating_sub(SLIDING_WINDOW);
++        let start_bytes = self.bytes_at(cutoff);
++        mbps(bytes.saturating_sub(start_bytes), elapsed.saturating_sub(cutoff))
++    }
++
++    fn average_mbps(&self, elapsed: Duration, bytes: u64) -> f64 {
++        if bytes == 0 || elapsed.is_zero() {
++            return 0.0;
++        }
++        if elapsed >= WARMUP_MIN_ELAPSED {
++            let trim = elapsed.mul_f64(WARMUP_RAMP_RATIO);
++            let start_bytes = self.bytes_at(trim);
++            let span = elapsed.saturating_sub(trim);
++            if !span.is_zero() {
++                return mbps(bytes.saturating_sub(start_bytes), span);
++            }
++        }
++        mbps(bytes, elapsed)
++    }
++
++    fn sample(&mut self, elapsed: Duration, bytes: u64, is_final: bool) -> (f64, f64, f64) {
++        self.record(elapsed, bytes);
++        let inst = self.instant_mbps(elapsed, bytes);
++        let avg = self.average_mbps(elapsed, bytes);
++        if elapsed >= MIN_PEAK_ELAPSED || is_final {
++            self.peak_mbps = self.peak_mbps.max(inst);
++            if is_final {
++                self.peak_mbps = self.peak_mbps.max(avg);
++            }
++        }
++        (inst, avg, self.peak_mbps)
++    }
++}
++
++struct SpeedTestClaimGuard<'a> {
++    prober: &'a Prober,
++    id: u64,
++}
++
++impl Drop for SpeedTestClaimGuard<'_> {
++    fn drop(&mut self) {
++        let mut active = lock(&self.prober.claims.speed_test);
++        if active.as_ref().is_some_and(|(id, _)| *id == self.id) {
++            *active = None;
++        }
++    }
++}
++
++struct CancelOnDrop(Ctx);
++
++impl Drop for CancelOnDrop {
++    fn drop(&mut self) {
++        self.0.cancel();
++    }
++}
++
++struct KeepAliveConn {
++    sender: http1::SendRequest<Full<Bytes>>,
++    chains: Vec<String>,
++    _cancel: CancelOnDrop,
++}
++
++impl KeepAliveConn {
++    async fn send_get(&mut self, url: &Url) -> Result<Response<Incoming>, String> {
++        self.sender.ready().await.map_err(|err| err.to_string())?;
++        let path = &url[Position::BeforePath..Position::AfterQuery];
++        let uri = if path.is_empty() { "/" } else { path };
++        let request = Request::builder()
++            .method(Method::GET)
++            .uri(uri)
++            .header(header::HOST, &url[Position::BeforeHost..Position::AfterPort])
++            .header(header::CONNECTION, "keep-alive")
++            .header(header::ACCEPT_ENCODING, "identity")
++            .header(header::USER_AGENT, BROWSER_USER_AGENT)
++            .body(Full::new(Bytes::new()))
++            .map_err(|err| err.to_string())?;
++        self.sender
++            .send_request(request)
++            .await
++            .map_err(|err| err.to_string())
++    }
++}
++
++struct SharedTransfer {
++    max_bytes: u64,
++    bytes: AtomicU64,
++    http_status: AtomicU16,
++    first_byte_at: Mutex<Option<Instant>>,
++    last_chunk_at: Mutex<Option<Instant>>,
++    chains: Mutex<Vec<String>>,
++    last_error: Mutex<Option<String>>,
++    colo: Mutex<Option<String>>,
++    first_byte_notify: Notify,
++    fuse_hit: Notify,
++}
++
++impl SharedTransfer {
++    fn new(max_bytes: u64) -> Self {
++        Self {
++            max_bytes,
++            bytes: AtomicU64::new(0),
++            http_status: AtomicU16::new(0),
++            first_byte_at: Mutex::new(None),
++            last_chunk_at: Mutex::new(None),
++            chains: Mutex::new(Vec::new()),
++            last_error: Mutex::new(None),
++            colo: Mutex::new(None),
++            first_byte_notify: Notify::new(),
++            fuse_hit: Notify::new(),
++        }
++    }
++
++    fn bytes(&self) -> u64 {
++        self.bytes.load(Ordering::Relaxed).min(self.max_bytes)
++    }
++
++    fn first_byte(&self) -> Option<Instant> {
++        *lock(&self.first_byte_at)
++    }
++
++    fn record_head(&self, status: u16, chains: &[String]) {
++        let _ = self
++            .http_status
++            .compare_exchange(0, status, Ordering::Relaxed, Ordering::Relaxed);
++        let mut stored = lock(&self.chains);
++        if stored.is_empty() && !chains.is_empty() {
++            *stored = chains.to_vec();
++        }
++    }
++
++    /// Cloudflare names the edge that served the download in `cf-ray` (`<id>-<colo>`).
++    fn record_colo(&self, url: &Url, headers: &HeaderMap) {
++        if url.host_str() != Some("speed.cloudflare.com") {
++            return;
++        }
++        let colo = headers
++            .get("cf-ray")
++            .and_then(|value| value.to_str().ok())
++            .and_then(|value| value.rsplit_once('-'))
++            .map(|(_, colo)| colo.trim())
++            .filter(|colo| colo.len() == 3 && colo.bytes().all(|b| b.is_ascii_alphabetic()));
++        if let Some(colo) = colo {
++            let mut stored = lock(&self.colo);
++            if stored.is_none() {
++                *stored = Some(colo.to_ascii_uppercase());
++            }
++        }
++    }
++
++    fn server_label(&self, base: &str) -> String {
++        match lock(&self.colo).as_deref() {
++            Some(colo) => format!("{base} ({colo})"),
++            None => base.to_string(),
++        }
++    }
++
++    fn max_worker_errors(&self) -> usize {
++        if self.first_byte().is_none() {
++            MAX_ERRORS_BEFORE_FIRST_BYTE
++        } else {
++            MAX_WORKER_ERRORS
++        }
++    }
++
++    fn record_chunk(&self, len: u64, load_ctx: &Ctx) -> bool {
++        let now = Instant::now();
++        {
++            let mut first = lock(&self.first_byte_at);
++            if first.is_none() {
++                *first = Some(now);
++                self.first_byte_notify.notify_one();
++            }
++        }
++        *lock(&self.last_chunk_at) = Some(now);
++        let prev = self.bytes.fetch_add(len, Ordering::Relaxed);
++        let next = prev.saturating_add(len);
++        if next >= self.max_bytes {
++            self.fuse_hit.notify_one();
++            load_ctx.cancel();
++            return true;
++        }
++        false
++    }
++
++    fn idle_since(&self, now: Instant, fallback: Instant) -> Duration {
++        let last = lock(&self.last_chunk_at).unwrap_or(fallback);
++        now.saturating_duration_since(last)
++    }
++
++    fn set_error(&self, message: String) {
++        *lock(&self.last_error) = Some(message);
++    }
++
++    fn take_error(&self) -> Option<String> {
++        lock(&self.last_error).clone()
++    }
++
++    fn chains(&self) -> Vec<String> {
++        lock(&self.chains).clone()
++    }
++
++    fn http_status(&self) -> u16 {
++        self.http_status.load(Ordering::Relaxed)
++    }
++}
++
++#[derive(Clone, Debug)]
++struct ResolvedTarget {
++    download_url: String,
++    server_label: String,
++}
++
++#[derive(Deserialize)]
++struct AppleConfig {
++    test_endpoint: Option<String>,
++    urls: Option<AppleUrls>,
++}
++
++#[derive(Deserialize)]
++struct AppleUrls {
++    large_https_download_url: Option<String>,
++}
++
++#[derive(Clone, Deserialize)]
++struct SpeedtestServer {
++    #[serde(default, deserialize_with = "null_as_empty")]
++    host: String,
++    #[serde(default, deserialize_with = "null_as_empty")]
++    name: String,
++    #[serde(default, deserialize_with = "null_as_empty")]
++    cc: String,
++    #[serde(default, deserialize_with = "null_as_empty")]
++    sponsor: String,
++}
++
++fn null_as_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
++    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
++}
++
++fn accepted_status(status: StatusCode) -> bool {
++    status == StatusCode::OK || status == StatusCode::PARTIAL_CONTENT
++}
++
++fn redirect_of(from: &Url, status: StatusCode, headers: &HeaderMap) -> Option<Url> {
++    if !is_redirect_status(status.as_u16()) {
++        return None;
++    }
++    let location = headers.get(header::LOCATION)?.to_str().ok()?;
++    if location.is_empty() {
++        return None;
++    }
++    from.join(location).ok()
++}
++
++fn host_target(url: &str) -> ResolvedTarget {
++    ResolvedTarget {
++        download_url: url.to_string(),
++        server_label: Url::parse(url)
++            .ok()
++            .and_then(|parsed| parsed.host_str().map(str::to_string))
++            .unwrap_or_default(),
++    }
++}
++
++fn discovery_error(err: String) -> (&'static str, String) {
++    let reason = if err == "timeout" {
++        "timeout"
++    } else {
++        "failed"
++    };
++    (reason, err)
++}
++
++impl SpeedtestServer {
++    /// Only a bare `host[:port]` is taken from the list.
++    fn valid_host(&self) -> bool {
++        !self.host.is_empty()
++            && !self
++                .host
++                .contains(['/', '?', '#', '@', '\\', ' '])
++    }
++
++    fn label(&self) -> String {
++        let sponsor = self.sponsor.trim();
++        let name = self.name.trim();
++        let cc = self.cc.trim();
++        match (sponsor.is_empty(), name.is_empty()) {
++            (false, false) if !cc.is_empty() => format!("{sponsor} · {name} ({cc})"),
++            (false, false) => format!("{sponsor} · {name}"),
++            (false, true) => sponsor.to_string(),
++            (true, false) => name.to_string(),
++            (true, true) => self.host.clone(),
++        }
++    }
++}
++
++struct SpeedTestRun<'a> {
++    ctx: &'a Ctx,
++    cancel: &'a CancellationToken,
++    preempt: &'a CancellationToken,
++    proxy: &'a str,
++    max_bytes: u64,
++    duration: Duration,
++    connect_timeout: Duration,
++    stall_timeout: Duration,
++    streams: usize,
++    initial_epoch: u64,
++    setup_deadline: Instant,
++}
++
++enum AttemptOutcome {
++    Finished,
++    Cancelled,
++    Preempted,
++    NetworkChanged,
++    TryNext(&'static str, String),
++}
++
++struct SnapshotCtx<'a> {
++    url: &'a str,
++    server: &'a str,
++    total_bytes: u64,
++    ttfb_ms: u64,
++    shared: &'a SharedTransfer,
++}
++
++impl SnapshotCtx<'_> {
++    fn build(
++        &self,
++        phase: &'static str,
++        elapsed: Duration,
++        rates: (f64, f64, f64),
++        done: bool,
++        end_reason: Option<&'static str>,
++        error: Option<String>,
++    ) -> SpeedTestSample {
++        SpeedTestSample {
++            phase,
++            bytes: self.shared.bytes(),
++            total_bytes: self.total_bytes,
++            elapsed_ms: elapsed_millis(elapsed),
++            ttfb_ms: self.ttfb_ms,
++            instant_mbps: rates.0,
++            average_mbps: rates.1,
++            peak_mbps: rates.2,
++            url: self.url.to_string(),
++            server: self.shared.server_label(self.server),
++            http_status: self.shared.http_status(),
++            chains: self.shared.chains(),
++            done,
++            end_reason,
++            error,
++        }
++    }
++}
++
++impl Prober {
++    fn claim_speed_test(&self, token: CancellationToken) -> SpeedTestClaimGuard<'_> {
++        let id = self.claims.id();
++        let previous = {
++            let mut active = lock(&self.claims.speed_test);
++            active.replace((id, token))
++        };
++        if let Some((_, prev_token)) = previous {
++            prev_token.cancel();
++        }
++        SpeedTestClaimGuard { prober: self, id }
++    }
++
++    async fn connect_keep_alive(
++        &self,
++        parent: &Ctx,
++        proxy: &str,
++        url: &Url,
++    ) -> Result<KeepAliveConn, String> {
++        let target = Target::from_url(url).map_err(|err| err.to_string())?;
++        let Dialed { stream, chains, .. } = self
++            .env
++            .dial(&target.address(), Some(proxy))
++            .await
++            .map_err(|err| err.to_string())?;
++        validate_exit(&chains).map_err(str::to_string)?;
++        let io: BoxStream = if target.tls {
++            let connector = TlsConnector::new(
++                TlsOptions {
++                    alpn: vec!["http/1.1".to_string()],
++                    ..TlsOptions::default()
++                },
++                self.env.trust(),
++            )
++            .map_err(|err| err.to_string())?;
++            Box::new(
++                connector
++                    .connect(stream, &target.host)
++                    .await
++                    .map_err(|err| err.to_string())?,
++            )
++        } else {
++            stream
++        };
++        let (sender, connection) = http1::handshake(TokioIo::new(io))
++            .await
++            .map_err(|err| err.to_string())?;
++        let conn_ctx = parent.fork();
++        let bound = conn_ctx.clone();
++        self.env.tasks().spawn(async move {
++            tokio::select! {
++                _ = connection => {}
++                _ = bound.done() => {}
++            }
++        });
++        Ok(KeepAliveConn {
++            sender,
++            chains,
++            _cancel: CancelOnDrop(conn_ctx),
++        })
++    }
++
++    /// A small GET over the tested node. The duration is the time from sending the
++    /// request to the response head, without the dial and TLS handshake.
++    async fn fetch_small_body(
++        &self,
++        parent: &Ctx,
++        proxy: &str,
++        url: &str,
++        timeout: Duration,
++    ) -> Result<(Vec<u8>, Duration), String> {
++        let attempt_ctx = parent.child(timeout);
++        let _guard = CancelOnDrop(attempt_ctx.clone());
++        tokio::select! {
++            biased;
++            _ = attempt_ctx.done() => Err("timeout".to_string()),
++            res = self.fetch_small_hops(&attempt_ctx, proxy, url) => res,
++        }
++    }
++
++    async fn fetch_small_hops(
++        &self,
++        ctx: &Ctx,
++        proxy: &str,
++        url: &str,
++    ) -> Result<(Vec<u8>, Duration), String> {
++        validate_url_for_engine(url).map_err(str::to_string)?;
++        let mut current = Url::parse(url).map_err(|_| "invalid speed test url".to_string())?;
++        for _ in 0..MAX_REDIRECTS {
++            let mut conn = self.connect_keep_alive(ctx, proxy, &current).await?;
++            let started = Instant::now();
++            let response = conn.send_get(&current).await?;
++            let rtt = started.elapsed();
++            let (parts, incoming) = response.into_parts();
++            if let Some(next) = redirect_of(&current, parts.status, &parts.headers) {
++                validate_url_for_engine(next.as_str()).map_err(str::to_string)?;
++                current = next;
++                continue;
++            }
++            if !accepted_status(parts.status) {
++                return Err(format!("HTTP {}", parts.status.as_u16()));
++            }
++            if is_html_content_type(&parts.headers) {
++                return Err("unexpected HTML response".to_string());
++            }
++            let mut chunks = pin!(BodyDataStream::new(incoming));
++            let mut buf = Vec::new();
++            while buf.len() < MAX_META_BODY {
++                match chunks.next().await {
++                    Some(Ok(chunk)) => {
++                        let room = MAX_META_BODY - buf.len();
++                        buf.extend_from_slice(&chunk[..chunk.len().min(room)]);
++                    }
++                    Some(Err(err)) => return Err(err.to_string()),
++                    None => break,
++                }
++            }
++            drop(conn);
++            return Ok((buf, rtt));
++        }
++        Err(format!("stopped after {MAX_REDIRECTS} redirects"))
++    }
++
++    async fn resolve_apple_from_url(
++        &self,
++        ctx: &Ctx,
++        proxy: &str,
++        config_url: &str,
++        timeout: Duration,
++    ) -> Result<ResolvedTarget, String> {
++        let (body, _) = self
++            .fetch_small_body(ctx, proxy, config_url, timeout)
++            .await?;
++        let parsed = serde_json::from_slice::<AppleConfig>(&body)
++            .map_err(|_| "invalid apple speed test config".to_string())?;
++        let large = parsed
++            .urls
++            .and_then(|urls| urls.large_https_download_url)
++            .map(|url| url.trim().to_string())
++            .filter(|url| !url.is_empty())
++            .ok_or_else(|| "apple config has no large download url".to_string())?;
++        validate_url_for_engine(&large).map_err(str::to_string)?;
++        let mut target = host_target(&large);
++        if let Some(endpoint) = parsed
++            .test_endpoint
++            .map(|host| host.trim().to_string())
++            .filter(|host| !host.is_empty())
++        {
++            target.server_label = endpoint;
++        }
++        Ok(target)
++    }
++
++    /// The reachable servers, lowest RTT first, at most three.
++    async fn resolve_speedtest_from_url(
++        &self,
++        ctx: &Ctx,
++        proxy: &str,
++        servers_url: &str,
++        scheme: &str,
++        timeout: Duration,
++    ) -> Result<Vec<ResolvedTarget>, String> {
++        let (body, _) = self
++            .fetch_small_body(ctx, proxy, servers_url, timeout)
++            .await?;
++        let servers: Vec<SpeedtestServer> = serde_json::from_slice(&body)
++            .map_err(|_| "invalid speedtest server list".to_string())?;
++        let candidates: Vec<SpeedtestServer> = servers
++            .into_iter()
++            .filter(SpeedtestServer::valid_host)
++            .take(SPEEDTEST_MAX_SERVERS)
++            .collect();
++        if candidates.is_empty() {
++            return Err("no speedtest server available".to_string());
++        }
++
++        let probes = join_all(candidates.into_iter().map(|server| async move {
++            let latency_url = format!("{scheme}://{}/latency.txt", server.host);
++            match self
++                .fetch_small_body(ctx, proxy, &latency_url, SPEEDTEST_LATENCY_TIMEOUT)
++                .await
++            {
++                Ok((_, rtt)) => Some((rtt, server)),
++                Err(_) => None,
++            }
++        }))
++        .await;
++
++        let mut ranked: Vec<(Duration, SpeedtestServer)> = probes.into_iter().flatten().collect();
++        ranked.sort_by_key(|(rtt, _)| *rtt);
++        let targets: Vec<ResolvedTarget> = ranked
++            .into_iter()
++            .map(|(_, server)| ResolvedTarget {
++                download_url: format!(
++                    "{scheme}://{}/download?size={SPEEDTEST_CHUNK_BYTES}",
++                    server.host
++                ),
++                server_label: server.label(),
++            })
++            .filter(|target| validate_url_for_engine(&target.download_url).is_ok())
++            .take(SPEEDTEST_FALLBACKS)
++            .collect();
++        if targets.is_empty() {
++            return Err("no reachable speedtest server".to_string());
++        }
++        Ok(targets)
++    }
++
++    async fn resolve_provider_targets(
++        &self,
++        run: &SpeedTestRun<'_>,
++        provider: Option<&str>,
++        urls: &[String],
++    ) -> Result<Vec<ResolvedTarget>, (&'static str, String)> {
++        let mode = provider
++            .map(|value| value.trim().to_ascii_lowercase())
++            .unwrap_or_else(|| {
++                if urls.is_empty() {
++                    "cloudflare".to_string()
++                } else {
++                    "custom".to_string()
++                }
++            });
++        let timeout = run.connect_timeout.min(DISCOVERY_TIMEOUT);
++
++        match mode.as_str() {
++            "cloudflare" => Ok(vec![host_target(CLOUDFLARE_DOWNLOAD_URL)]),
++            "apple" => {
++                let target = self
++                    .resolve_apple_from_url(run.ctx, run.proxy, APPLE_CONFIG_URL, timeout)
++                    .await
++                    .map_err(discovery_error)?;
++                Ok(vec![target])
++            }
++            "speedtest" => self
++                .resolve_speedtest_from_url(
++                    run.ctx,
++                    run.proxy,
++                    SPEEDTEST_SERVERS_URL,
++                    "https",
++                    timeout,
++                )
++                .await
++                .map_err(discovery_error),
++            "custom" => {
++                if urls.is_empty() {
++                    return Err(("failed", "no speed test url".to_string()));
++                }
++                Ok(urls.iter().map(|url| host_target(url)).collect())
++            }
++            _ => Err((
++                "failed",
++                "provider must be cloudflare, apple, speedtest, or custom".to_string(),
++            )),
++        }
++    }
++
++    pub async fn speed_test(
++        &self,
++        proxy: &str,
++        urls: &[String],
++        config: SpeedTestConfig,
++        cancel: CancellationToken,
++        mut on_sample: impl FnMut(SpeedTestSample),
++    ) {
++        if cancel.is_cancelled() {
++            return;
++        }
++        if let Err(msg) = validate_speed_test_proxy(proxy) {
++            on_sample(terminal_error("failed", msg));
++            return;
++        }
++        if let Err(msg) = validate_speed_test_provider(config.provider.as_deref()) {
++            on_sample(terminal_error("failed", msg));
++            return;
++        }
++        for url in urls {
++            if let Err(msg) = validate_url_for_engine(url) {
++                on_sample(terminal_error("failed", msg));
++                return;
++            }
++        }
++        if !self.env.knows(proxy) {
++            on_sample(terminal_error(
++                "failed",
++                format!("proxy {proxy:?} is not part of the applied config"),
++            ));
++            return;
++        }
++
++        let preempt = CancellationToken::new();
++        let _claim = self.claim_speed_test(preempt.clone());
++
++        let max_bytes = bounded_max_bytes(config.max_bytes);
++        let duration =
++            bounded_duration(config.duration_ms, DEFAULT_DURATION).min(MAX_TRANSFER_DURATION);
++        let connect_timeout = bounded_duration(config.connect_timeout_ms, DEFAULT_CONNECT_TIMEOUT);
++        let stall_timeout = bounded_duration(config.stall_timeout_ms, DEFAULT_STALL_TIMEOUT);
++        let streams = bounded_streams(config.streams);
++        let initial_epoch = self.env.stamp().epoch;
++        let ctx = Ctx::with_token(cancel.clone(), MAX_SPEED_TEST_DURATION);
++
++        let run = SpeedTestRun {
++            ctx: &ctx,
++            cancel: &cancel,
++            preempt: &preempt,
++            proxy,
++            max_bytes,
++            duration,
++            connect_timeout,
++            stall_timeout,
++            streams,
++            initial_epoch,
++            setup_deadline: Instant::now() + setup_budget(duration),
++        };
++
++        on_sample(SpeedTestSample {
++            phase: "connecting",
++            total_bytes: max_bytes,
++            done: false,
++            ..SpeedTestSample::default()
++        });
++
++        let targets = tokio::select! {
++            biased;
++            () = cancel.cancelled() => return,
++            () = preempt.cancelled() => {
++                on_sample(SpeedTestSample {
++                    phase: "cancelled",
++                    done: true,
++                    end_reason: Some("preempted"),
++                    ..SpeedTestSample::default()
++                });
++                return;
++            }
++            res = self.resolve_provider_targets(&run, config.provider.as_deref(), urls) => match res {
++                Ok(targets) => targets,
++                Err((reason, msg)) => {
++                    if self.env.stamp().epoch != initial_epoch {
++                        on_sample(terminal_error("networkChanged", "networkChanged"));
++                    } else {
++                        on_sample(terminal_error(reason, msg));
++                    }
++                    return;
++                }
++            },
++        };
++
++        let mut last_reason = "failed";
++        let mut last_error = "failed".to_string();
++        let mut last_target: Option<&ResolvedTarget> = None;
++        for (index, target) in targets.iter().enumerate() {
++            if cancel.is_cancelled() {
++                return;
++            }
++            if preempt.is_cancelled() {
++                on_sample(SpeedTestSample {
++                    phase: "cancelled",
++                    done: true,
++                    end_reason: Some("preempted"),
++                    ..SpeedTestSample::default()
++                });
++                return;
++            }
++            if self.env.stamp().epoch != initial_epoch {
++                on_sample(terminal_error("networkChanged", "networkChanged"));
++                return;
++            }
++            let remaining = run
++                .setup_deadline
++                .saturating_duration_since(Instant::now());
++            if ctx.err().is_some() || remaining.is_zero() {
++                last_reason = "timeout";
++                last_error = "timeout".to_string();
++                break;
++            }
++            last_target = Some(target);
++            let wait = candidate_wait(remaining, targets.len() - index, run.connect_timeout);
++            match self
++                .speed_test_target(&run, target, wait, &mut on_sample)
++                .await
++            {
++                AttemptOutcome::Finished | AttemptOutcome::Cancelled => return,
++                AttemptOutcome::Preempted => {
++                    on_sample(SpeedTestSample {
++                        phase: "cancelled",
++                        done: true,
++                        end_reason: Some("preempted"),
++                        ..SpeedTestSample::default()
++                    });
++                    return;
++                }
++                AttemptOutcome::NetworkChanged => {
++                    on_sample(terminal_error("networkChanged", "networkChanged"));
++                    return;
++                }
++                AttemptOutcome::TryNext(reason, err) => {
++                    last_reason = reason;
++                    last_error = err;
++                    if last_error == BUILT_IN_EXIT {
++                        break;
++                    }
++                }
++            }
++        }
++
++        if !cancel.is_cancelled() {
++            let mut sample = terminal_error(last_reason, last_error);
++            if let Some(target) = last_target {
++                sample.url = target.download_url.clone();
++                sample.server = target.server_label.clone();
++            }
++            on_sample(sample);
++        }
++    }
++
++    async fn run_keep_alive_worker(
++        &self,
++        load_ctx: &Ctx,
++        proxy: &str,
++        initial_url: &Url,
++        shared: &SharedTransfer,
++    ) {
++        let mut current_url = initial_url.clone();
++        let mut conn: Option<KeepAliveConn> = None;
++        let mut consecutive_errors = 0usize;
++        let mut redirects = 0usize;
++
++        while load_ctx.err().is_none() && shared.bytes() < shared.max_bytes {
++            let reused = conn.is_some();
++            if conn.is_none() {
++                let connected = tokio::select! {
++                    biased;
++                    _ = load_ctx.done() => return,
++                    res = self.connect_keep_alive(load_ctx, proxy, &current_url) => res,
++                };
++                match connected {
++                    Ok(active) => conn = Some(active),
++                    Err(err) => {
++                        let refused = err == BUILT_IN_EXIT;
++                        shared.set_error(err);
++                        if refused {
++                            return;
++                        }
++                        consecutive_errors += 1;
++                        if consecutive_errors >= shared.max_worker_errors() {
++                            return;
++                        }
++                        tokio::select! {
++                            biased;
++                            _ = load_ctx.done() => return,
++                            () = sleep(Duration::from_millis(150)) => continue,
++                        }
++                    }
++                }
++            }
++
++            let response = {
++                let Some(active) = conn.as_mut() else {
++                    return;
++                };
++                tokio::select! {
++                    biased;
++                    _ = load_ctx.done() => return,
++                    res = active.send_get(&current_url) => res,
++                }
++            };
++
++            let response = match response {
++                Ok(resp) => resp,
++                Err(err) => {
++                    conn = None;
++                    if reused {
++                        continue;
++                    }
++                    shared.set_error(err);
++                    consecutive_errors += 1;
++                    if consecutive_errors >= shared.max_worker_errors() {
++                        return;
++                    }
++                    tokio::select! {
++                        biased;
++                        _ = load_ctx.done() => return,
++                        () = sleep(Duration::from_millis(150)) => continue,
++                    }
++                }
++            };
++
++            let (parts, incoming) = response.into_parts();
++            if let Some(next_url) = redirect_of(&current_url, parts.status, &parts.headers)
++                && redirects < MAX_REDIRECTS
++            {
++                if let Err(msg) = validate_url_for_engine(next_url.as_str()) {
++                    shared.set_error(msg.to_string());
++                    return;
++                }
++                current_url = next_url;
++                redirects += 1;
++                // The redirect body is left unread, so this connection is not reused.
++                conn = None;
++                continue;
++            }
++
++            if !accepted_status(parts.status) {
++                shared.set_error(format!("HTTP {}", parts.status.as_u16()));
++                return;
++            }
++            if is_html_content_type(&parts.headers) {
++                shared.set_error("unexpected HTML response".to_string());
++                return;
++            }
++
++            if let Some(active) = conn.as_ref() {
++                shared.record_head(parts.status.as_u16(), &active.chains);
++            }
++            shared.record_colo(&current_url, &parts.headers);
++            let close_after = wants_connection_close(&parts.headers);
++            let mut chunks = pin!(BodyDataStream::new(incoming));
++            let mut segment_bytes = 0u64;
++            let mut segment_failed = false;
++
++            loop {
++                let next = tokio::select! {
++                    biased;
++                    _ = load_ctx.done() => return,
++                    item = chunks.next() => item,
++                };
++                match next {
++                    Some(Ok(chunk)) => {
++                        if chunk.is_empty() {
++                            continue;
++                        }
++                        let len = u64::try_from(chunk.len()).unwrap_or(u64::MAX);
++                        segment_bytes = segment_bytes.saturating_add(len);
++                        consecutive_errors = 0;
++                        if shared.record_chunk(len, load_ctx) {
++                            return;
++                        }
++                    }
++                    Some(Err(err)) => {
++                        shared.set_error(err.to_string());
++                        conn = None;
++                        segment_failed = true;
++                        break;
++                    }
++                    None => break,
++                }
++            }
++
++            redirects = 0;
++            if close_after {
++                conn = None;
++            }
++            if segment_failed {
++                consecutive_errors += 1;
++                if consecutive_errors >= shared.max_worker_errors() {
++                    return;
++                }
++            } else if segment_bytes == 0 {
++                shared.set_error("empty response body".to_string());
++                return;
++            }
++        }
++    }
++
++    async fn speed_test_target(
++        &self,
++        run: &SpeedTestRun<'_>,
++        target: &ResolvedTarget,
++        first_byte_wait: Duration,
++        on_sample: &mut impl FnMut(SpeedTestSample),
++    ) -> AttemptOutcome {
++        let Ok(parsed_url) = Url::parse(&target.download_url) else {
++            return AttemptOutcome::TryNext("failed", "invalid speed test url".to_string());
++        };
++        if let Err(msg) = validate_url_for_engine(parsed_url.as_str()) {
++            return AttemptOutcome::TryNext("failed", msg.to_string());
++        }
++
++        let attempt_ctx = run.ctx.fork();
++        let _attempt_guard = CancelOnDrop(attempt_ctx.clone());
++        let load_ctx = attempt_ctx.fork();
++        let _load_guard = CancelOnDrop(load_ctx.clone());
++
++        on_sample(SpeedTestSample {
++            phase: "connecting",
++            total_bytes: run.max_bytes,
++            url: target.download_url.clone(),
++            server: target.server_label.clone(),
++            done: false,
++            ..SpeedTestSample::default()
++        });
++
++        let shared = SharedTransfer::new(run.max_bytes);
++        let attempt_start = Instant::now();
++        let first_byte_deadline = attempt_start + first_byte_wait;
++
++        let mut workers = pin!(join_all((0..run.streams).map(|_| {
++            self.run_keep_alive_worker(&load_ctx, run.proxy, &parsed_url, &shared)
++        })));
++        let mut workers_done = false;
++
++        while shared.first_byte().is_none() {
++            if self.env.stamp().epoch != run.initial_epoch {
++                load_ctx.cancel();
++                return AttemptOutcome::NetworkChanged;
++            }
++            tokio::select! {
++                biased;
++                () = run.cancel.cancelled() => {
++                    load_ctx.cancel();
++                    return AttemptOutcome::Cancelled;
++                }
++                () = run.preempt.cancelled() => {
++                    load_ctx.cancel();
++                    return AttemptOutcome::Preempted;
++                }
++                _ = attempt_ctx.done() => {
++                    load_ctx.cancel();
++                    return AttemptOutcome::TryNext("timeout", "timeout".to_string());
++                }
++                () = sleep_until(first_byte_deadline) => {
++                    load_ctx.cancel();
++                    return AttemptOutcome::TryNext("timeout", "timeout".to_string());
++                }
++                () = shared.first_byte_notify.notified() => {}
++                _ = &mut workers, if !workers_done => {
++                    workers_done = true;
++                    if shared.first_byte().is_none() {
++                        let err = shared.take_error().unwrap_or_else(|| "failed".to_string());
++                        return AttemptOutcome::TryNext("failed", err);
++                    }
++                }
++            }
++        }
++
++        if self.env.stamp().epoch != run.initial_epoch {
++            load_ctx.cancel();
++            return AttemptOutcome::NetworkChanged;
++        }
++
++        let transfer_start = shared.first_byte().unwrap_or_else(Instant::now);
++        let ttfb_ms = elapsed_millis(transfer_start.saturating_duration_since(attempt_start));
++        let snap = SnapshotCtx {
++            url: &target.download_url,
++            server: &target.server_label,
++            total_bytes: run.max_bytes,
++            ttfb_ms,
++            shared: &shared,
++        };
++        let mut tracker = RateTracker::new();
++
++        if shared.bytes() >= run.max_bytes {
++            load_ctx.cancel();
++            let elapsed = transfer_start.elapsed().max(Duration::from_millis(1));
++            let rates = tracker.sample(elapsed, shared.bytes(), true);
++            on_sample(snap.build("completed", elapsed, rates, true, Some("byteLimit"), None));
++            return AttemptOutcome::Finished;
++        }
++
++        on_sample(snap.build(
++            "downloading",
++            Duration::ZERO,
++            (0.0, 0.0, 0.0),
++            false,
++            None,
++            None,
++        ));
++
++        let transfer_deadline = transfer_start + run.duration;
++        let mut ticker = interval_at(transfer_start + REPORT_INTERVAL, REPORT_INTERVAL);
++        ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
++
++        loop {
++            if self.env.stamp().epoch != run.initial_epoch {
++                load_ctx.cancel();
++                let elapsed = transfer_start.elapsed();
++                let rates = tracker.sample(elapsed, shared.bytes(), true);
++                on_sample(snap.build(
++                    "failed",
++                    elapsed,
++                    rates,
++                    true,
++                    Some("networkChanged"),
++                    Some("networkChanged".to_string()),
++                ));
++                return AttemptOutcome::Finished;
++            }
++
++            if workers_done {
++                let elapsed = transfer_start.elapsed().max(Duration::from_millis(1));
++                let bytes = shared.bytes();
++                let rates = tracker.sample(elapsed, bytes, true);
++                if bytes >= run.max_bytes {
++                    on_sample(snap.build("completed", elapsed, rates, true, Some("byteLimit"), None));
++                } else if let Some(err) = shared.take_error() {
++                    on_sample(snap.build("failed", elapsed, rates, true, Some("failed"), Some(err)));
++                } else {
++                    on_sample(snap.build("completed", elapsed, rates, true, Some("completed"), None));
++                }
++                return AttemptOutcome::Finished;
++            }
++
++            tokio::select! {
++                biased;
++                () = run.cancel.cancelled() => {
++                    load_ctx.cancel();
++                    return AttemptOutcome::Cancelled;
++                }
++                () = run.preempt.cancelled() => {
++                    load_ctx.cancel();
++                    let elapsed = transfer_start.elapsed();
++                    let rates = tracker.sample(elapsed, shared.bytes(), true);
++                    on_sample(snap.build("cancelled", elapsed, rates, true, Some("preempted"), None));
++                    return AttemptOutcome::Finished;
++                }
++                _ = attempt_ctx.done() => {
++                    load_ctx.cancel();
++                    let elapsed = transfer_start.elapsed();
++                    let rates = tracker.sample(elapsed, shared.bytes(), true);
++                    on_sample(snap.build("completed", elapsed, rates, true, Some("durationLimit"), None));
++                    return AttemptOutcome::Finished;
++                }
++                () = sleep_until(transfer_deadline) => {
++                    load_ctx.cancel();
++                    let elapsed = transfer_start.elapsed();
++                    let rates = tracker.sample(elapsed, shared.bytes(), true);
++                    on_sample(snap.build("completed", elapsed, rates, true, Some("durationLimit"), None));
++                    return AttemptOutcome::Finished;
++                }
++                () = shared.fuse_hit.notified() => {
++                    load_ctx.cancel();
++                    let elapsed = transfer_start.elapsed().max(Duration::from_millis(1));
++                    let rates = tracker.sample(elapsed, shared.bytes(), true);
++                    on_sample(snap.build("completed", elapsed, rates, true, Some("byteLimit"), None));
++                    return AttemptOutcome::Finished;
++                }
++                _ = &mut workers, if !workers_done => {
++                    workers_done = true;
++                }
++                _ = ticker.tick() => {
++                    let now = Instant::now();
++                    if self.env.stamp().epoch != run.initial_epoch {
++                        load_ctx.cancel();
++                        let elapsed = now.saturating_duration_since(transfer_start);
++                        let rates = tracker.sample(elapsed, shared.bytes(), true);
++                        on_sample(snap.build(
++                            "failed",
++                            elapsed,
++                            rates,
++                            true,
++                            Some("networkChanged"),
++                            Some("networkChanged".to_string()),
++                        ));
++                        return AttemptOutcome::Finished;
++                    }
++                    let elapsed = now.saturating_duration_since(transfer_start);
++                    if shared.idle_since(now, transfer_start) >= run.stall_timeout {
++                        load_ctx.cancel();
++                        let rates = tracker.sample(elapsed, shared.bytes(), true);
++                        on_sample(snap.build(
++                            "failed",
++                            elapsed,
++                            rates,
++                            true,
++                            Some("stalled"),
++                            Some("stalled".to_string()),
++                        ));
++                        return AttemptOutcome::Finished;
++                    }
++                    let rates = tracker.sample(elapsed, shared.bytes(), false);
++                    on_sample(snap.build("downloading", elapsed, rates, false, None, None));
++                }
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use std::sync::Arc;
++    use std::sync::atomic::AtomicUsize;
++
++    use tokio::io::{AsyncReadExt, AsyncWriteExt};
++    use tokio::net::TcpListener;
++
++    use super::*;
++    use crate::probe::testing::{FakeEnv, Resp, serve_fn};
++
++    #[test]
++    fn proxy_validation_rejects_empty_and_built_in_policies() {
++        assert!(validate_speed_test_proxy("").is_err());
++        assert!(validate_speed_test_proxy("   ").is_err());
++        assert!(validate_speed_test_proxy("DIRECT").is_err());
++        assert!(validate_speed_test_proxy("direct").is_err());
++        assert!(validate_speed_test_proxy("REJECT").is_err());
++        assert!(validate_speed_test_proxy("REJECT-DROP").is_err());
++        assert!(validate_speed_test_proxy("PASS").is_err());
++        assert!(validate_speed_test_proxy("HK-01").is_ok());
++    }
++
++    #[test]
++    fn provider_validation_accepts_bettbox_three_and_custom_only() {
++        assert!(validate_speed_test_provider(None).is_ok());
++        assert!(validate_speed_test_provider(Some("cloudflare")).is_ok());
++        assert!(validate_speed_test_provider(Some("apple")).is_ok());
++        assert!(validate_speed_test_provider(Some("speedtest")).is_ok());
++        assert!(validate_speed_test_provider(Some("custom")).is_ok());
++        assert!(validate_speed_test_provider(Some("cachefly")).is_err());
++    }
++
++    #[test]
++    fn url_validation_enforces_https_and_rejects_credentials() {
++        assert!(validate_speed_test_url("https://speed.cloudflare.com/__down?bytes=25000000").is_ok());
++        assert!(validate_speed_test_url("http://speed.cloudflare.com/__down?bytes=25000000").is_err());
++        assert!(validate_speed_test_url("http://127.0.0.1/test").is_err());
++        assert!(validate_speed_test_url("https://user:pass@example.com/file").is_err());
++        assert!(validate_speed_test_url("https://user@example.com/file").is_err());
++        assert!(validate_speed_test_url("not a url").is_err());
++    }
++
++    #[test]
++    fn rate_tracker_trims_quarter_warmup_and_computes_sliding_window() {
++        let mut tracker = RateTracker::new();
++        tracker.record(Duration::from_millis(1000), 125_000);
++        tracker.record(Duration::from_millis(2000), 1_375_000);
++        tracker.record(Duration::from_millis(4000), 3_875_000);
++        tracker.record(Duration::from_millis(6000), 6_375_000);
++        let (inst, avg, peak) = tracker.sample(Duration::from_millis(8000), 8_875_000, true);
++        assert!((inst - 10.0).abs() < 0.2, "expected ~10 Mbps, got {inst}");
++        assert!((avg - 10.0).abs() < 0.2, "expected ~10 Mbps steady avg, got {avg}");
++        assert!(peak >= 9.8, "expected peak >= 9.8 Mbps, got {peak}");
++
++        // 15 s: the first 3.75 s are dropped, with no shorter cap on the trim.
++        let mut long = RateTracker::new();
++        long.record(Duration::from_millis(3750), 100_000);
++        let (_, avg, _) = long.sample(Duration::from_secs(15), 100_000 + 14_062_500, true);
++        assert!((avg - 10.0).abs() < 0.01, "expected 10 Mbps, got {avg}");
++    }
++
++    #[test]
++    fn defaults_and_budget_fit_the_total_cap() {
++        assert_eq!(bounded_max_bytes(None), 200 * 1024 * 1024);
++        assert_eq!(bounded_streams(None), 4);
++        assert_eq!(bounded_streams(Some(9)), 4);
++        assert_eq!(
++            bounded_duration(None, DEFAULT_DURATION),
++            Duration::from_secs(8)
++        );
++        assert!(CLOUDFLARE_DOWNLOAD_URL.ends_with("/__down?bytes=26214400"));
++        let budget = setup_budget(MAX_TRANSFER_DURATION);
++        assert!(budget + MAX_TRANSFER_DURATION <= MAX_SPEED_TEST_DURATION);
++        assert!(DISCOVERY_TIMEOUT + SPEEDTEST_LATENCY_TIMEOUT < budget);
++        assert_eq!(
++            candidate_wait(budget, 1, DEFAULT_CONNECT_TIMEOUT),
++            DEFAULT_CONNECT_TIMEOUT
++        );
++        assert_eq!(
++            candidate_wait(Duration::from_secs(12), 3, DEFAULT_CONNECT_TIMEOUT),
++            Duration::from_secs(4)
++        );
++        assert_eq!(
++            candidate_wait(Duration::from_secs(1), 2, DEFAULT_CONNECT_TIMEOUT),
++            Duration::from_secs(1)
++        );
++    }
++
++    #[allow(clippy::disallowed_methods, reason = "loopback keep-alive test server")]
++    async fn serve_keep_alive_segments(
++        segment_len: usize,
++        chunk_delay: Duration,
++    ) -> (String, Arc<AtomicUsize>, Arc<AtomicUsize>) {
++        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
++        let addr = listener.local_addr().unwrap();
++        let connections = Arc::new(AtomicUsize::new(0));
++        let requests = Arc::new(AtomicUsize::new(0));
++        let conns_bg = connections.clone();
++        let reqs_bg = requests.clone();
++        tokio::spawn(async move {
++            while let Ok((mut stream, _)) = listener.accept().await {
++                conns_bg.fetch_add(1, Ordering::SeqCst);
++                let reqs_conn = reqs_bg.clone();
++                tokio::spawn(async move {
++                    let mut head_buf = Vec::new();
++                    let mut byte = [0u8; 1];
++                    let body_chunk = vec![b'k'; 8192];
++                    loop {
++                        head_buf.clear();
++                        while !head_buf.ends_with(b"\r\n\r\n") {
++                            match stream.read(&mut byte).await {
++                                Ok(0) | Err(_) => return,
++                                Ok(_) => head_buf.push(byte[0]),
++                            }
++                        }
++                        reqs_conn.fetch_add(1, Ordering::SeqCst);
++                        let header = format!(
++                            "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {segment_len}\r\nConnection: keep-alive\r\n\r\n"
++                        );
++                        if stream.write_all(header.as_bytes()).await.is_err() {
++                            return;
++                        }
++                        let mut left = segment_len;
++                        while left > 0 {
++                            let n = left.min(body_chunk.len());
++                            if stream.write_all(&body_chunk[..n]).await.is_err() {
++                                return;
++                            }
++                            left -= n;
++                            if !chunk_delay.is_zero() {
++                                tokio::time::sleep(chunk_delay).await;
++                            }
++                        }
++                    }
++                });
++            }
++        });
++        (format!("http://{addr}/__down?bytes={segment_len}"), connections, requests)
++    }
++
++    #[tokio::test]
++    async fn keep_alive_reuses_connection_across_multiple_segments_until_byte_fuse() {
++        let (url, conns, reqs) = serve_keep_alive_segments(32 * 1024, Duration::ZERO).await;
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = env.prober();
++        let mut samples = Vec::new();
++        prober
++            .speed_test(
++                "node-a",
++                &[url],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    max_bytes: Some(128 * 1024),
++                    duration_ms: Some(5000),
++                    streams: Some(1),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| samples.push(sample),
++            )
++            .await;
++
++        let last = samples.last().expect("final sample");
++        assert!(last.done);
++        assert_eq!(last.phase, "completed");
++        assert_eq!(last.end_reason, Some("byteLimit"));
++        assert_eq!(last.bytes, 128 * 1024);
++        assert_eq!(last.http_status, 200);
++        assert_eq!(conns.load(Ordering::SeqCst), 1, "expected 1 reused TCP connection");
++        assert!(
++            reqs.load(Ordering::SeqCst) >= 4,
++            "expected >= 4 keep-alive segment requests, got {}",
++            reqs.load(Ordering::SeqCst)
++        );
++    }
++
++    #[tokio::test]
++    async fn multi_stream_four_connections_respects_duration_limit() {
++        let (url, conns, _) =
++            serve_keep_alive_segments(64 * 1024, Duration::from_millis(15)).await;
++        let env = FakeEnv::new(&["node-m"]);
++        let prober = env.prober();
++        let mut samples = Vec::new();
++        prober
++            .speed_test(
++                "node-m",
++                &[url],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    max_bytes: Some(200 * 1024 * 1024),
++                    duration_ms: Some(800),
++                    streams: Some(4),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| samples.push(sample),
++            )
++            .await;
++
++        let last = samples.last().expect("final sample");
++        assert!(last.done);
++        assert_eq!(last.phase, "completed");
++        assert_eq!(last.end_reason, Some("durationLimit"));
++        assert!(last.bytes > 0);
++        assert_eq!(conns.load(Ordering::SeqCst), 4);
++    }
++
++    #[tokio::test]
++    async fn apple_config_resolver_parses_large_download_url() {
++        let payload_server = serve_fn(|_| Resp::ok("ok")).await;
++        let large_url = payload_server.url("/gm/large");
++        let large_clone = large_url.clone();
++        let config_server = serve_fn(move |_| {
++            let json = serde_json::json!({
++                "test_endpoint": "usnyc-edge.cdn-apple.com",
++                "urls": {
++                    "large_https_download_url": large_clone
++                }
++            });
++            Resp::ok(&json.to_string()).header("Content-Type", "application/json")
++        })
++        .await;
++
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = env.prober();
++        let ctx = Ctx::new(Duration::from_secs(5));
++        let resolved = prober
++            .resolve_apple_from_url(&ctx, "node-a", &config_server.url("/config"), Duration::from_secs(3))
++            .await
++            .expect("resolved apple target");
++        assert_eq!(resolved.download_url, large_url);
++        assert_eq!(resolved.server_label, "usnyc-edge.cdn-apple.com");
++        assert!(
++            lock(&env.dials)
++                .iter()
++                .all(|(_, proxy)| proxy.as_deref() == Some("node-a"))
++        );
++
++        let missing = prober
++            .resolve_apple_from_url(&ctx, "node-a", &large_url, Duration::from_secs(3))
++            .await;
++        assert!(missing.is_err());
++    }
++
++    #[tokio::test]
++    async fn speedtest_ranks_the_three_fastest_servers() {
++        let slow_srv = serve_fn(|_| Resp::ok("ok").delayed(Duration::from_millis(700))).await;
++        let mid_srv = serve_fn(|_| Resp::ok("ok").delayed(Duration::from_millis(400))).await;
++        let fast_srv = serve_fn(|_| Resp::ok("ok").delayed(Duration::from_millis(150))).await;
++        let fastest_srv = serve_fn(|_| Resp::ok("ok")).await;
++        let dead_srv = serve_fn(|_| Resp::status(503)).await;
++        let hosts = [
++            slow_srv.addr.to_string(),
++            dead_srv.addr.to_string(),
++            mid_srv.addr.to_string(),
++            fast_srv.addr.to_string(),
++            fastest_srv.addr.to_string(),
++        ];
++
++        let list_srv = serve_fn(move |_| {
++            let json = serde_json::json!([
++                {"host": hosts[0], "name": "SlowCity", "cc": "US", "sponsor": "SlowISP"},
++                {"host": hosts[1], "name": "DeadCity", "cc": "US", "sponsor": "DeadISP"},
++                {"host": hosts[2], "name": "MidCity", "cc": "SG", "sponsor": "MidISP"},
++                {"host": hosts[3], "name": "FastCity", "cc": "HK", "sponsor": null},
++                {"host": hosts[4], "name": "BestCity", "cc": "JP", "sponsor": "BestISP"}
++            ]);
++            Resp::ok(&json.to_string()).header("Content-Type", "application/json")
++        })
++        .await;
++
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = env.prober();
++        let ctx = Ctx::new(Duration::from_secs(10));
++        let resolved = prober
++            .resolve_speedtest_from_url(
++                &ctx,
++                "node-a",
++                &list_srv.url("/servers"),
++                "http",
++                Duration::from_secs(3),
++            )
++            .await
++            .expect("resolved speedtest targets");
++        let labels: Vec<&str> = resolved
++            .iter()
++            .map(|target| target.server_label.as_str())
++            .collect();
++        assert_eq!(
++            labels,
++            [
++                "BestISP · BestCity (JP)",
++                "FastCity",
++                "MidISP · MidCity (SG)"
++            ]
++        );
++        assert_eq!(
++            resolved[0].download_url,
++            format!("http://{}/download?size=25000000", fastest_srv.addr)
++        );
++        assert_eq!(lock(&fastest_srv.requests)[0].path, "/latency.txt");
++        let dials = lock(&env.dials).clone();
++        assert_eq!(dials.len(), 6);
++        assert!(
++            dials
++                .iter()
++                .all(|(_, proxy)| proxy.as_deref() == Some("node-a"))
++        );
++    }
++
++    #[tokio::test]
++    async fn a_refused_candidate_falls_back_to_the_next() {
++        let refused = serve_fn(|_| Resp::status(403)).await;
++        let (good, _, _) = serve_keep_alive_segments(32 * 1024, Duration::ZERO).await;
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = env.prober();
++        let mut samples = Vec::new();
++        prober
++            .speed_test(
++                "node-a",
++                &[refused.url("/download"), good.clone()],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    max_bytes: Some(64 * 1024),
++                    streams: Some(2),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| samples.push(sample),
++            )
++            .await;
++        let last = samples.last().expect("final sample");
++        assert_eq!(last.end_reason, Some("byteLimit"));
++        assert_eq!(last.url, good);
++    }
++
++    #[tokio::test]
++    async fn a_direct_exit_behind_a_group_is_refused_before_any_request() {
++        let server = serve_fn(|_| Resp::ok("payload")).await;
++        let env = FakeEnv::new(&["group-a"]);
++        lock(&env.routes).insert(
++            server.addr.to_string(),
++            vec!["DIRECT".to_string(), "group-a".to_string()],
++        );
++        let prober = env.prober();
++        let mut samples = Vec::new();
++        prober
++            .speed_test(
++                "group-a",
++                &[server.url("/a"), server.url("/b")],
++                SpeedTestConfig {
++                    streams: Some(1),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| samples.push(sample),
++            )
++            .await;
++        let last = samples.last().expect("final sample");
++        assert_eq!(last.end_reason, Some("failed"));
++        assert_eq!(last.error.as_deref(), Some(BUILT_IN_EXIT));
++        assert_eq!(lock(&env.dials).len(), 1);
++        assert!(lock(&server.requests).is_empty());
++    }
++
++    #[tokio::test]
++    async fn speed_test_rejects_html_and_direct_proxy() {
++        let bad_html = serve_fn(|_| {
++            Resp::ok("<html>captive portal</html>").header("Content-Type", "text/html; charset=utf-8")
++        })
++        .await;
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = env.prober();
++
++        let mut direct_samples = Vec::new();
++        prober
++            .speed_test(
++                "DIRECT",
++                &[],
++                SpeedTestConfig::default(),
++                CancellationToken::new(),
++                |sample| direct_samples.push(sample),
++            )
++            .await;
++        assert_eq!(direct_samples.len(), 1);
++        assert_eq!(direct_samples[0].end_reason, Some("failed"));
++
++        let mut html_samples = Vec::new();
++        prober
++            .speed_test(
++                "node-a",
++                &[bad_html.url("/portal")],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    streams: Some(1),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| html_samples.push(sample),
++            )
++            .await;
++        let last = html_samples.last().expect("html failure sample");
++        assert!(last.done);
++        assert_eq!(last.phase, "failed");
++        assert!(last.error.as_deref().unwrap_or_default().contains("HTML"));
++    }
++
++    #[tokio::test]
++    async fn newer_speed_test_preempts_older_and_does_not_take_probe_slots() {
++        let (slow_url, _, _) =
++            serve_keep_alive_segments(1024 * 1024, Duration::from_millis(60)).await;
++        let (fast_url, _, _) = serve_keep_alive_segments(32 * 1024, Duration::ZERO).await;
++
++        let env = FakeEnv::new(&["node-a", "node-b"]);
++        let prober = Arc::new(env.prober());
++        let first_samples = Arc::new(Mutex::new(Vec::new()));
++        let first_sink = first_samples.clone();
++        let prober_a = prober.clone();
++        let first_task = tokio::spawn(async move {
++            prober_a
++                .speed_test(
++                    "node-a",
++                    &[slow_url],
++                    SpeedTestConfig {
++                        provider: Some("custom".to_string()),
++                        max_bytes: Some(50 * 1024 * 1024),
++                        duration_ms: Some(5000),
++                        streams: Some(2),
++                        ..SpeedTestConfig::default()
++                    },
++                    CancellationToken::new(),
++                    |sample| lock(&first_sink).push(sample),
++                )
++                .await;
++        });
++
++        tokio::time::sleep(Duration::from_millis(80)).await;
++        assert_eq!(
++            prober.slots.available_permits(),
++            super::super::PROBE_CONCURRENCY,
++            "speed test must not consume shared probe slots"
++        );
++
++        let mut second_samples = Vec::new();
++        prober
++            .speed_test(
++                "node-b",
++                &[fast_url],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    max_bytes: Some(32 * 1024),
++                    duration_ms: Some(5000),
++                    streams: Some(1),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| second_samples.push(sample),
++            )
++            .await;
++
++        first_task.await.unwrap();
++        let first_last = lock(&first_samples).last().cloned().expect("preempted sample");
++        assert!(first_last.done);
++        assert_eq!(first_last.end_reason, Some("preempted"));
++
++        let second_last = second_samples.last().expect("second sample");
++        assert!(second_last.done);
++        assert_eq!(second_last.end_reason, Some("byteLimit"));
++    }
++
++    #[tokio::test]
++    async fn network_epoch_change_interrupts_active_speed_test() {
++        let (slow_url, _, _) =
++            serve_keep_alive_segments(1024 * 1024, Duration::from_millis(50)).await;
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = Arc::new(env.prober());
++        let env_bump = env.clone();
++        tokio::spawn(async move {
++            tokio::time::sleep(Duration::from_millis(120)).await;
++            env_bump.set_stamp(2, 1);
++        });
++
++        let mut samples = Vec::new();
++        prober
++            .speed_test(
++                "node-a",
++                &[slow_url],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    max_bytes: Some(50 * 1024 * 1024),
++                    duration_ms: Some(5000),
++                    streams: Some(2),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| samples.push(sample),
++            )
++            .await;
++
++        let last = samples.last().expect("interrupted sample");
++        assert!(last.done);
++        assert_eq!(last.phase, "failed");
++        assert_eq!(last.end_reason, Some("networkChanged"));
++    }
++
++    #[tokio::test]
++    async fn stall_timeout_stops_idle_stream() {
++        let (stalled_url, _, _) =
++            serve_keep_alive_segments(1024 * 1024, Duration::from_millis(600)).await;
++        let env = FakeEnv::new(&["node-a"]);
++        let prober = env.prober();
++        let mut samples = Vec::new();
++        prober
++            .speed_test(
++                "node-a",
++                &[stalled_url],
++                SpeedTestConfig {
++                    provider: Some("custom".to_string()),
++                    max_bytes: Some(50 * 1024 * 1024),
++                    duration_ms: Some(5000),
++                    stall_timeout_ms: Some(150),
++                    streams: Some(1),
++                    ..SpeedTestConfig::default()
++                },
++                CancellationToken::new(),
++                |sample| samples.push(sample),
++            )
++            .await;
++
++        let last = samples.last().expect("stalled sample");
++        assert!(last.done);
++        assert_eq!(last.phase, "failed");
++        assert_eq!(last.end_reason, Some("stalled"));
++    }
++}
+diff --git a/crates/proto/src/registry.rs b/crates/proto/src/registry.rs
+index b3bd326..2506ce3 100644
+--- a/crates/proto/src/registry.rs
++++ b/crates/proto/src/registry.rs
+@@ -201,6 +201,7 @@ macro_rules! with_methods {
+ 
+             { kind: unary, fun: probe_outbound_ip, name: "probe.outboundIp", exec: Concurrent, params: $crate::types::OutboundIpParams, result: $crate::types::OutboundIp, event: (), policy: None, cap: None }
+             { kind: unary, fun: probe_services, name: "probe.services", exec: Concurrent, params: $crate::types::ServicesParams, result: $crate::types::ServiceList, event: (), policy: None, cap: None }
++            { kind: stream, fun: probe_speed_test, name: "probe.speedTest", exec: Inline, params: $crate::types::SpeedTestParams, result: $crate::types::Empty, event: $crate::types::SpeedTestEvent, policy: Latest, cap: None }
+ 
+             { kind: unary, fun: mitm_certificate, name: "mitm.certificate", exec: Concurrent, params: $crate::types::Empty, result: $crate::types::MitmCertificate, event: (), policy: None, cap: Mitm }
+             { kind: unary, fun: mitm_generate_certificate, name: "mitm.generateCertificate", exec: Concurrent, params: $crate::types::Empty, result: $crate::types::MitmCertificate, event: (), policy: None, cap: Mitm }
+diff --git a/crates/proto/src/types/probe.rs b/crates/proto/src/types/probe.rs
+index 280ada4..1579e27 100644
+--- a/crates/proto/src/types/probe.rs
++++ b/crates/proto/src/types/probe.rs
+@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
+ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
+ 
+-use super::{Json, MitmIssue, MitmLineEntry};
++use super::{Json, MitmIssue, MitmLineEntry, WatchOptions};
+ 
+ dto! {
+     pub struct OutboundIpParams {
+@@ -67,6 +67,56 @@ dto! {
+         pub items: Vec<ServiceItem>,
+     }
+ 
++    pub struct SpeedTestParams {
++        pub proxy: String,
++        /// Built-in provider: `cloudflare`, `apple`, `speedtest`, or `custom`.
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub provider: Option<String>,
++        #[serde(default, skip_serializing_if = "Vec::is_empty")]
++        pub urls: Vec<String>,
++        /// Byte safety fuse in bytes (default 200 MiB, max 512 MiB).
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub max_bytes: Option<u64>,
++        /// Active transfer duration in milliseconds (default 8000, max 15000).
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub duration_ms: Option<u64>,
++        /// Connect and first-byte timeout in milliseconds (default 8000).
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub connect_timeout_ms: Option<u64>,
++        /// Idle body-read stall timeout in milliseconds (default 5000).
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub stall_timeout_ms: Option<u64>,
++        /// Concurrent HTTP/1.1 keep-alive connections (1..=4, default 4).
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub streams: Option<u32>,
++        #[serde(flatten)]
++        pub watch: WatchOptions,
++    }
++
++    pub struct SpeedTestEvent {
++        pub phase: String,
++        pub bytes: u64,
++        pub total_bytes: u64,
++        pub elapsed_ms: u64,
++        pub ttfb_ms: u64,
++        pub instant_mbps: f64,
++        pub average_mbps: f64,
++        pub peak_mbps: f64,
++        #[serde(default, skip_serializing_if = "String::is_empty")]
++        pub url: String,
++        #[serde(default, skip_serializing_if = "String::is_empty")]
++        pub server: String,
++        #[serde(default, skip_serializing_if = "is_zero_u16")]
++        pub http_status: u16,
++        #[serde(default, skip_serializing_if = "Vec::is_empty")]
++        pub chains: Vec<String>,
++        pub done: bool,
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub end_reason: Option<String>,
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub error: Option<String>,
++    }
++
+     pub struct MitmCertificate {
+         /// Absent while no certificate authority exists.
+         #[serde(default, skip_serializing_if = "Option::is_none")]
+@@ -274,6 +324,10 @@ fn is_zero(value: &i64) -> bool {
+     *value == 0
+ }
+ 
++fn is_zero_u16(value: &u16) -> bool {
++    *value == 0
++}
++
+ /// One page of `mitm.query`, newest first, with what a view of the capture needs besides.
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+ #[serde(rename_all = "kebab-case")]
+diff --git a/schema/api.json b/schema/api.json
+index 9b6f952..140643e 100644
+--- a/schema/api.json
++++ b/schema/api.json
+@@ -817,6 +817,23 @@
+         "$ref": "#/$defs/ServiceList"
+       }
+     },
++    {
++      "name": "probe.speedTest",
++      "kind": "stream",
++      "exec": "inline",
++      "params": {
++        "$ref": "#/$defs/SpeedTestParams"
++      },
++      "snapshot": {
++        "$ref": "#/$defs/Empty"
++      },
++      "stream": {
++        "policy": "latest",
++        "event": {
++          "$ref": "#/$defs/SpeedTestEvent"
++        }
++      }
++    },
+     {
+       "name": "mitm.certificate",
+       "kind": "unary",
+@@ -6205,6 +6222,187 @@
+         "items"
+       ]
+     },
++    "SpeedTestParams": {
++      "type": "object",
++      "properties": {
++        "proxy": {
++          "type": "string"
++        },
++        "provider": {
++          "type": [
++            "string",
++            "null"
++          ],
++          "description": "Built-in provider: `cloudflare`, `apple`, `speedtest`, or `custom`."
++        },
++        "urls": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        },
++        "maxBytes": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint64",
++          "minimum": 0,
++          "description": "Byte safety fuse in bytes (default 200 MiB, max 512 MiB)."
++        },
++        "durationMs": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint64",
++          "minimum": 0,
++          "description": "Active transfer duration in milliseconds (default 8000, max 15000)."
++        },
++        "connectTimeoutMs": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint64",
++          "minimum": 0,
++          "description": "Connect and first-byte timeout in milliseconds (default 8000)."
++        },
++        "stallTimeoutMs": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint64",
++          "minimum": 0,
++          "description": "Idle body-read stall timeout in milliseconds (default 5000)."
++        },
++        "streams": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint32",
++          "minimum": 0,
++          "description": "Concurrent HTTP/1.1 keep-alive connections (1..=4, default 4)."
++        },
++        "credit": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint32",
++          "minimum": 0,
++          "description": "Batches the server may send before the next `$/credit`. Default 4."
++        },
++        "maxBatchMs": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint32",
++          "minimum": 0,
++          "description": "How long a batch may collect events. Default 16."
++        },
++        "maxBatchBytes": {
++          "type": [
++            "integer",
++            "null"
++          ],
++          "format": "uint32",
++          "minimum": 0,
++          "description": "Size at which a batch is sent at once. Default 51200."
++        }
++      },
++      "required": [
++        "proxy"
++      ],
++      "description": "Options every stream method accepts beside its own parameters."
++    },
++    "SpeedTestEvent": {
++      "type": "object",
++      "properties": {
++        "phase": {
++          "type": "string"
++        },
++        "bytes": {
++          "type": "integer",
++          "format": "uint64",
++          "minimum": 0
++        },
++        "totalBytes": {
++          "type": "integer",
++          "format": "uint64",
++          "minimum": 0
++        },
++        "elapsedMs": {
++          "type": "integer",
++          "format": "uint64",
++          "minimum": 0
++        },
++        "ttfbMs": {
++          "type": "integer",
++          "format": "uint64",
++          "minimum": 0
++        },
++        "instantMbps": {
++          "type": "number",
++          "format": "double"
++        },
++        "averageMbps": {
++          "type": "number",
++          "format": "double"
++        },
++        "peakMbps": {
++          "type": "number",
++          "format": "double"
++        },
++        "url": {
++          "type": "string"
++        },
++        "server": {
++          "type": "string"
++        },
++        "httpStatus": {
++          "type": "integer",
++          "format": "uint16",
++          "minimum": 0,
++          "maximum": 65535
++        },
++        "chains": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        },
++        "done": {
++          "type": "boolean"
++        },
++        "endReason": {
++          "type": [
++            "string",
++            "null"
++          ]
++        },
++        "error": {
++          "type": [
++            "string",
++            "null"
++          ]
++        }
++      },
++      "required": [
++        "phase",
++        "bytes",
++        "totalBytes",
++        "elapsedMs",
++        "ttfbMs",
++        "instantMbps",
++        "averageMbps",
++        "peakMbps",
++        "done"
++      ]
++    },
+     "ServiceItem": {
+       "type": "object",
+       "properties": {

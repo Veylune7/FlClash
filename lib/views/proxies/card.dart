@@ -14,6 +14,7 @@ import 'connectivity_sheet.dart';
 import 'inspect_sheet.dart';
 import 'multiplier_badge.dart';
 import 'purity_sheet.dart';
+import 'speed_test_sheet.dart';
 
 void selectGroupProxy(
   WidgetRef ref, {
@@ -161,6 +162,15 @@ class ProxyCard extends ConsumerWidget {
             ProxyConnectivitySheet(proxyName: proxy.name),
           ),
         ),
+        if (ref.read(coreHandlerProvider).api.supportsMethod('probe.speedTest'))
+          PopupMenuItem(
+            glyph: AppGlyphs.speed,
+            label: '测速',
+            onPressed: () => ProxyInspectSheet.show(
+              context,
+              ProxySpeedTestSheet(proxyName: proxy.name),
+            ),
+          ),
       ],
     ];
   }

@@ -512,6 +512,37 @@ final class RpcCoreApi implements CoreApi {
   );
 
   @override
+  bool supportsMethod(String method) => client.supportsMethod(method);
+
+  @override
+  Stream<SpeedTestEvent> speedTest(
+    String proxy, {
+    required String provider,
+    int? maxBytes,
+    int? durationMs,
+    int? connectTimeoutMs,
+    int? stallTimeoutMs,
+    int? streams,
+  }) {
+    return client
+        .watch<Object?, SpeedTestEvent>(
+          'probe.speedTest',
+          params: {
+            'proxy': proxy,
+            'provider': provider,
+            'maxBytes': ?maxBytes,
+            'durationMs': ?durationMs,
+            'connectTimeoutMs': ?connectTimeoutMs,
+            'stallTimeoutMs': ?stallTimeoutMs,
+            'streams': ?streams,
+          },
+          decodeEvent: SpeedTestEvent.fromJson,
+          isLast: (event) => event.done,
+        )
+        .expand((frame) => frame.events);
+  }
+
+  @override
   Future<JsonMap?> mitmCertificate() => _call(
     'mitm.certificate',
     (r) => _object(r)['certificate'] == null

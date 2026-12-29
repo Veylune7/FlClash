@@ -197,6 +197,17 @@ final Map<String, _Call> _calls = {
     timeout: 3000,
     guard: const Duration(seconds: 5),
   ),
+  'probe.speedTest': (api) => _first(
+    api.speedTest(
+      'p',
+      provider: 'cloudflare',
+      maxBytes: 200 * 1024 * 1024,
+      durationMs: 8000,
+      connectTimeoutMs: 8000,
+      stallTimeoutMs: 5000,
+      streams: 4,
+    ),
+  ),
   'mitm.certificate': (api) => api.mitmCertificate(),
   'mitm.generateCertificate': (api) => api.generateMitmCertificate(),
   'mitm.validate': (api) => api.validateMitm({'hostname': <String>[]}),
@@ -276,6 +287,13 @@ void main() {
                 expect(params['reuse'], _takesReuse ? 'r' : null);
                 expect(params.containsKey('reuse'), _takesReuse);
               }
+              if (name == 'probe.speedTest') {
+                final params = core.params[name]! as Json;
+                expect(params['provider'], 'cloudflare');
+                expect(params['durationMs'], 8000);
+                expect(params['streams'], 4);
+                expect(params['maxBytes'], 200 * 1024 * 1024);
+              }
               expect(
                 core.called,
                 contains(name),
@@ -287,6 +305,14 @@ void main() {
       }
     });
   }
+
+  test('probe.speedTest keeps only the latest snapshot', () {
+    final stream = schema.method('probe.speedTest')!['stream']! as Json;
+    expect(stream['policy'], 'latest');
+    final event = schema.resolve(stream['event']) as Json;
+    expect((event['properties']! as Json).keys, contains('server'));
+    expect(event['required'], contains('done'));
+  });
 
   test('an answer that breaks the schema is noticed', () {
     expect(

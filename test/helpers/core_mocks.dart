@@ -73,6 +73,7 @@ CoreMocks coreMocks() {
   when(
     () => api.previewProfile(any(), document: any(named: 'document')),
   ).thenAnswer((_) async => const ProfilePreview(digest: 'd'));
+  when(() => api.supportsMethod(any())).thenReturn(true);
   return (
     backend: backend,
     api: api,

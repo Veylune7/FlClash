@@ -854,6 +854,61 @@ class ServiceItem {
 }
 
 @immutable
+class SpeedTestEvent {
+  final String phase;
+  final int bytes;
+  final int totalBytes;
+  final int elapsedMs;
+  final int ttfbMs;
+  final double instantMbps;
+  final double averageMbps;
+  final double peakMbps;
+  final String url;
+  final String server;
+  final int httpStatus;
+  final List<String> chains;
+  final bool done;
+  final String? endReason;
+  final String? error;
+
+  const SpeedTestEvent({
+    this.phase = '',
+    required this.bytes,
+    required this.totalBytes,
+    required this.elapsedMs,
+    this.ttfbMs = 0,
+    required this.instantMbps,
+    required this.averageMbps,
+    this.peakMbps = 0,
+    this.url = '',
+    this.server = '',
+    this.httpStatus = 0,
+    this.chains = const [],
+    required this.done,
+    this.endReason,
+    this.error,
+  });
+
+  factory SpeedTestEvent.fromJson(JsonMap json) => SpeedTestEvent(
+    phase: json['phase'] as String? ?? '',
+    bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+    totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
+    elapsedMs: (json['elapsedMs'] as num?)?.toInt() ?? 0,
+    ttfbMs: (json['ttfbMs'] as num?)?.toInt() ?? 0,
+    instantMbps: (json['instantMbps'] as num?)?.toDouble() ?? 0,
+    averageMbps: (json['averageMbps'] as num?)?.toDouble() ?? 0,
+    peakMbps: (json['peakMbps'] as num?)?.toDouble() ?? 0,
+    url: json['url'] as String? ?? '',
+    server: json['server'] as String? ?? '',
+    httpStatus: (json['httpStatus'] as num?)?.toInt() ?? 0,
+    chains: _strings(json['chains']),
+    done: json['done'] as bool? ?? false,
+    endReason: json['endReason'] as String?,
+    error: json['error'] as String?,
+  );
+}
+
+@immutable
 class TrafficSample {
   final int up;
   final int down;

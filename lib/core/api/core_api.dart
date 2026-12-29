@@ -377,6 +377,19 @@ abstract interface class CoreApi {
     Duration? guard,
   });
 
+  /// Whether the live Core session advertised [method] in `core.hello`.
+  bool supportsMethod(String method);
+
+  Stream<SpeedTestEvent> speedTest(
+    String proxy, {
+    required String provider,
+    int? maxBytes,
+    int? durationMs,
+    int? connectTimeoutMs,
+    int? stallTimeoutMs,
+    int? streams,
+  });
+
   Future<JsonMap?> mitmCertificate();
 
   Future<JsonMap> generateMitmCertificate();

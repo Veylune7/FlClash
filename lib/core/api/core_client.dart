@@ -147,6 +147,9 @@ final class CoreClient {
   /// The last hello of the live session, null while there is none.
   HelloResult? get session => _session;
 
+  bool supportsMethod(String method) =>
+      _session?.methods.contains(method) ?? false;
+
   Future<HelloResult> ready([Duration? timeout]) async =>
       (await _ready(timeout)).hello;
 

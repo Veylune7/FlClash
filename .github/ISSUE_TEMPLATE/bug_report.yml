@@ -48,7 +48,7 @@ body:
         - 单节点入库与落地链式一屏 / Single-node intake
         - 一键标准分流模板 / Standard routing template
         - 自定义配置导出 YAML / Export YAML
-        - 代理页长按三件套（配置信息 / 纯净度 / 连通性）
+        - 代理页长按四件套（配置信息 / 纯净度 / 连通性 / 测速）
         - 节点倍率徽章 / Multiplier badge
         - 连接详情 IP 信息卡 / Connection IP info
         - Shizuku 后台保活 / Shizuku keep-alive

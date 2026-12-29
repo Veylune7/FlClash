@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        本仓库为个人维护的 Android 增强 Fork（`kirz` 分支），坚持零改动 Rust Concord 内核与数据库 schema，以控制上游合并冲突面。
+        本仓库为个人维护的定制 Fork（`kirz` 分支），保持上游 `concord` 子模块指针与数据库 schema 不变，以控制上游合并冲突面。
         - 通用内核/全平台功能建议，欢迎直接提交给上游 [concord-net/FlClash](https://github.com/concord-net/FlClash/issues)。
         - 一个 issue 请只描述一个清晰的需求。
   - type: textarea

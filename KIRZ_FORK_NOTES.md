@@ -66,20 +66,20 @@
 | **G3 自定义配置导出 YAML** | `lib/models/custom_profile_export.dart`、`lib/views/profiles/custom/export_yaml.dart`、`lib/views/profiles/custom/custom.dart`、`lib/views/profiles/profiles.dart` | 在自定义配置页标题菜单与配置列表长按/右键菜单提供「导出 YAML / 导出文件」入口：输出完整可移植 YAML（含 `proxies` 及其无环 `dialer-proxy`、`proxy-groups`、`proxy-providers`、`rule-providers`、`dns`/`ntp`/`sniffer`/`tun` 覆写与 `rules`，不含本机绝对路径），经 `encodeYamlTask` 异步编码并用系统文件选择器保存。 |
 | **单元测试** | `test/models/custom_profile_template_test.dart`、`test/models/custom_profile_export_test.dart` | 覆盖地区正则复用、策略组/规则依赖顺序、规则集 URL 去重、多订阅前缀、DNS 覆写、远程/本地 provider 导出路径以及成环 `dialer-proxy` 剔除。 |
 
-### 2.6 代理页长按三件套、倍率徽章与连接详情 IP 信息卡（`d238119`）
+### 2.6 代理页长按四件套、倍率徽章与连接详情 IP 信息卡（`d238119` + 方案 C 测速）
 
-在代理页卡片与连接详情页补齐节点核验与信息展示能力（零数据库 schema 改动、零 Rust Concord 改动）：
+在代理页卡片与连接详情页补齐节点核验、流式测速与信息展示能力（零数据库 schema 改动；测速通过 `patches/concord/0001-probe-speed-test.patch` 为 Concord 扩展 `probe.speedTest` 流式 RPC）：
 
 | 模块 | 文件 | 说明 |
 | --- | --- | --- |
-| **代理页长按三件套** | `lib/views/proxies/card.dart`、`lib/views/proxies/inspect_sheet.dart`、`lib/views/proxies/config_info_sheet.dart`、`lib/views/proxies/purity_sheet.dart`、`lib/views/proxies/connectivity_sheet.dart` | 节点卡片长按/右键菜单新增三项检查：①「配置信息」通过 `core.api.proxyDefinition` 读取节点 YAML 并调用 `encodeLinks` 生成可点按复制的分享链接，支持只读查看完整 YAML；②「纯净度检测」直接调用 Concord 原生逐节点出站 RPC `probe.outboundIp`（不改动当前选中节点），并采用非 Cloudflare IPv4 优先源顺序（`ip-api.com` → `ipinfo.io` → `ipquery.io` → `geojs.io` → … → `cloudflare.com` 兜底，避免机场 Cloudflare 分流/WARP/IPv6 漂移导致与 Bettbox 出口 IP 不一致），同时校验实际出站链（拒绝非 `DIRECT` 节点落入 `DIRECT`）、展示来源/地区/多跳链路与超时区分，再接入 `ipQualityProvider` / `IpScoreDial` / `IpScoreBreakdown`（遵循 `hideIp` 隐私遮罩）；③「连通性测试」以 4 路并发调用 Concord 原生 `probe.services`（按目标节点直拨）检测全部内置服务可用性、地区与延迟，并防刷新竞态。仅对真实节点显示，策略组与内置保留目标不展示。 |
+| **代理页长按四件套** | `lib/views/proxies/card.dart`、`lib/views/proxies/inspect_sheet.dart`、`lib/views/proxies/config_info_sheet.dart`、`lib/views/proxies/purity_sheet.dart`、`lib/views/proxies/connectivity_sheet.dart`、`lib/views/proxies/speed_test_sheet.dart` | 节点卡片长按/右键菜单提供四项检查：①「配置信息」通过 `core.api.proxyDefinition` 读取节点 YAML 并调用 `encodeLinks` 生成可点按复制的分享链接，支持只读查看完整 YAML；②「纯净度检测」直接调用 Concord 原生逐节点出站 RPC `probe.outboundIp`（不改动当前选中节点），采用非 Cloudflare IPv4 优先源顺序（`ip-api.com` → `ipinfo.io` → `ipquery.io` → `geojs.io` → … → `cloudflare.com` 兜底），校验实际出站链并接入 `ipQualityProvider` / `IpScoreDial` / `IpScoreBreakdown`；③「连通性测试」以 4 路并发调用 `probe.services` 检测全部内置服务可用性、地区与延迟；④「测速」由 `core.hello` `methods` 列表能力检测门控（缺失 `probe.speedTest` 时自动隐藏入口），测速源三选一：Cloudflare（默认，`__down?bytes=26214400` 分段 Keep-Alive 续下）/ Apple（经 `mensura.cdn-apple.com/api/v1/gm/config` 取 `large_https_download_url`）/ Speedtest（Ookla 按出口 IP 取就近服务器，并发测 `/latency.txt`，按 RTT 取前 3 个候选依次兜底），选服与下载请求全部经被测节点；以时长为主（5/8/15s，默认 8s），连接数 1/4（默认 4），流量上限默认 200 MB；打开面板不自动开测，≥10x 高倍率节点默认将上限降至 50 MB（可手动改回 200 MB）、展示倍率折算流量上限且开测前二次确认；只收 HTTP 200/206 拒 `text/html`，每 200ms 推完整快照（`phase`/首字节延迟/1s 滑窗瞬时/去前 25% 爬坡稳态均速/峰值/服务器名与状态码/`endReason`），结果注明测速源与服务器，支持取消与切网中断且不切换当前选中节点。仅对真实节点显示，策略组与内置保留目标不展示。 |
 | **节点倍率徽章** | `lib/views/proxies/multiplier_badge.dart`、`lib/views/proxies/card.dart` | 解析节点名称中的倍率标识（支持 `0.1x`、`2X`、`1.5倍`、`倍率:3`、`[0.5]` 等，`0–100` 区间），剥离标题中的重复倍率片段，在卡片右上角按最终两级形态展示。**分档**：`1x` 隐藏不占位；`<10x`（含 `<1x`）为常规档；`≥10x` 为高倍率档。**常规档**：无底色，纯文字 `5x` 样式，`11dp` 常规字重等宽数字，颜色取主题 `colorScheme.onSurface`，浅色 `65%` 不透明度（合成后约 `#696969`，对标签页卡片 `card` 层约 `5.2:1`、列表页卡片 `block` 层约 `5.0:1`），深色 `60%` 不透明度（合成后约 `#A3A3A3`，约 `6.0:1` / `5.4:1`）。**高倍率档**：实心琥珀/深橙超椭圆胶囊（`AppShape.full`，浅色 `#B85408`、深色 `#BD5600`）+ `12dp` 实心 `AppGlyphs.warning` 告警图标 + `11dp` 加粗（`w700`）等宽数字，图标与文字均为白色 `#FFFFFF`，对比度浅色 `4.87:1`、深色 `4.67:1`。**布局**：徽章与 `Expanded` 标题、选中/固定标记同处一行，按实际渲染宽度占位，紧凑、标准、宽松三种卡片都不会与标题重叠；两种形态都在标题首行高度内垂直居中，文字行高收紧为 `1.0`，胶囊内图标与文字居中对齐。读屏文案为「倍率 5x」「高倍率 25x」。 |
 | **连接详情 IP 信息卡** | `lib/features/connection/ip_info_lookup.dart`、`lib/features/connection/ip_info_sheet.dart`、`lib/features/connection/tracker_info_detail.dart` | 将连接详情中的「来源 / 目标 / 远程目标」地址行升级为 `IpInfoEntry`，点击弹出 `IpInfoSheet` 展示国家/地区、城市、运营商、ASN 及复制地址按钮；内网/回环/保留 IP 本地判定不发在线请求，公网 IP 先用已有 GeoIP/ASN 并向 `ipquery.io` / `ipwho.is` 做在线补全（失败优雅回退已知信息）。 |
 | **多语言与单元测试** | `arb/intl_*.arb`（7 个）、`lib/l10n/l10n*.dart`（8 个）、`test/features/ip_info_test.dart`、`test/views/multiplier_badge_test.dart`、`test/views/proxy_inspect_test.dart`、`test/views/requests_test.dart` | 同步补齐全部 7 种语言 ARB 键（16 个新键）与生成文件；新增 3 个单测文件覆盖倍率解析与渲染、节点检查弹窗、IP 解析与在线查询，并更新 `requests_test.dart` 适配地址行点击行为。 |
 
 **真机验收要点**：
 1. **倍率徽章**：在代理页查看名称含 `0.2x`、`0.5x`、`1x`、`2x`、`5x`、`10x`、`25x` 等倍率的节点，确认标题自动去除多余倍率文本、`1x` 不显示、`<10x` 为无底色灰字、`≥10x` 为带告警图标的实心橙色胶囊、策略组不误显徽章；分别在浅色/深色模式、三种卡片样式以及选中长标题节点时检查对齐与避让。
-2. **长按三件套**：长按任一真实代理节点依次点开「配置信息」（查看分享链接点击复制 + 查看完整 YAML）、「纯净度检测」（出口 IP、ASN/组织、评分表盘及刷新，开启隐私隐藏 IP 时正确脱敏）、「连通性测试」（各服务状态/地区/延迟并发回显及重新检测）。
+2. **长按四件套**：长按任一真实代理节点依次点开「配置信息」（查看分享链接点击复制 + 查看完整 YAML）、「纯净度检测」（出口 IP、ASN/组织、评分表盘及刷新，开启隐私隐藏 IP 时正确脱敏）、「连通性测试」（各服务状态/地区/延迟并发回显及重新检测）、「测速」（打开不自动开测，核对 Cloudflare/Apple/Speedtest 三源、5/8/15s 默认 8s、1/4 默认 4 连接、200 MB 流量上限；≥10x 节点默认降上限至 50 MB 且可手动改回 200 MB、显示折算流量上限并二次确认，验证分段 Keep-Alive 续下、去前 25% 爬坡稳态均速、结果中的测速源与服务器、取消与切网中断且不切换当前选中节点）。
 3. **连接详情 IP 信息卡**：在「连接 / 请求」详情页点击公网目标 IP 确认弹出 IP 信息卡并补全地区/城市/运营商与一键复制；点击 `127.0.0.1` / `192.168.x.x` 等局域网 IP 确认提示「本地或保留地址，不进行在线查询」。
 
 ### 2.7 Shizuku 后台保活（标准档）
@@ -123,7 +123,7 @@
   - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；
   - 检出前将子模块 SSH URL 自动改写为 HTTPS，确保 `concord` 与 `plugins/prism_ui` 子模块正常拉取；
   - **严格签名守卫**：缺少 `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` 任一 Secret 直接 `exit 1` 失败，绝不回退 debug 签名；打包后再用 `apksigner verify` 校验非 `CN=Android Debug` 证书；
-  - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、聚合配置、Shizuku 保后台、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
+  - 构建前自动跑 `cargo test`（`concord-proto`、`concord-engine` `probe::speed_test`、`concord-api` `convert::probe`）、`flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、协议契约、单节点入库、标准分流模板、自定义配置导出、聚合配置、Shizuku 保后台、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
   - 仅构建 Android arm64-v8a Release APK，产物命名 `FlClash-Fork-v<version>-<short_sha>-android-arm64-v8a.apk` 并附 `.sha256`。
 - **`.github/workflows/kirz-build-windows.yml`**：
   - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；运行于 `windows-2022`；
@@ -136,7 +136,7 @@
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 91 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+  - 内置 100 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，含 `concord` 子模块补丁可应用性检查，以及 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 新增键/getter 校验），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
 
 ---
 
@@ -168,7 +168,17 @@
 - **单节点入库与落地链式边界**：落地节点与 `ProxyDialers` 仅在 FlClash 原生「自定义配置」管线内生效，不会注入普通 URL 订阅或脚本（`concordScript`）管线；若需与机场订阅配合使用，可先通过「从标准模板生成」将订阅聚合进自定义配置，再一屏添加落地节点。
 - **G3 导出 YAML 中的本地提供者说明**：当自定义配置引用远程 URL 订阅与远程规则集时，导出的 YAML 完整包含 `type: http` 与原始 `url` 可直接跨设备导入；若引用了纯本地文件订阅或本地规则集，则以相对路径 `./providers/...` / `./ruleset/...` 占位，跨设备导入时需手动补齐对应本地文件或改为远程订阅。
 - **上游测试默认值提示**：若将来在公开仓库运行上游全量 `build.yaml`，其中 3 个测试文件（`test/models/config_test.dart`、`test/widgets/update_dialog_test.dart`、`test/widgets/uncovered_views_test.dart`）原断言默认 `autoCheckUpdate == true`，本阶段为最小化上游冲突面未改动上游测试文件，已由专属 `kirz-build-android.yml` 运行相关单测。
-- **未触碰区域**：零改动 Rust `concord/`、零改动 Drift 数据库 schema（v27）。
+- **未触碰区域**：零改动 Drift 数据库 schema（v27）；`concord` 子模块 gitlink 仍指向官方 `concord-net/concord`，内核扩展以补丁形式托管于父仓 `patches/concord/`。
+- **Concord 内核补丁维护说明（`probe.speedTest`）**：
+  - 补丁文件：[patches/concord/0001-probe-speed-test.patch](patches/concord/0001-probe-speed-test.patch)，应用脚本：[tool/apply_concord_patches.sh](tool/apply_concord_patches.sh)（幂等，已应用时自动跳过）。
+  - 改动范围（12 个 Concord 文件，核心逻辑集中于新文件 `crates/engine/src/probe/speed_test.rs`，共享文件仅做最小注册与转发）：`crates/engine/src/probe/{speed_test.rs,ctx.rs,mod.rs}`、`crates/engine/src/{lib.rs,engine/views.rs}`、`crates/proto/src/{registry.rs,types/probe.rs}`、`crates/api/src/{watch.rs,convert.rs,convert/probe.rs,control/proxy.rs}`、`schema/api.json`。
+  - **协议与安全约束**：
+    - `probe.speedTest` 使用 `StreamPolicy::Latest`（`exec: Inline`），下载在独立任务中执行并绑定订阅生命周期，取消/断流立即取消 `attempt_ctx` 停止 `http1` 连接驱动；全局单测速（新任务通过 `Claims.speed_test` 顶替旧任务并发送 `endReason: "preempted"` 终止事件），不占用共享 `Prober.slots` 探测名额。
+    - 请求字段：`proxy`、`provider`（`cloudflare`/`apple`/`speedtest`；内核另保留 `custom` + `urls` 供测试与兼容，Dart 侧不暴露）、`maxBytes`、`durationMs`（默认 8000，最大 15000）、`connectTimeoutMs`、`stallTimeoutMs`、`streams`（1..=4，默认 4）；拒绝空 `proxy` 及 `DIRECT`/`COMPATIBLE`/`REJECT`/`REJECT-DROP`/`PASS` 内置策略，拨号后若实际出口（`chains` 首项）为上述策略同样在发请求前拒绝；URL 仅允许 `https://` 且拒绝含账密（重定向后复检）。
+    - 事件完整快照：`phase`、`bytes`、`totalBytes`、`elapsedMs`、`ttfbMs`、`instantMbps`（1 秒滑动窗口）、`averageMbps`（去前 25% 爬坡段稳态均速）、`peakMbps`、`url`、`server`、`httpStatus`、`chains`、`done`、`endReason`（含 `durationLimit` / `byteLimit` / `networkChanged` / `stalled` / `timeout` / `preempted` / `failed`）、`error`；以时长为主（5/8/15s 默认 8s）+ 字节保险丝（默认 200 MB，高倍率 ≥10x 自动降至 50 MB 且可手动改回 200 MB）。首字节超时 8s、停滞超时 5s、内核总封顶 30s；选服与等待首字节共用 `30s − 测速时长 − 0.5s` 的准备预算（15s 档为 14.5s；取配置/服务器列表 ≤5s、并发测延 ≤3s，多候选按剩余预算分摊首字节等待），保证完整测速时长落在 30s 内。切网（`RouteStamp.epoch` 变化）立即中断并上报 `networkChanged`。
+    - 测速源三选一（参考 Bettbox `core/toolbox/speedtest.go`，无 CacheFly）：Cloudflare 默认（`https://speed.cloudflare.com/__down?bytes=26214400` 分段 HTTP/1.1 Keep-Alive 续下，结果附 `cf-ray` 机房代码）、Apple（`https://mensura.cdn-apple.com/api/v1/gm/config` 取 `large_https_download_url`）、Speedtest（`https://www.speedtest.net/api/js/servers?engine=js&limit=10&https_functional=true` 免 token 取就近服务器，并发测 `/latency.txt`，按 RTT 升序取前 3 个候选，首字节前失败则换下一个，`/download?size=25000000` 分段续下）；所有请求均经被测节点，只接受 HTTP `200`/`206` 并拒绝 `text/html`/`application/xhtml`；Dart 侧读取 `core.hello` `methods` 列表，若无 `probe.speedTest` 则自动隐藏菜单入口。
+  - **为什么用父仓补丁而非直接改子模块提交**：`concord/` 是指向 `concord-net/concord.git` 的 git submodule，CI（Android / macOS / Windows 三个构建 workflow）均通过 `actions/checkout@v4`（`submodules: recursive`）拉取；父仓托管补丁并在检出后立即执行 `bash tool/apply_concord_patches.sh`，Android CI 额外执行 `cargo test`（`concord-proto`、`concord-engine` `probe::speed_test`、`concord-api` `convert::probe`）与 `contract_test.dart`。
+  - **上游同步维护**：每周 `kirz-sync-upstream.yml` 的不变量守卫会同步更新 `concord` 子模块并对上游最新提交试打 `patches/concord/0001-probe-speed-test.patch`，失败自动开 Issue。本地从源码编译前请先执行一次 `bash tool/apply_concord_patches.sh`。
 - **聚合配置配方存储迁移备忘**：当前采用 `homeDir/aggregate_profiles.json` + `BackupEntries.aggregateProfiles`（已支持备份/恢复与删配置清理，避免在无 Flutter 工具链环境手改 `@freezed` 生成文件）；后续在具备 `dart run build_runner build` 环境时，可将 `AggregateProfileSpec` 作为可选字段迁入 `ProfileOverrides`（`profiles.overrides` JSON 列）并在首次启动自动迁移旧 JSON。
 - **聚合配置私有 DNS 边界（MVP）**：MVP 会检测并提示源订阅含私有 DNS（如山海机场）或 `hosts`，但暂不自动展开；稳健版（V2）可通过 Concord Patch 阶段注入 `proxy-server-nameserver-policy` 或安全内联 `hosts`（保留 TLS SNI）彻底支持。
 - **多语言合并高频冲突提示**：`d238119` 改动了 `arb/intl_*.arb`（7 个）与生成文件 `lib/l10n/l10n*.dart`（8 个）；后续同步上游新增文案时容易在文件尾部产生 JSON/生成代码冲突，解决时只需合并 `arb/intl_*.arb` 键值并执行 `flutter gen-l10n`（或 `flutter pub get`）即可自动重生 `lib/l10n/`。

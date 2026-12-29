@@ -35,7 +35,7 @@
 
 本仓库（`Veylune7/FlClash`，分支 `kirz`）是基于上游 **[concord-net/FlClash](https://github.com/concord-net/FlClash)** `main` 分支长期跟进的个人定制 Fork，覆盖 **Android（`arm64-v8a`）、Windows（`x64`）与 macOS（`arm64` + `amd64`）** 三平台构建，重点增强配置管理、脚本保护、节点核验与 Android 后台保活体验。
 
-设计原则：**Android 与原版 FlClash 完全并存**、**零改动 Rust Concord 内核**、**零改动 Drift 数据库 schema**，尽量缩小与上游的冲突面以便长期每周自动同步。
+设计原则：**Android 与原版 FlClash 完全并存**、**保持上游 `concord` 子模块指针不变**（内核测速扩展以补丁托管于 `patches/concord/`）、**零改动 Drift 数据库 schema**，尽量缩小与上游的冲突面以便长期每周自动同步。
 
 | 项目 | 上游原版（FlClash） | 本 Fork（FlClash Fork） |
 | --- | --- | --- |
@@ -59,10 +59,11 @@
 
 ### 代理核验与连接洞察
 
-- **代理页长按三件套（配置信息 / 纯净度检测 / 连通性测试）**：长按真实代理节点卡片即可唤出：
+- **代理页长按四件套（配置信息 / 纯净度检测 / 连通性测试 / 测速）**：长按真实代理节点卡片即可唤出：
   - **配置信息**：查看完整节点 YAML，并自动生成可点击复制的分享链接；
   - **纯净度检测**：逐节点直拨出站 IP 探测（不切换当前选中节点），采用非 Cloudflare IPv4 优先源顺序并校验实际出站链，展示来源/地区/ASN、多跳链路与纯净度评分表盘（遵循隐藏 IP 隐私遮罩）；
-  - **连通性测试**：4 路并发逐节点直拨检测内置常用服务可用性、地区与延迟。
+  - **连通性测试**：4 路并发逐节点直拨检测内置常用服务可用性、地区与延迟；
+  - **节点测速**：通过 Concord 流式 RPC `probe.speedTest` 经该节点下载测速，不切换当前选中节点。测速源可选 Cloudflare（默认）、Apple、Speedtest（Ookla 按出口自动选服，前 3 个候选依次兜底）；以时长为主，可选 5 / 8 / 15 秒（默认 8 秒）、1 / 4 连接（默认 4），流量上限默认 200 MB。每 200ms 推送 1 秒滑窗瞬时速度，结果为去掉前 25% 爬坡段的稳态均速，并注明所用测速源与服务器，支持随时取消。打开面板不会自动开测；≥10x 高倍率节点默认把流量上限降到 50 MB（可改回 200 MB），显示按倍率折算的流量上限，确认后才开始。
 - **节点倍率徽章**：自动解析节点名中的倍率标识（如 `0.1x`、`2X`、`1.5倍`、`倍率:3`、`[0.5]`）并清理标题中冗余倍率文本；`1x` 隐藏不占位，`<10x` 显示无底色灰字，`≥10x` 显示带告警图标的实心琥珀/深橙胶囊，适配浅/深色主题与三种卡片密度。
 - **连接详情 IP 信息卡**：在连接/请求详情页点击「来源 / 目标 / 远程目标」地址，弹出 IP 信息卡展示国家/地区、城市、运营商、ASN 及一键复制；内网、回环与保留地址本地判定，不发起在线查询。
 
@@ -112,6 +113,7 @@ CI 锁定工具链为 [Flutter](https://docs.flutter.dev/get-started/install) `3
 ```bash
 git clone --recursive -b kirz https://github.com/Veylune7/FlClash.git
 cd FlClash
+bash tool/apply_concord_patches.sh
 flutter pub get
 # Android arm64
 dart tool/package.dart android --arch arm64 --env stable
@@ -173,7 +175,7 @@ git push origin kirz
 </details>
 
 > **问题反馈分流**：
-> - 本 Fork 定制功能（聚合配置、脚本锁定、单节点入库、倍率徽章、长按三件套、IP 信息卡、Shizuku 保后台等）的问题，请提交至 **[本仓库 Issues](https://github.com/Veylune7/FlClash/issues)**；
+> - 本 Fork 定制功能（聚合配置、脚本锁定、单节点入库、倍率徽章、长按四件套、IP 信息卡、Shizuku 保后台等）的问题，请提交至 **[本仓库 Issues](https://github.com/Veylune7/FlClash/issues)**；
 > - 属于上游核心或原版通用能力的问题，请先在原版确认并反馈至 **[concord-net/FlClash Issues](https://github.com/concord-net/FlClash/issues)**，避免打扰上游维护者处理 Fork 专属问题。
 
 ## 致谢与许可
