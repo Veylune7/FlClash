@@ -82,17 +82,15 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
 
   @override
   void dispose() {
-    _cancelActiveSubscription();
+    unawaited(_subscription?.cancel());
+    _subscription = null;
     _spinner.dispose();
     super.dispose();
   }
 
   void _cancelActiveSubscription() {
-    final sub = _subscription;
+    unawaited(_subscription?.cancel());
     _subscription = null;
-    if (sub != null) {
-      unawaited(sub.cancel());
-    }
   }
 
   Future<void> _loadStore() async {
@@ -770,7 +768,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
                           children: [
                             outbound,
                             fuse,
-                            if (chart case final c?) c,
+                            ?chart,
                             footer,
                           ],
                         ),

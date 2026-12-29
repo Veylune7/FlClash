@@ -48,8 +48,7 @@ IpInfo _fromIpApiComJson(String body) {
 
 final Map<String, IpInfo Function(String)> purityOutboundIpSources = {
   _ipApiComUrl: _fromIpApiComJson,
-  for (final url in _preferredNonCloudflareUrls)
-    if (ipInfoSources[url] case final parser?) url: parser,
+  for (final url in _preferredNonCloudflareUrls) url: ?ipInfoSources[url],
   for (final entry in ipInfoSources.entries)
     if (!_preferredNonCloudflareUrls.contains(entry.key))
       entry.key: entry.value,
@@ -171,7 +170,7 @@ class _ProxyPuritySheetState extends ConsumerState<ProxyPuritySheet> {
     final asn = quality?.asn;
     final country = _info?.countryCode.trim().toUpperCase();
     final sourceSummary = [
-      if (_sourceHost case final host?) host,
+      ?_sourceHost,
       if (country != null && country.isNotEmpty) country,
     ].join(' · ');
     final showChains =

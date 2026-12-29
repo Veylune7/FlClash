@@ -612,15 +612,18 @@ class _SpeedTestHistorySheetState extends State<_SpeedTestHistorySheet> {
         : record.proxy == 'DIRECT'
         ? '直连（DIRECT）'
         : record.proxy;
+    final latencyText = record.latencyMs > 0
+        ? '${record.latencyMs.round()} ms'
+        : '—';
+    final billedNote = record.multiplierLabel.isNotEmpty
+        ? '（${record.multiplierLabel} 折算约 ${formatTransferBytes(record.billedBytes)}）'
+        : '';
     final details = [
-      '延迟 ${record.latencyMs > 0 ? '${record.latencyMs.round()} ms' : '—'}'
-          ' · 抖动 ${record.jitterMs.toStringAsFixed(1)} ms',
+      '延迟 $latencyText · 抖动 ${record.jitterMs.toStringAsFixed(1)} ms',
       if (record.server.isNotEmpty) '服务器：${record.server}',
       if (record.chains.length > 1)
         '链路：${record.chains.reversed.join(' → ')}',
-      '配置：${record.durationSec}s · ${record.streams} 连接 · '
-          '实耗 ${formatTransferBytes(record.bytes)}'
-          '${record.multiplierLabel.isNotEmpty ? '（${record.multiplierLabel} 折算约 ${formatTransferBytes(record.billedBytes)}）' : ''}',
+      '配置：${record.durationSec}s · ${record.streams} 连接 · 实耗 ${formatTransferBytes(record.bytes)}$billedNote',
     ];
 
     return ListItem(

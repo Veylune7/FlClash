@@ -325,7 +325,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       }
       final dialersByName = {
         for (final proxy in existingProxies)
-          if (dialersMap[proxy.id] case final target?) proxy.name: target,
+          proxy.name: ?dialersMap[proxy.id],
       };
       final plan = buildSingleNodeSavePlan(
         definition: definition,
