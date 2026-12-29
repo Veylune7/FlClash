@@ -525,7 +525,7 @@ class AggregateProfilesNotifier
     if (scriptId == null) return null;
     final path = await appPath.getScriptPath('$scriptId');
     final text = await readTextFileTask(path);
-    return text.trim().isEmpty ? null : path;
+    return text != null && text.trim().isEmpty ? null : path;
   }
 }
 

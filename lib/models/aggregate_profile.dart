@@ -497,7 +497,8 @@ AggregateMergeOutcome mergeAggregateSources({
   required bool excludeAdNodes,
   DateTime? now,
 }) {
-  final adPattern = excludeAdNodes ? RegExp(defaultAdExcludeRegex) : null;
+  final adRegex = excludeAdNodes ? defaultAdExcludeRegex() : '';
+  final adPattern = adRegex.isEmpty ? null : RegExp(adRegex);
   final usedNames = <String>{};
   final mergedProxies = <Map<String, dynamic>>[];
   final perSourceCounts = <int, int>{};
