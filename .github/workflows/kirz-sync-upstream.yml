@@ -73,6 +73,7 @@ jobs:
             "lib/common/path.dart"
             "lib/common/preferences.dart"
             "lib/common/script_custom_proxies.dart"
+            "lib/common/speed_test_store.dart"
             "lib/core/api/core_api.dart"
             "lib/core/api/core_client.dart"
             "lib/core/api/dto.dart"
@@ -97,6 +98,7 @@ jobs:
             "lib/models/generated/config.freezed.dart"
             "lib/models/generated/config.g.dart"
             "lib/models/single_node_intake.dart"
+            "lib/models/speed_test.dart"
             "lib/pages/editor.dart"
             "lib/plugins/shizuku.dart"
             "lib/providers/actions/backup.dart"
@@ -123,8 +125,10 @@ jobs:
             "lib/views/proxies/inspect_sheet.dart"
             "lib/views/proxies/multiplier_badge.dart"
             "lib/views/proxies/purity_sheet.dart"
-            "lib/views/proxies/speed_test_sheet.dart"
             "lib/views/resources.dart"
+            "lib/views/speed_test/speed_test_gauge.dart"
+            "lib/views/speed_test/speed_test_page.dart"
+            "lib/views/speed_test/speed_test_sheets.dart"
             "lib/views/tools.dart"
             "patches/concord/0001-probe-speed-test.patch"
             "test/common/script_custom_proxies_test.dart"
@@ -140,6 +144,7 @@ jobs:
             "test/views/multiplier_badge_test.dart"
             "test/views/proxy_inspect_test.dart"
             "test/views/requests_test.dart"
+            "test/views/speed_test_page_test.dart"
             "test/widgets/uncovered_views_test.dart"
             "tool/apply_concord_patches.sh"
           )
@@ -342,10 +347,14 @@ jobs:
             || guard_errors+=("lib/views/proxies/card.dart missing ProxyPuritySheet menu")
           grep -Fq 'ProxyConnectivitySheet' lib/views/proxies/card.dart \
             || guard_errors+=("lib/views/proxies/card.dart missing ProxyConnectivitySheet menu")
-          grep -Fq 'ProxySpeedTestSheet' lib/views/proxies/card.dart \
-            || guard_errors+=("lib/views/proxies/card.dart missing ProxySpeedTestSheet menu")
+          grep -Fq 'SpeedTestPage' lib/views/proxies/card.dart \
+            || guard_errors+=("lib/views/proxies/card.dart missing SpeedTestPage menu entry")
+          grep -Fq 'SpeedTestEntryItem' lib/views/tools.dart \
+            || guard_errors+=("lib/views/tools.dart missing SpeedTestEntryItem entry")
           grep -Fq "'probe.speedTest'" lib/core/api/rpc_core_api.dart \
             || guard_errors+=("lib/core/api/rpc_core_api.dart missing probe.speedTest stream RPC")
+          grep -Fq "'probe.speedTestServers'" lib/core/api/rpc_core_api.dart \
+            || guard_errors+=("lib/core/api/rpc_core_api.dart missing probe.speedTestServers RPC")
           grep -Fq 'supportsMethod' lib/core/api/core_client.dart \
             || guard_errors+=("lib/core/api/core_client.dart missing supportsMethod capability check")
           grep -Fq 'supportsMethod' test/helpers/core_mocks.dart \
@@ -428,12 +437,14 @@ jobs:
             android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt \
             android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt \
             lib/common/script_custom_proxies.dart \
+            lib/common/speed_test_store.dart \
             lib/features/connection/ip_info_lookup.dart \
             lib/features/connection/ip_info_sheet.dart \
             lib/models/aggregate_profile.dart \
             lib/models/custom_profile_export.dart \
             lib/models/custom_profile_template.dart \
             lib/models/single_node_intake.dart \
+            lib/models/speed_test.dart \
             lib/plugins/shizuku.dart \
             lib/providers/aggregate_profiles.dart \
             lib/providers/script_lock.dart \
@@ -447,7 +458,9 @@ jobs:
             lib/views/proxies/inspect_sheet.dart \
             lib/views/proxies/multiplier_badge.dart \
             lib/views/proxies/purity_sheet.dart \
-            lib/views/proxies/speed_test_sheet.dart \
+            lib/views/speed_test/speed_test_gauge.dart \
+            lib/views/speed_test/speed_test_page.dart \
+            lib/views/speed_test/speed_test_sheets.dart \
             patches/concord/0001-probe-speed-test.patch \
             test/common/script_custom_proxies_test.dart \
             test/core/api/contract_test.dart \
@@ -460,6 +473,7 @@ jobs:
             test/providers/script_lock_test.dart \
             test/views/multiplier_badge_test.dart \
             test/views/proxy_inspect_test.dart \
+            test/views/speed_test_page_test.dart \
             tool/apply_concord_patches.sh; do
             [[ -f "${req_file}" ]] || guard_errors+=("${req_file} missing")
           done
