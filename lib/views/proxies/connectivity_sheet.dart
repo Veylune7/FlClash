@@ -43,6 +43,7 @@ class _ProxyConnectivitySheetState
     extends ConsumerState<ProxyConnectivitySheet> {
   final _checks = <ServiceTarget, ServiceCheck>{};
   final _running = <ServiceTarget>{};
+  int _generation = 0;
   bool _loading = true;
 
   @override
@@ -61,19 +62,26 @@ class _ProxyConnectivitySheetState
   }
 
   Future<void> _checkAll() async {
+    final generation = ++_generation;
     final core = ref.read(coreHandlerProvider);
     final queue = ServiceTarget.values.iterator;
     Future<void> work() async {
-      while (mounted && queue.moveNext()) {
-        await _check(core, queue.current);
+      while (mounted && generation == _generation && queue.moveNext()) {
+        await _check(core, queue.current, generation);
       }
     }
 
     await Future.wait([for (var i = 0; i < _parallelChecks; i++) work()]);
-    if (mounted) setState(() => _loading = false);
+    if (mounted && generation == _generation) {
+      setState(() => _loading = false);
+    }
   }
 
-  Future<void> _check(CoreController core, ServiceTarget target) async {
+  Future<void> _check(
+    CoreController core,
+    ServiceTarget target,
+    int generation,
+  ) async {
     _running.add(target);
     ServiceCheck? check;
     try {
@@ -86,7 +94,7 @@ class _ProxyConnectivitySheetState
     } catch (_) {
       check = null;
     }
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
     setState(() {
       _running.remove(target);
       _checks[target] = check ?? const ServiceCheck(ServiceProbeStatus.failed);

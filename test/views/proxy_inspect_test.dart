@@ -108,24 +108,75 @@ void main() {
     tester,
   ) async {
     final asked = <String>[];
+    late List<String> urls;
     stubOutboundIp(mocks.api, (ask) async {
       asked.add(ask.proxy);
+      urls = ask.urls;
       return outboundIpOf(
-        url: 'https://www.cloudflare.com/cdn-cgi/trace',
-        body: 'ip=203.0.113.7\nloc=JP\n',
+        url: 'http://ip-api.com/json?fields=status,query,countryCode',
+        body: '{"status":"success","query":"203.0.113.7","countryCode":"JP"}',
+        chains: const ['Node'],
       );
     });
     await pumpSheet(tester, const ProxyPuritySheet(proxyName: 'Node'));
 
     expect(asked, ['Node']);
     expect(
+      urls.first,
+      'http://ip-api.com/json?fields=status,query,countryCode',
+    );
+    expect(urls.last, 'https://www.cloudflare.com/cdn-cgi/trace');
+    expect(
       values(tester),
-      containsAll(['203.0.113.7', 'Example Org', 'AS64500']),
+      containsAll(['203.0.113.7', 'ip-api.com · JP', 'Example Org', 'AS64500']),
     );
     expect(
       tester.widget<IpScoreDial>(find.byType(IpScoreDial)).quality,
       _quality,
     );
+  });
+
+  testWidgets('the purity sheet falls back to cloudflare trace and shows chains', (
+    tester,
+  ) async {
+    stubOutboundIp(
+      mocks.api,
+      (_) async => outboundIpOf(
+        url: 'https://www.cloudflare.com/cdn-cgi/trace',
+        body: 'ip=203.0.113.7\nloc=JP\n',
+        chains: const ['Exit', 'Relay'],
+      ),
+    );
+    await pumpSheet(tester, const ProxyPuritySheet(proxyName: 'Relay'));
+
+    expect(
+      values(tester),
+      containsAll([
+        '203.0.113.7',
+        'www.cloudflare.com · JP',
+        'Relay → Exit',
+      ]),
+    );
+  });
+
+  testWidgets('the purity sheet rejects a direct answer for a proxy node', (
+    tester,
+  ) async {
+    stubOutboundIp(
+      mocks.api,
+      (_) async => outboundIpOf(
+        url: 'http://ip-api.com/json?fields=status,query,countryCode',
+        body: '{"status":"success","query":"203.0.113.7","countryCode":"CN"}',
+        chains: const [directOutbound],
+      ),
+    );
+    await pumpSheet(tester, const ProxyPuritySheet(proxyName: 'Node'));
+
+    expect(
+      values(tester),
+      contains(currentAppLocalizations.proxyOutboundIpFailed),
+    );
+    expect(find.byType(IpScoreDial), findsNothing);
   });
 
   testWidgets('the purity sheet says when no outbound IP came back', (
@@ -137,11 +188,40 @@ void main() {
     );
     await pumpSheet(tester, const ProxyPuritySheet(proxyName: 'Node'));
 
-    expect(
-      values(tester),
-      contains(currentAppLocalizations.proxyOutboundIpFailed),
-    );
+    expect(values(tester), contains(currentAppLocalizations.timeout));
     expect(find.byType(IpScoreDial), findsNothing);
+  });
+
+  test('parsePurityOutboundIp handles ip-api status and rejects invalid JSON', () {
+    final ok = parsePurityOutboundIp(
+      const OutboundIpResult(
+        url: 'http://ip-api.com/json?fields=status,query,countryCode',
+        body: '{"status":"success","query":"198.51.100.9","countryCode":"US"}',
+        chains: ['Node'],
+      ),
+      proxyName: 'Node',
+    );
+    expect(ok, const IpInfo(ip: '198.51.100.9', countryCode: 'US'));
+
+    final failedStatus = parsePurityOutboundIp(
+      const OutboundIpResult(
+        url: 'http://ip-api.com/json?fields=status,query,countryCode',
+        body: '{"status":"fail","query":"198.51.100.9"}',
+        chains: ['Node'],
+      ),
+      proxyName: 'Node',
+    );
+    expect(failedStatus, isNull);
+
+    final directChain = parsePurityOutboundIp(
+      const OutboundIpResult(
+        url: 'http://ip-api.com/json?fields=status,query,countryCode',
+        body: '{"status":"success","query":"198.51.100.9","countryCode":"US"}',
+        chains: [directOutbound],
+      ),
+      proxyName: 'Node',
+    );
+    expect(directChain, isNull);
   });
 
   testWidgets('the connectivity sheet checks every service through its node', (
