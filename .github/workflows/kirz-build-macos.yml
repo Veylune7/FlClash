@@ -1,0 +1,181 @@
+name: Kirz Build macOS (arm64 + amd64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - kirz
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kirz-build-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  GO_VERSION: '1.27.3'
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+  APP_UPDATE_REPOSITORY: Veylune7/FlClash
+
+jobs:
+  build-macos:
+    name: Build macOS ${{ matrix.arch }} (DMG + ZIP)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            rust_target: aarch64-apple-darwin
+          - arch: amd64
+            rust_target: x86_64-apple-darwin
+
+    steps:
+      - name: Rewrite submodule SSH URLs to HTTPS
+        shell: bash
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d /Applications/Xcode_26.3.app ]]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app
+          elif [[ -d /Applications/Xcode_26.2.app ]]; then
+            sudo xcode-select -s /Applications/Xcode_26.2.app
+          else
+            latest_xcode="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [[ -n "${latest_xcode}" ]]; then
+              sudo xcode-select -s "${latest_xcode}"
+            fi
+          fi
+          xcodebuild -version
+
+      - name: Setup Rust (Concord macOS ${{ matrix.arch }})
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: kirz-macos-${{ matrix.arch }}
+          workspaces: |
+            concord
+            plugins/native/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="concord/assets/ca-certificates.crt"
+          curl -fsSL --retry 3 -o "${bundle}" "https://curl.se/ca/${CA_BUNDLE}"
+          echo "${CA_BUNDLE_SHA256}  ${bundle}" | shasum -a 256 -c -
+
+      - name: Fetch Flutter dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "CARGO_INCREMENTAL=0" >> "${GITHUB_ENV}"
+          flutter --version
+          flutter pub get
+
+      - name: Disable Impeller on Intel macOS
+        if: matrix.arch == 'amd64'
+        shell: bash
+        run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+
+      - name: Build macOS ${{ matrix.arch }} DMG (unsigned desktop build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::notice::macOS desktop build is unsigned/unnotarized; users need right-click Open or xattr -cr."
+          dart tool/package.dart macos --arch ${{ matrix.arch }} --env stable -v
+
+      - name: Prepare versioned macOS artifacts and checksums
+        id: artifact
+        shell: bash
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          raw_version="$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml)"
+          version_name="${raw_version%%+*}"
+          short_sha="${GITHUB_SHA:0:7}"
+
+          dmg_path="$(find dist -maxdepth 1 -type f -name '*.dmg' -print | sort | head -n 1 || true)"
+          app_path="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print | sort | head -n 1 || true)"
+          if [[ -z "${dmg_path}" && -z "${app_path}" ]]; then
+            echo "Error: No macOS .dmg or .app found after build." >&2
+            exit 1
+          fi
+
+          out_dir="release-artifact"
+          mkdir -p "${out_dir}"
+          summary_files=""
+
+          if [[ -n "${dmg_path}" && -f "${dmg_path}" ]]; then
+            dmg_name="FlClash-Fork-v${version_name}-${short_sha}-macos-${TARGET_ARCH}.dmg"
+            cp "${dmg_path}" "${out_dir}/${dmg_name}"
+            (cd "${out_dir}" && shasum -a 256 "${dmg_name}" > "${dmg_name}.sha256")
+            summary_files+="- DMG: \`${dmg_name}\`"$'\n'
+          fi
+
+          if [[ -n "${app_path}" && -d "${app_path}" ]]; then
+            zip_name="FlClash-Fork-v${version_name}-${short_sha}-macos-${TARGET_ARCH}.zip"
+            ditto -c -k --sequesterRsrc --keepParent "${app_path}" "${out_dir}/${zip_name}"
+            (cd "${out_dir}" && shasum -a 256 "${zip_name}" > "${zip_name}.sha256")
+            summary_files+="- ZIP: \`${zip_name}\`"$'\n'
+          fi
+
+          echo "version=${version_name}" >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "## Kirz FlClash Fork macOS (${TARGET_ARCH}) Build"
+            echo
+            echo "- Version: \`v${version_name}\` (\`${raw_version}\`)"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Arch: \`${TARGET_ARCH}\`"
+            echo "- Signing: \`unsigned\` (run \`xattr -cr /Applications/FlClash.app\` or right-click Open)"
+            echo "- Update Repository: \`${APP_UPDATE_REPOSITORY}\` (auto-check disabled by default)"
+            printf '%s' "${summary_files}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload macOS ${{ matrix.arch }} artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-Fork-v${{ steps.artifact.outputs.version }}-macos-${{ matrix.arch }}
+          path: release-artifact/**
+          if-no-files-found: error
+          compression-level: 9
+          retention-days: 30
+
+      - name: Restore Info.plist
+        if: always() && matrix.arch == 'amd64'
+        shell: bash
+        run: git checkout -- macos/Runner/Info.plist 2>/dev/null || true

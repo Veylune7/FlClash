@@ -42,9 +42,15 @@ jobs:
           set -euo pipefail
 
           protected_files=(
+            ".github/ISSUE_TEMPLATE/bug_report.yml"
+            ".github/ISSUE_TEMPLATE/config.yml"
+            ".github/ISSUE_TEMPLATE/feature_request.yml"
             ".github/workflows/kirz-build-android.yml"
+            ".github/workflows/kirz-build-macos.yml"
+            ".github/workflows/kirz-build-windows.yml"
             ".github/workflows/kirz-sync-upstream.yml"
             "KIRZ_FORK_NOTES.md"
+            "README.md"
             "android/app/build.gradle.kts"
             "android/app/proguard-rules.pro"
             "android/app/src/main/AndroidManifest.xml"
@@ -242,6 +248,8 @@ jobs:
           fi
 
           guard_errors=()
+          grep -Fq 'Veylune7/FlClash' README.md \
+            || guard_errors+=("README.md missing Veylune7/FlClash fork documentation")
           grep -Fq 'applicationId = "com.follow.clash.fork"' android/app/build.gradle.kts \
             || guard_errors+=("android/app/build.gradle.kts missing applicationId com.follow.clash.fork")
           grep -Fq 'REQUIRE_RELEASE_SIGNING' android/app/build.gradle.kts \
@@ -374,6 +382,8 @@ jobs:
           done
           for req_file in \
             .github/workflows/kirz-build-android.yml \
+            .github/workflows/kirz-build-macos.yml \
+            .github/workflows/kirz-build-windows.yml \
             .github/workflows/kirz-sync-upstream.yml \
             KIRZ_FORK_NOTES.md \
             android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl \

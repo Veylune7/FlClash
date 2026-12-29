@@ -1,0 +1,156 @@
+name: Kirz Build Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - kirz
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kirz-build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  GO_VERSION: '1.27.3'
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+  APP_UPDATE_REPOSITORY: Veylune7/FlClash
+
+jobs:
+  build-windows-amd64:
+    name: Build Windows x64 (Setup + Portable)
+    runs-on: windows-2022
+    timeout-minutes: 90
+
+    steps:
+      - name: Configure git for submodules and long paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global core.longpaths true
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Setup Rust (Concord Windows x64)
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: kirz-windows-amd64
+          workspaces: |
+            concord
+            services/helper
+            plugins/native/rust
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Install NASM and configure LLVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          choco install nasm --no-progress -y > /dev/null
+          echo 'C:\Program Files\NASM' >> "${GITHUB_PATH}"
+          echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "${GITHUB_ENV}"
+          echo 'CARGO_INCREMENTAL=0' >> "${GITHUB_ENV}"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="concord/assets/ca-certificates.crt"
+          curl -fsSL --retry 3 -o "${bundle}" "https://curl.se/ca/${CA_BUNDLE}"
+          echo "${CA_BUNDLE_SHA256}  ${bundle}" | sha256sum -c -
+
+      - name: Fetch Flutter dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get
+
+      - name: Build Windows x64 packages (unsigned desktop build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::notice::Windows desktop build is unsigned (no Authenticode certificate required)."
+          dart tool/package.dart windows --env stable -v
+
+      - name: Prepare versioned Windows artifacts and checksums
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw_version="$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml | tr -d '\r')"
+          version_name="${raw_version%%+*}"
+          short_sha="${GITHUB_SHA:0:7}"
+
+          setup_path="$(find dist -maxdepth 1 -type f -name '*.exe' -print | sort | head -n 1 || true)"
+          zip_path="$(find dist -maxdepth 1 -type f -name '*.zip' -print | sort | head -n 1 || true)"
+          if [[ -z "${setup_path}" && -z "${zip_path}" ]]; then
+            echo "Error: No Windows .exe or .zip artifact found under dist/." >&2
+            exit 1
+          fi
+
+          out_dir="release-artifact"
+          mkdir -p "${out_dir}"
+          summary_files=""
+
+          if [[ -n "${setup_path}" && -f "${setup_path}" ]]; then
+            setup_name="FlClash-Fork-v${version_name}-${short_sha}-windows-amd64-setup.exe"
+            cp "${setup_path}" "${out_dir}/${setup_name}"
+            (cd "${out_dir}" && sha256sum "${setup_name}" > "${setup_name}.sha256")
+            summary_files+="- Installer: \`${setup_name}\`"$'\n'
+          fi
+
+          if [[ -n "${zip_path}" && -f "${zip_path}" ]]; then
+            zip_name="FlClash-Fork-v${version_name}-${short_sha}-windows-amd64-portable.zip"
+            cp "${zip_path}" "${out_dir}/${zip_name}"
+            (cd "${out_dir}" && sha256sum "${zip_name}" > "${zip_name}.sha256")
+            summary_files+="- Portable: \`${zip_name}\`"$'\n'
+          fi
+
+          echo "version=${version_name}" >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "## Kirz FlClash Fork Windows x64 Build"
+            echo
+            echo "- Version: \`v${version_name}\` (\`${raw_version}\`)"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Signing: \`unsigned\` (desktop build proceeds without Authenticode)"
+            echo "- Update Repository: \`${APP_UPDATE_REPOSITORY}\` (auto-check disabled by default)"
+            printf '%s' "${summary_files}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload Windows x64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-Fork-v${{ steps.artifact.outputs.version }}-windows-amd64
+          path: release-artifact/**
+          if-no-files-found: error
+          compression-level: 9
+          retention-days: 30
