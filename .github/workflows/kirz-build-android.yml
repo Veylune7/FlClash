@@ -150,6 +150,7 @@ jobs:
           flutter test \
             test/common/script_custom_proxies_test.dart \
             test/features/ip_info_test.dart \
+            test/models/aggregate_profile_test.dart \
             test/models/custom_profile_export_test.dart \
             test/models/custom_profile_template_test.dart \
             test/models/single_node_intake_test.dart \

@@ -63,8 +63,10 @@ jobs:
             "arb/intl_zh.arb"
             "lib/common/common.dart"
             "lib/common/constant.dart"
+            "lib/common/path.dart"
             "lib/common/preferences.dart"
             "lib/common/script_custom_proxies.dart"
+            "lib/database/backup.dart"
             "lib/features/connection/ip_info_lookup.dart"
             "lib/features/connection/ip_info_sheet.dart"
             "lib/features/connection/tracker_info_detail.dart"
@@ -76,6 +78,8 @@ jobs:
             "lib/l10n/l10n_ko.dart"
             "lib/l10n/l10n_ru.dart"
             "lib/l10n/l10n_zh.dart"
+            "lib/manager/app_manager.dart"
+            "lib/models/aggregate_profile.dart"
             "lib/models/config.dart"
             "lib/models/custom_profile_export.dart"
             "lib/models/custom_profile_template.dart"
@@ -84,13 +88,18 @@ jobs:
             "lib/models/single_node_intake.dart"
             "lib/pages/editor.dart"
             "lib/plugins/shizuku.dart"
+            "lib/providers/actions/backup.dart"
+            "lib/providers/actions/profiles.dart"
             "lib/providers/actions/resources.dart"
             "lib/providers/actions/scripts.dart"
+            "lib/providers/aggregate_profiles.dart"
             "lib/providers/providers.dart"
             "lib/providers/script_lock.dart"
             "lib/views/config/general.dart"
             "lib/views/config/scripts.dart"
             "lib/views/config/shizuku_keep_alive.dart"
+            "lib/views/profiles/add.dart"
+            "lib/views/profiles/aggregate.dart"
             "lib/views/profiles/custom/custom.dart"
             "lib/views/profiles/custom/custom_proxies.dart"
             "lib/views/profiles/custom/export_yaml.dart"
@@ -107,6 +116,7 @@ jobs:
             "lib/views/tools.dart"
             "test/common/script_custom_proxies_test.dart"
             "test/features/ip_info_test.dart"
+            "test/models/aggregate_profile_test.dart"
             "test/models/custom_profile_export_test.dart"
             "test/models/custom_profile_template_test.dart"
             "test/models/single_node_intake_test.dart"
@@ -254,6 +264,24 @@ jobs:
             || guard_errors+=("lib/common/constant.dart missing lockedScriptIdsKey")
           grep -Fq "shizukuKeepAliveEnabledKey = 'shizuku_keep_alive_enabled'" lib/common/constant.dart \
             || guard_errors+=("lib/common/constant.dart missing shizukuKeepAliveEnabledKey")
+          grep -Fq "aggregateProfilesFileName = 'aggregate_profiles.json'" lib/common/constant.dart \
+            || guard_errors+=("lib/common/constant.dart missing aggregateProfilesFileName")
+          grep -Fq 'aggregateProfilesPath' lib/common/path.dart \
+            || guard_errors+=("lib/common/path.dart missing aggregateProfilesPath")
+          grep -Fq 'aggregateProfiles = aggregateProfilesFileName' lib/database/backup.dart \
+            || guard_errors+=("lib/database/backup.dart missing BackupEntries.aggregateProfiles")
+          grep -Fq 'BackupEntries.aggregateProfiles' lib/providers/actions/backup.dart \
+            || guard_errors+=("lib/providers/actions/backup.dart missing aggregateProfiles backup hook")
+          grep -Fq 'aggregateProfilesProvider' lib/providers/actions/profiles.dart \
+            || guard_errors+=("lib/providers/actions/profiles.dart missing aggregateProfilesProvider hook")
+          grep -Fq "export 'aggregate_profiles.dart';" lib/providers/providers.dart \
+            || guard_errors+=("lib/providers/providers.dart missing aggregate_profiles export")
+          grep -Fq 'aggregateProfilesProvider' lib/manager/app_manager.dart \
+            || guard_errors+=("lib/manager/app_manager.dart missing aggregateProfilesProvider listeners")
+          grep -Fq 'AggregateProfileView' lib/views/profiles/add.dart \
+            || guard_errors+=("lib/views/profiles/add.dart missing AggregateProfileView entry")
+          grep -Fq 'AggregateProfileView' lib/views/profiles/profiles.dart \
+            || guard_errors+=("lib/views/profiles/profiles.dart missing AggregateProfileView entry")
           grep -Fq '@Default(false) bool autoCheckUpdate' lib/models/config.dart \
             || guard_errors+=("lib/models/config.dart missing default autoCheckUpdate=false")
           grep -Fq "autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? false" lib/models/generated/config.g.dart \
@@ -355,12 +383,15 @@ jobs:
             lib/common/script_custom_proxies.dart \
             lib/features/connection/ip_info_lookup.dart \
             lib/features/connection/ip_info_sheet.dart \
+            lib/models/aggregate_profile.dart \
             lib/models/custom_profile_export.dart \
             lib/models/custom_profile_template.dart \
             lib/models/single_node_intake.dart \
             lib/plugins/shizuku.dart \
+            lib/providers/aggregate_profiles.dart \
             lib/providers/script_lock.dart \
             lib/views/config/shizuku_keep_alive.dart \
+            lib/views/profiles/aggregate.dart \
             lib/views/profiles/custom/export_yaml.dart \
             lib/views/profiles/custom/single_node_intake.dart \
             lib/views/profiles/custom/template_generator.dart \
@@ -371,6 +402,7 @@ jobs:
             lib/views/proxies/purity_sheet.dart \
             test/common/script_custom_proxies_test.dart \
             test/features/ip_info_test.dart \
+            test/models/aggregate_profile_test.dart \
             test/models/custom_profile_export_test.dart \
             test/models/custom_profile_template_test.dart \
             test/models/single_node_intake_test.dart \
