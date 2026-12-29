@@ -73,6 +73,10 @@ jobs:
             "lib/common/path.dart"
             "lib/common/preferences.dart"
             "lib/common/script_custom_proxies.dart"
+            "lib/core/api/core_api.dart"
+            "lib/core/api/core_client.dart"
+            "lib/core/api/dto.dart"
+            "lib/core/api/rpc_core_api.dart"
             "lib/database/backup.dart"
             "lib/features/connection/ip_info_lookup.dart"
             "lib/features/connection/ip_info_sheet.dart"
@@ -119,10 +123,14 @@ jobs:
             "lib/views/proxies/inspect_sheet.dart"
             "lib/views/proxies/multiplier_badge.dart"
             "lib/views/proxies/purity_sheet.dart"
+            "lib/views/proxies/speed_test_sheet.dart"
             "lib/views/resources.dart"
             "lib/views/tools.dart"
+            "patches/concord/0001-probe-speed-test.patch"
             "test/common/script_custom_proxies_test.dart"
+            "test/core/api/contract_test.dart"
             "test/features/ip_info_test.dart"
+            "test/helpers/core_mocks.dart"
             "test/models/aggregate_profile_test.dart"
             "test/models/custom_profile_export_test.dart"
             "test/models/custom_profile_template_test.dart"
@@ -133,6 +141,7 @@ jobs:
             "test/views/proxy_inspect_test.dart"
             "test/views/requests_test.dart"
             "test/widgets/uncovered_views_test.dart"
+            "tool/apply_concord_patches.sh"
           )
 
           create_notification_issue() {
@@ -333,6 +342,31 @@ jobs:
             || guard_errors+=("lib/views/proxies/card.dart missing ProxyPuritySheet menu")
           grep -Fq 'ProxyConnectivitySheet' lib/views/proxies/card.dart \
             || guard_errors+=("lib/views/proxies/card.dart missing ProxyConnectivitySheet menu")
+          grep -Fq 'ProxySpeedTestSheet' lib/views/proxies/card.dart \
+            || guard_errors+=("lib/views/proxies/card.dart missing ProxySpeedTestSheet menu")
+          grep -Fq "'probe.speedTest'" lib/core/api/rpc_core_api.dart \
+            || guard_errors+=("lib/core/api/rpc_core_api.dart missing probe.speedTest stream RPC")
+          grep -Fq 'supportsMethod' lib/core/api/core_client.dart \
+            || guard_errors+=("lib/core/api/core_client.dart missing supportsMethod capability check")
+          grep -Fq 'supportsMethod' test/helpers/core_mocks.dart \
+            || guard_errors+=("test/helpers/core_mocks.dart missing supportsMethod default stub")
+          grep -Fq 'cargo test --manifest-path concord/Cargo.toml' .github/workflows/kirz-build-android.yml \
+            || guard_errors+=("kirz-build-android.yml missing Concord cargo test step")
+          grep -Fq 'apply_concord_patches.sh' .github/workflows/kirz-build-android.yml \
+            || guard_errors+=("kirz-build-android.yml missing apply_concord_patches.sh hook")
+          grep -Fq 'apply_concord_patches.sh' .github/workflows/kirz-build-macos.yml \
+            || guard_errors+=("kirz-build-macos.yml missing apply_concord_patches.sh hook")
+          grep -Fq 'apply_concord_patches.sh' .github/workflows/kirz-build-windows.yml \
+            || guard_errors+=("kirz-build-windows.yml missing apply_concord_patches.sh hook")
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --depth 1 concord || git submodule update --init concord
+          if [[ -e concord/.git ]]; then
+            git -C concord apply --check ../patches/concord/0001-probe-speed-test.patch 2>/dev/null \
+              || git -C concord apply --reverse --check ../patches/concord/0001-probe-speed-test.patch 2>/dev/null \
+              || guard_errors+=("patches/concord/0001-probe-speed-test.patch no longer applies cleanly to concord submodule")
+          else
+            guard_errors+=("concord submodule unavailable to verify patches/concord/0001-probe-speed-test.patch")
+          fi
           grep -Fq 'ProxyMultiplierBadge' lib/views/proxies/card.dart \
             || guard_errors+=("lib/views/proxies/card.dart missing ProxyMultiplierBadge rendering")
           grep -Fq 'IpInfoEntry' lib/features/connection/tracker_info_detail.dart \
@@ -413,7 +447,10 @@ jobs:
             lib/views/proxies/inspect_sheet.dart \
             lib/views/proxies/multiplier_badge.dart \
             lib/views/proxies/purity_sheet.dart \
+            lib/views/proxies/speed_test_sheet.dart \
+            patches/concord/0001-probe-speed-test.patch \
             test/common/script_custom_proxies_test.dart \
+            test/core/api/contract_test.dart \
             test/features/ip_info_test.dart \
             test/models/aggregate_profile_test.dart \
             test/models/custom_profile_export_test.dart \
@@ -422,7 +459,8 @@ jobs:
             test/plugins/shizuku_test.dart \
             test/providers/script_lock_test.dart \
             test/views/multiplier_badge_test.dart \
-            test/views/proxy_inspect_test.dart; do
+            test/views/proxy_inspect_test.dart \
+            tool/apply_concord_patches.sh; do
             [[ -f "${req_file}" ]] || guard_errors+=("${req_file} missing")
           done
 

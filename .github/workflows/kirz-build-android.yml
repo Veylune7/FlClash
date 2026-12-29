@@ -39,6 +39,10 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
+      - name: Apply Concord kernel patches
+        shell: bash
+        run: bash tool/apply_concord_patches.sh
+
       - name: Check disk space and build env
         shell: bash
         run: |
@@ -141,6 +145,14 @@ jobs:
           flutter --version
           flutter pub get
 
+      - name: Run Concord speed test unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --manifest-path concord/Cargo.toml -p concord-proto
+          cargo test --manifest-path concord/Cargo.toml -p concord-engine --lib probe::speed_test
+          cargo test --manifest-path concord/Cargo.toml -p concord-api --lib convert::probe
+
       - name: Run static analysis and fork unit tests
         shell: bash
         run: |
@@ -149,6 +161,7 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test \
             test/common/script_custom_proxies_test.dart \
+            test/core/api/contract_test.dart \
             test/features/ip_info_test.dart \
             test/models/aggregate_profile_test.dart \
             test/models/custom_profile_export_test.dart \
