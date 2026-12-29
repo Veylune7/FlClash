@@ -834,14 +834,16 @@ class _InfoLine extends StatelessWidget {
               .copyWith(color: colorScheme.onSurfaceVariant),
         ),
         Expanded(
-          child: EmojiText(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          child: DefaultTextStyle.merge(
             textAlign: TextAlign.end,
-            style: AppTextStyle.caption1
-                .of(context)
-                .copyWith(color: colorScheme.onSurface),
+            child: EmojiText(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
           ),
         ),
       ],

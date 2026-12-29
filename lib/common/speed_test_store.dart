@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fl_clash/common/function.dart';
 import 'package:fl_clash/common/path.dart';
-import 'package:fl_clash/common/task.dart';
 import 'package:fl_clash/models/speed_test.dart';
 
 class SpeedTestStore {
