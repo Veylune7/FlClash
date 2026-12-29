@@ -51,6 +51,7 @@ jobs:
             ".github/workflows/kirz-sync-upstream.yml"
             "KIRZ_FORK_NOTES.md"
             "README.md"
+            "README_zh_CN.md"
             "android/app/build.gradle.kts"
             "android/app/proguard-rules.pro"
             "android/app/src/main/AndroidManifest.xml"
@@ -250,6 +251,8 @@ jobs:
           guard_errors=()
           grep -Fq 'Veylune7/FlClash' README.md \
             || guard_errors+=("README.md missing Veylune7/FlClash fork documentation")
+          grep -Fq 'Veylune7/FlClash' README_zh_CN.md \
+            || guard_errors+=("README_zh_CN.md missing Veylune7/FlClash fork documentation")
           grep -Fq 'applicationId = "com.follow.clash.fork"' android/app/build.gradle.kts \
             || guard_errors+=("android/app/build.gradle.kts missing applicationId com.follow.clash.fork")
           grep -Fq 'REQUIRE_RELEASE_SIGNING' android/app/build.gradle.kts \
