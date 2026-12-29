@@ -117,7 +117,7 @@
 3. **增删源与刷新语义**：编辑聚合配置移除其中 1 个源（尝试移除最后一个源确认被拦截提示），保存后确认热重载自动剔除该源节点；点击「同步源订阅」确认源订阅更新后聚合配置自动重建，节点无变化时不触发无意义断流重载；在配置页尝试删除被聚合引用的源订阅确认弹窗列出受影响聚合配置。
 4. **告警报告与备份**：若源订阅含私有 DNS/hosts 或嵌套 `proxy-providers`，确认编辑页底部「最近一次合并报告」清晰列出对应告警与节点统计；执行备份与恢复确认 `aggregate_profiles.json` 一并还原。
 
-### 2.9 GitHub Actions 工作流（2 个独占新增）
+### 2.9 GitHub Actions 工作流（4 个独占新增）
 
 - **`.github/workflows/kirz-build-android.yml`**：
   - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；
@@ -125,10 +125,18 @@
   - **严格签名守卫**：缺少 `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` 任一 Secret 直接 `exit 1` 失败，绝不回退 debug 签名；打包后再用 `apksigner verify` 校验非 `CN=Android Debug` 证书；
   - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、聚合配置、Shizuku 保后台、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
   - 仅构建 Android arm64-v8a Release APK，产物命名 `FlClash-Fork-v<version>-<short_sha>-android-arm64-v8a.apk` 并附 `.sha256`。
+- **`.github/workflows/kirz-build-windows.yml`**：
+  - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；运行于 `windows-2022`；
+  - 复刻上游 Windows x64 构建链（Rust `1.100.0` `x86_64-pc-windows-msvc` + NASM + LLVM + Go `1.27.3` + Flutter `3.50.3` `channel: master` + CA Bundle SHA256 校验 + `dart tool/package.dart windows --env stable -v`）；
+  - 桌面端无 Authenticode 签名不阻塞构建，同时产出版本化安装版 `FlClash-Fork-v<version>-<short_sha>-windows-amd64-setup.exe` 与便携版 `FlClash-Fork-v<version>-<short_sha>-windows-amd64-portable.zip`（均附 `.sha256`）。
+- **`.github/workflows/kirz-build-macos.yml`**：
+  - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；运行于 `macos-latest`，矩阵并行构建 `arm64`（Apple Silicon）与 `amd64`（Intel）；
+  - 复刻上游 macOS 构建链（Rust `1.100.0` 对应 target + Go `1.27.3` + Flutter `3.50.3` + CA Bundle SHA256 校验；`amd64` 构建前按 `.agents/flutter-upgrade.md` 禁用 `FLTEnableImpeller` 并在清理阶段还原；`dart tool/package.dart macos --arch <arch> --env stable -v` 自动校验 `lipo` 架构并用 `appdmg` 打 `.dmg`，同时以 `ditto` 打包 `.zip`）；
+  - 桌面端无 Apple 签名/公证不阻塞构建，产物命名 `FlClash-Fork-v<version>-<short_sha>-macos-<arch>.{dmg,zip}`（均附 `.sha256`），README 已注明右键打开与 `xattr -cr /Applications/FlClash.app`。
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 84 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+  - 内置 90 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
 
 ---
 

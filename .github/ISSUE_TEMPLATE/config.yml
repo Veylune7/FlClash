@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 使用交流 / Questions and discussion
+  - name: 上游仓库问题反馈 / Upstream issues (concord-net/FlClash)
+    url: https://github.com/concord-net/FlClash/issues
+    about: 属于原版 FlClash 或 Concord 内核的通用问题，请直接向上游反馈 / Report upstream FlClash or Concord core issues to the upstream repository
+  - name: 上游使用交流 / Upstream Telegram group
     url: https://t.me/+G-veVtwBOl4wODc1
-    about: 用法、订阅和节点的问题，在 Telegram 群里交流 / Usage, subscription and node questions go to the Telegram group
-  - name: 安全问题 / Security
+    about: 用法、订阅和节点的问题，可在上游 Telegram 群里交流 / Usage, subscription and node questions go to the upstream Telegram group
+  - name: 上游安全漏洞报告 / Upstream security advisories
     url: https://github.com/concord-net/FlClash/security/advisories/new
-    about: 私下报告漏洞，不要在公开 issue 里写细节 / Report a vulnerability privately; keep its details out of public issues
+    about: 涉及上游代码的安全漏洞请私下报告 / Report upstream vulnerabilities privately
