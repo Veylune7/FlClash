@@ -13,17 +13,31 @@ on:
           - arm64
           - amd64
       runner:
-        description: 'GitHub-hosted macOS runner label'
+        description: 'GitHub-hosted macOS runner label (Intel pools avoid arm64 queue timeouts)'
         required: false
-        default: 'macos-latest'
+        default: 'macos-26-intel'
         type: choice
         options:
-          - macos-latest
+          - macos-26-intel
+          - macos-15-intel
           - macos-15
           - macos-26
+          - macos-latest
   push:
     branches:
       - kirz
+    paths-ignore:
+      - 'README*.md'
+      - 'KIRZ_FORK_NOTES.md'
+      - 'CHANGELOG.md'
+      - 'snapshots/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/kirz-build-android.yml'
+      - '.github/workflows/kirz-build-windows.yml'
+      - '.github/workflows/kirz-sync-upstream.yml'
+      - 'android/**'
+      - 'windows/**'
+      - 'linux/**'
 
 permissions:
   contents: read
@@ -43,7 +57,7 @@ env:
 jobs:
   build-macos:
     name: Build macOS (${{ github.event_name == 'workflow_dispatch' && inputs.arch || 'arm64 + amd64' }})
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || 'macos-latest' }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 120
 
     steps:
@@ -81,7 +95,7 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: kirz-macos-dual
+          key: kirz-macos-dual-${{ runner.arch }}
           workspaces: |
             concord
             plugins/native/rust
@@ -100,6 +114,7 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+          cache-key: flutter-sdk-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ runner.arch }}
 
       - name: Fetch CA certificates
         shell: bash
