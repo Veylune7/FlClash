@@ -46,6 +46,13 @@ jobs:
             ".github/workflows/kirz-sync-upstream.yml"
             "KIRZ_FORK_NOTES.md"
             "android/app/build.gradle.kts"
+            "android/app/proguard-rules.pro"
+            "android/app/src/main/AndroidManifest.xml"
+            "android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl"
+            "android/app/src/main/kotlin/com/follow/clash/MainActivity.kt"
+            "android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt"
+            "android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt"
+            "android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt"
             "android/common/src/main/res/values/strings.xml"
             "arb/intl_en.arb"
             "arb/intl_es.arb"
@@ -76,11 +83,14 @@ jobs:
             "lib/models/generated/config.g.dart"
             "lib/models/single_node_intake.dart"
             "lib/pages/editor.dart"
+            "lib/plugins/shizuku.dart"
             "lib/providers/actions/resources.dart"
             "lib/providers/actions/scripts.dart"
             "lib/providers/providers.dart"
             "lib/providers/script_lock.dart"
+            "lib/views/config/general.dart"
             "lib/views/config/scripts.dart"
+            "lib/views/config/shizuku_keep_alive.dart"
             "lib/views/profiles/custom/custom.dart"
             "lib/views/profiles/custom/custom_proxies.dart"
             "lib/views/profiles/custom/export_yaml.dart"
@@ -94,11 +104,13 @@ jobs:
             "lib/views/proxies/multiplier_badge.dart"
             "lib/views/proxies/purity_sheet.dart"
             "lib/views/resources.dart"
+            "lib/views/tools.dart"
             "test/common/script_custom_proxies_test.dart"
             "test/features/ip_info_test.dart"
             "test/models/custom_profile_export_test.dart"
             "test/models/custom_profile_template_test.dart"
             "test/models/single_node_intake_test.dart"
+            "test/plugins/shizuku_test.dart"
             "test/providers/script_lock_test.dart"
             "test/views/multiplier_badge_test.dart"
             "test/views/proxy_inspect_test.dart"
@@ -224,12 +236,24 @@ jobs:
             || guard_errors+=("android/app/build.gradle.kts missing applicationId com.follow.clash.fork")
           grep -Fq 'REQUIRE_RELEASE_SIGNING' android/app/build.gradle.kts \
             || guard_errors+=("android/app/build.gradle.kts missing REQUIRE_RELEASE_SIGNING guard")
+          grep -Fq 'dev.rikka.shizuku:api' android/app/build.gradle.kts \
+            || guard_errors+=("android/app/build.gradle.kts missing Shizuku API dependency")
+          grep -Fq 'dev.rikka.shizuku:provider' android/app/build.gradle.kts \
+            || guard_errors+=("android/app/build.gradle.kts missing Shizuku provider dependency")
+          grep -Fq 'rikka.shizuku.ShizukuProvider' android/app/src/main/AndroidManifest.xml \
+            || guard_errors+=("android/app/src/main/AndroidManifest.xml missing ShizukuProvider declaration")
+          grep -Fq 'com.follow.clash.shizuku.KeepAliveUserService' android/app/proguard-rules.pro \
+            || guard_errors+=("android/app/proguard-rules.pro missing KeepAliveUserService keep rule")
+          grep -Fq 'ShizukuPlugin' android/app/src/main/kotlin/com/follow/clash/MainActivity.kt \
+            || guard_errors+=("MainActivity.kt missing ShizukuPlugin registration")
           grep -Fq '<string name="app_name">FlClash Fork</string>' android/common/src/main/res/values/strings.xml \
             || guard_errors+=("android/common/src/main/res/values/strings.xml missing FlClash Fork app_name")
           grep -Fq "defaultValue: 'Veylune7/FlClash'" lib/common/constant.dart \
             || guard_errors+=("lib/common/constant.dart missing Veylune7/FlClash update isolation")
           grep -Fq "lockedScriptIdsKey = 'locked_script_ids'" lib/common/constant.dart \
             || guard_errors+=("lib/common/constant.dart missing lockedScriptIdsKey")
+          grep -Fq "shizukuKeepAliveEnabledKey = 'shizuku_keep_alive_enabled'" lib/common/constant.dart \
+            || guard_errors+=("lib/common/constant.dart missing shizukuKeepAliveEnabledKey")
           grep -Fq '@Default(false) bool autoCheckUpdate' lib/models/config.dart \
             || guard_errors+=("lib/models/config.dart missing default autoCheckUpdate=false")
           grep -Fq "autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? false" lib/models/generated/config.g.dart \
@@ -242,6 +266,8 @@ jobs:
             || guard_errors+=("lib/providers/providers.dart missing script_lock export")
           grep -Fq 'getLockedScriptIds' lib/common/preferences.dart \
             || guard_errors+=("lib/common/preferences.dart missing getLockedScriptIds")
+          grep -Fq 'getShizukuKeepAliveEnabled' lib/common/preferences.dart \
+            || guard_errors+=("lib/common/preferences.dart missing getShizukuKeepAliveEnabled")
           grep -Fq 'preserveCustomProxyConfigs' lib/providers/actions/scripts.dart \
             || guard_errors+=("lib/providers/actions/scripts.dart missing preserveCustomProxyConfigs")
           grep -Fq 'lockedScriptIdsProvider' lib/providers/actions/resources.dart \
@@ -252,12 +278,12 @@ jobs:
             || guard_errors+=("lib/views/config/scripts.dart missing lockedScriptIdsProvider UI")
           grep -Fq 'lockedScriptIdsProvider' lib/views/resources.dart \
             || guard_errors+=("lib/views/resources.dart missing lockedScriptIdsProvider UI")
-          grep -Fq 'pushSingleNodeIntake' lib/views/profiles/custom/custom_proxies.dart \
-            || guard_errors+=("lib/views/profiles/custom/custom_proxies.dart missing pushSingleNodeIntake entry")
-          grep -Fq 'pushSingleNodeIntake' lib/views/profiles/custom/custom.dart \
-            || guard_errors+=("lib/views/profiles/custom/custom.dart missing pushSingleNodeIntake entry")
-          grep -Fq 'pushStandardTemplateGenerator' lib/views/profiles/custom/custom.dart \
-            || guard_errors+=("lib/views/profiles/custom/custom.dart missing pushStandardTemplateGenerator entry")
+          grep -Fq 'SingleNodeIntakeView' lib/views/profiles/custom/custom_proxies.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom_proxies.dart missing SingleNodeIntakeView entry")
+          grep -Fq 'SingleNodeIntakeView' lib/views/profiles/custom/custom.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom.dart missing SingleNodeIntakeView entry")
+          grep -Fq 'StandardTemplateGeneratorView' lib/views/profiles/custom/custom.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom.dart missing StandardTemplateGeneratorView entry")
           grep -Fq 'exportCustomProfileYaml' lib/views/profiles/custom/custom.dart \
             || guard_errors+=("lib/views/profiles/custom/custom.dart missing exportCustomProfileYaml entry")
           grep -Fq 'exportCustomProfileYaml' lib/views/profiles/profiles.dart \
@@ -276,6 +302,10 @@ jobs:
             || guard_errors+=("test/views/requests_test.dart missing Host tap assertion update")
           grep -Fq 'onCustomProxyConfigsPreserved' test/widgets/uncovered_views_test.dart \
             || guard_errors+=("test/widgets/uncovered_views_test.dart missing updated updateScript signature")
+          grep -Fq 'ShizukuKeepAliveEntryItem' lib/views/tools.dart \
+            || guard_errors+=("lib/views/tools.dart missing ShizukuKeepAliveEntryItem entry")
+          grep -Fq 'ShizukuKeepAliveView' lib/views/config/general.dart \
+            || guard_errors+=("lib/views/config/general.dart missing ShizukuKeepAliveView entry")
           for arb_file in \
             arb/intl_en.arb \
             arb/intl_es.arb \
@@ -318,13 +348,19 @@ jobs:
             .github/workflows/kirz-build-android.yml \
             .github/workflows/kirz-sync-upstream.yml \
             KIRZ_FORK_NOTES.md \
+            android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl \
+            android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt \
+            android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt \
+            android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt \
             lib/common/script_custom_proxies.dart \
             lib/features/connection/ip_info_lookup.dart \
             lib/features/connection/ip_info_sheet.dart \
             lib/models/custom_profile_export.dart \
             lib/models/custom_profile_template.dart \
             lib/models/single_node_intake.dart \
+            lib/plugins/shizuku.dart \
             lib/providers/script_lock.dart \
+            lib/views/config/shizuku_keep_alive.dart \
             lib/views/profiles/custom/export_yaml.dart \
             lib/views/profiles/custom/single_node_intake.dart \
             lib/views/profiles/custom/template_generator.dart \
@@ -338,6 +374,7 @@ jobs:
             test/models/custom_profile_export_test.dart \
             test/models/custom_profile_template_test.dart \
             test/models/single_node_intake_test.dart \
+            test/plugins/shizuku_test.dart \
             test/providers/script_lock_test.dart \
             test/views/multiplier_badge_test.dart \
             test/views/proxy_inspect_test.dart; do

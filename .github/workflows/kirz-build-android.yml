@@ -153,6 +153,7 @@ jobs:
             test/models/custom_profile_export_test.dart \
             test/models/custom_profile_template_test.dart \
             test/models/single_node_intake_test.dart \
+            test/plugins/shizuku_test.dart \
             test/providers/script_lock_test.dart \
             test/providers/resources_action_test.dart \
             test/views/multiplier_badge_test.dart \
