@@ -103,6 +103,7 @@ jobs:
             "test/views/multiplier_badge_test.dart"
             "test/views/proxy_inspect_test.dart"
             "test/views/requests_test.dart"
+            "test/widgets/uncovered_views_test.dart"
           )
 
           create_notification_issue() {
@@ -273,6 +274,8 @@ jobs:
             || guard_errors+=("lib/features/connection/tracker_info_detail.dart missing IpInfoEntry")
           grep -Fq "find.text('Host')" test/views/requests_test.dart \
             || guard_errors+=("test/views/requests_test.dart missing Host tap assertion update")
+          grep -Fq 'onCustomProxyConfigsPreserved' test/widgets/uncovered_views_test.dart \
+            || guard_errors+=("test/widgets/uncovered_views_test.dart missing updated updateScript signature")
           for arb_file in \
             arb/intl_en.arb \
             arb/intl_es.arb \
