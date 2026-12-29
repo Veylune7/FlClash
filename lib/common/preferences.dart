@@ -219,6 +219,16 @@ class Preferences {
     ]);
   }
 
+  Future<bool> getShizukuKeepAliveEnabled() async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getBool(shizukuKeepAliveEnabledKey) ?? false;
+  }
+
+  Future<void> setShizukuKeepAliveEnabled(bool enabled) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setBool(shizukuKeepAliveEnabledKey, enabled);
+  }
+
   Future<void> clearPreferences() async {
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.clear();

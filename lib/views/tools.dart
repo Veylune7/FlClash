@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/dns.dart';
 import 'config/mitm.dart';
 import 'config/network.dart';
+import 'config/shizuku_keep_alive.dart';
 import 'config/tailscale.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
@@ -84,6 +85,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         if (system.isDesktop) const _HotkeyItem(),
         const _BackupItem(),
         const _GeneralItem(),
+        if (system.isAndroid) const ShizukuKeepAliveEntryItem(),
       ],
     );
   }

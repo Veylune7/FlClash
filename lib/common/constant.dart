@@ -147,6 +147,7 @@ const bootRecordKey = 'boot_record';
 const sharedStateKey = 'sharedState';
 const hostCredentialKey = 'host_credential';
 const lockedScriptIdsKey = 'locked_script_ids';
+const shizukuKeepAliveEnabledKey = 'shizuku_keep_alive_enabled';
 const repository = String.fromEnvironment(
   'APP_UPDATE_REPOSITORY',
   defaultValue: 'Veylune7/FlClash',

@@ -1,6 +1,6 @@
-# Kirz FlClash Fork 说明文档（阶段 A + 阶段 B + 代理与连接增强）
+# Kirz FlClash Fork 说明文档（阶段 A + 阶段 B + 代理与连接增强 + Shizuku 保后台）
 
-> 本文档记录个人 Fork 分支 `kirz`（基于 `concord-net/FlClash@main`）的基线提交、包名并存、严格签名守卫、更新隔离、脚本锁定与 `customProxyConfigs` 保护机制、单节点入库与落地链式一屏、托管最小补齐（G1 标准分流模板生成器 + G3 自定义配置导出 YAML）、代理页长按三件套/倍率徽章/连接详情 IP 信息卡、CI 工作流以及已知限制。
+> 本文档记录个人 Fork 分支 `kirz`（基于 `concord-net/FlClash@main`）的基线提交、包名并存、严格签名守卫、更新隔离、脚本锁定与 `customProxyConfigs` 保护机制、单节点入库与落地链式一屏、托管最小补齐（G1 标准分流模板生成器 + G3 自定义配置导出 YAML）、代理页长按三件套/倍率徽章/连接详情 IP 信息卡、Shizuku 标准档后台保活、CI 工作流以及已知限制。
 
 ---
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 2. 定制清单（共 62 个文件：26 独占新增 + 36 上游修改）
+## 2. 定制清单（共 74 个文件：33 独占新增 + 41 上游修改）
 
 ### 2.1 包名并存、应用名与严格签名守卫
 
@@ -82,18 +82,35 @@
 2. **长按三件套**：长按任一真实代理节点依次点开「配置信息」（查看分享链接点击复制 + 查看完整 YAML）、「纯净度检测」（出口 IP、ASN/组织、评分表盘及刷新，开启隐私隐藏 IP 时正确脱敏）、「连通性测试」（各服务状态/地区/延迟并发回显及重新检测）。
 3. **连接详情 IP 信息卡**：在「连接 / 请求」详情页点击公网目标 IP 确认弹出 IP 信息卡并补全地区/城市/运营商与一键复制；点击 `127.0.0.1` / `192.168.x.x` 等局域网 IP 确认提示「本地或保留地址，不进行在线查询」。
 
-### 2.7 GitHub Actions 工作流（2 个独占新增）
+### 2.7 Shizuku 后台保活（标准档）
+
+将 Bettbox Fork 的 Shizuku 标准档保后台完整移植到 FlClash Fork，完全与 VPN 前台服务链路隔离，任何 Shizuku 异常均优雅降级（零数据库 schema 改动、零 Rust Concord 改动）：
+
+| 模块 | 文件 | 说明 |
+| --- | --- | --- |
+| **Android 依赖与清单** | `android/app/build.gradle.kts`、`android/app/src/main/AndroidManifest.xml`、`android/app/proguard-rules.pro`、`android/app/src/main/kotlin/com/follow/clash/MainActivity.kt` | 开启 `aidl = true` 与 `buildConfig = true`，引入 `dev.rikka.shizuku:api:13.1.5` 与 `dev.rikka.shizuku:provider:13.1.5`；清单显式声明 `rikka.shizuku.ShizukuProvider`（`authorities="${applicationId}.shizuku"`，`INTERACT_ACROSS_USERS_FULL`）；补齐 R8/ProGuard keep 规则；在 `MainActivity` 注册 `ShizukuPlugin`。 |
+| **原生保活服务与管理器** | `android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl`、`android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt`、`android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt`、`android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt` | AIDL 仅暴露无参方法（`queryKeepAliveStatus`/`applyKeepAlive`/`destroy`）；包名严格白名单锁定 `com.follow.clash.fork` / `com.follow.clash.fork.dev`；`ProcessBuilder` 参数数组执行标准四项保活（`deviceidle whitelist`、`RUN_IN_BACKGROUND`、`RUN_ANY_IN_BACKGROUND`、`standby-bucket active`）并逐项回读验证；单次调用后立即 `destroy` + `unbind(remove=true)` 不常驻进程；内置 `shouldShowRequestPermissionRationale()` 永久拒绝引导与 OriginOS/AOSP 系统设置快捷跳转。 |
+| **Dart 桥接、开关持久化与 `prism_ui` 页面** | `lib/common/constant.dart`、`lib/common/preferences.dart`、`lib/plugins/shizuku.dart`、`lib/views/config/shizuku_keep_alive.dart`、`lib/views/tools.dart`、`lib/views/config/general.dart` | 复用 `SharedPreferences`（键 `shizuku_keep_alive_enabled`）持久化保活开关；`ShizukuBridge` 走 `MethodChannel('com.follow.clash/shizuku')`；纯 `prism_ui` 页面提供保活开关、四项授权与运行状态回读（Shizuku 运行 / 授权状态 / 保后台服务 / Shizuku 版本）、四项标准保活逐项回读与一键应用、以及系统/OriginOS 防杀补齐入口；在「设置」与「通用 → 启动与后台」两处直接挂载（Android 专属）。 |
+| **单元测试** | `test/plugins/shizuku_test.dart` | 覆盖 4 种连接状态与四项授权回读文案、`keepAliveServiceStatusLabel`、4/4 与部分生效报告统计及未知项过滤、降级错误解析以及开关持久化。 |
+
+**真机验收要点**：
+1. **清单与运行检测**：安装 Release APK 后打开「工具/设置 → Shizuku 后台保活」（或「通用 → 启动与后台 → Shizuku 后台保活」）；启动 Shizuku/Shizuku-Next 后进入页面，「Shizuku 运行」显示「已运行」、「Shizuku 版本」显示 `v13`（非恒显「未运行」）。
+2. **授权与开关**：点击「一键授权 Shizuku」或直接开启「启用 Shizuku 后台保活」开关，通过 Shizuku 弹窗授权后，「授权状态」变为「已授权」，并自动拉起按需 UserService 执行四项标准保活。
+3. **四项回读**：确认「保后台服务」显示 `已验证（UID 2000 · 4/4 项生效）`，下方「电池优化白名单 / 允许后台运行 / 允许任意后台运行 / 活跃待机桶」均回读为「已生效」；在 Shizuku 中撤权或停止服务后切回应用，确认页面自动降级提示且 VPN 代理不受影响。
+4. **系统保活跳转**：点击「忽略电池优化 / 始终开启 VPN / 允许后台高耗电 / 自启动 / 应用详情」均正常跳转或优雅回退到应用详情并弹横幅提示。
+
+### 2.8 GitHub Actions 工作流（2 个独占新增）
 
 - **`.github/workflows/kirz-build-android.yml`**：
   - `push` 到 `kirz` 分支或 `workflow_dispatch` 触发；
   - 检出前将子模块 SSH URL 自动改写为 HTTPS，确保 `concord` 与 `plugins/prism_ui` 子模块正常拉取；
   - **严格签名守卫**：缺少 `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD` 任一 Secret 直接 `exit 1` 失败，绝不回退 debug 签名；打包后再用 `apksigner verify` 校验非 `CN=Android Debug` 证书；
-  - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
+  - 构建前自动跑 `flutter analyze --no-fatal-infos`、全部定制单测（脚本锁定、单节点入库、标准分流模板、自定义配置导出、Shizuku 保后台、倍率徽章、节点检查、IP 信息卡）及 FlClash 核心 Lint 单测；
   - 仅构建 Android arm64-v8a Release APK，产物命名 `FlClash-Fork-v<version>-<short_sha>-android-arm64-v8a.apk` 并附 `.sha256`。
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 62 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
+  - 内置 74 个文件保护清单（`protected_files`）与合并后不变量守卫（`guard_errors`，其中 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 按新增键/getter 不变量校验而非整文件冻结），冲突、守卫失败或无 `workflow` 权限推送被拒时均自动创建/更新 GitHub Issue 并阻止推送。
 
 ---
 
