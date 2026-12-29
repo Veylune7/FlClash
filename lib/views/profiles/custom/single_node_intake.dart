@@ -16,16 +16,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<void> pushSingleNodeIntake(
-  BuildContext context, {
-  int? initialProfileId,
-}) {
-  return BaseNavigator.push<void>(
-    context,
-    SingleNodeIntakeView(initialProfileId: initialProfileId),
-  );
-}
-
 class SingleNodeIntakeView extends ConsumerStatefulWidget {
   final int? initialProfileId;
 

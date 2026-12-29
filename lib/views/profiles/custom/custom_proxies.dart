@@ -344,7 +344,12 @@ class _CustomProxiesViewState extends ConsumerState<CustomProxiesView> {
                 PopupMenuItem(
                   glyph: AppGlyphs.link,
                   label: '单节点入库 / 落地',
-                  onPressed: () => unawaited(pushSingleNodeIntake(context)),
+                  onPressed: () => unawaited(
+                    BaseNavigator.push<void>(
+                      context,
+                      const SingleNodeIntakeView(),
+                    ),
+                  ),
                 ),
               ],
             ),

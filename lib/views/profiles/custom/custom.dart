@@ -246,15 +246,22 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView> {
   }
 
   void _handleSingleNodeIntake() {
-    unawaited(pushSingleNodeIntake(context, initialProfileId: widget.profileId));
+    unawaited(
+      BaseNavigator.push<void>(
+        context,
+        SingleNodeIntakeView(initialProfileId: widget.profileId),
+      ),
+    );
   }
 
   void _handleGenerateTemplate() {
     unawaited(
-      pushStandardTemplateGenerator(
+      BaseNavigator.push<void>(
         context,
-        profileId: widget.profileId,
-        isEmpty: _isEmpty,
+        StandardTemplateGeneratorView(
+          profileId: widget.profileId,
+          isEmpty: _isEmpty,
+        ),
       ),
     );
   }

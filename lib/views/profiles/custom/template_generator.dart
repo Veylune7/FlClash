@@ -10,17 +10,6 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<void> pushStandardTemplateGenerator(
-  BuildContext context, {
-  required int profileId,
-  required bool isEmpty,
-}) {
-  return BaseNavigator.push<void>(
-    context,
-    StandardTemplateGeneratorView(profileId: profileId, isEmpty: isEmpty),
-  );
-}
-
 class StandardTemplateGeneratorView extends ConsumerStatefulWidget {
   final int profileId;
   final bool isEmpty;
