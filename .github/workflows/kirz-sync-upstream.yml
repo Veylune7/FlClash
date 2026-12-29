@@ -1,0 +1,416 @@
+name: Kirz Sync Upstream (concord-net/FlClash main)
+
+on:
+  schedule:
+    - cron: '17 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: kirz-sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: concord-net/FlClash
+  UPSTREAM_BRANCH: main
+  TARGET_BRANCH: kirz
+
+jobs:
+  sync:
+    name: Sync concord-net/FlClash main into kirz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || github.token }}
+
+      - name: Fetch upstream and merge into kirz
+        id: sync
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_SYNC_PAT: ${{ secrets.SYNC_PAT != '' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+
+          protected_files=(
+            ".github/workflows/kirz-build-android.yml"
+            ".github/workflows/kirz-sync-upstream.yml"
+            "KIRZ_FORK_NOTES.md"
+            "android/app/build.gradle.kts"
+            "android/common/src/main/res/values/strings.xml"
+            "arb/intl_en.arb"
+            "arb/intl_es.arb"
+            "arb/intl_fr.arb"
+            "arb/intl_ja.arb"
+            "arb/intl_ko.arb"
+            "arb/intl_ru.arb"
+            "arb/intl_zh.arb"
+            "lib/common/common.dart"
+            "lib/common/constant.dart"
+            "lib/common/preferences.dart"
+            "lib/common/script_custom_proxies.dart"
+            "lib/features/connection/ip_info_lookup.dart"
+            "lib/features/connection/ip_info_sheet.dart"
+            "lib/features/connection/tracker_info_detail.dart"
+            "lib/l10n/l10n.dart"
+            "lib/l10n/l10n_en.dart"
+            "lib/l10n/l10n_es.dart"
+            "lib/l10n/l10n_fr.dart"
+            "lib/l10n/l10n_ja.dart"
+            "lib/l10n/l10n_ko.dart"
+            "lib/l10n/l10n_ru.dart"
+            "lib/l10n/l10n_zh.dart"
+            "lib/models/config.dart"
+            "lib/models/custom_profile_export.dart"
+            "lib/models/custom_profile_template.dart"
+            "lib/models/generated/config.freezed.dart"
+            "lib/models/generated/config.g.dart"
+            "lib/models/single_node_intake.dart"
+            "lib/pages/editor.dart"
+            "lib/providers/actions/resources.dart"
+            "lib/providers/actions/scripts.dart"
+            "lib/providers/providers.dart"
+            "lib/providers/script_lock.dart"
+            "lib/views/config/scripts.dart"
+            "lib/views/profiles/custom/custom.dart"
+            "lib/views/profiles/custom/custom_proxies.dart"
+            "lib/views/profiles/custom/export_yaml.dart"
+            "lib/views/profiles/custom/single_node_intake.dart"
+            "lib/views/profiles/custom/template_generator.dart"
+            "lib/views/profiles/profiles.dart"
+            "lib/views/proxies/card.dart"
+            "lib/views/proxies/config_info_sheet.dart"
+            "lib/views/proxies/connectivity_sheet.dart"
+            "lib/views/proxies/inspect_sheet.dart"
+            "lib/views/proxies/multiplier_badge.dart"
+            "lib/views/proxies/purity_sheet.dart"
+            "lib/views/resources.dart"
+            "test/common/script_custom_proxies_test.dart"
+            "test/features/ip_info_test.dart"
+            "test/models/custom_profile_export_test.dart"
+            "test/models/custom_profile_template_test.dart"
+            "test/models/single_node_intake_test.dart"
+            "test/providers/script_lock_test.dart"
+            "test/views/multiplier_badge_test.dart"
+            "test/views/proxy_inspect_test.dart"
+            "test/views/requests_test.dart"
+          )
+
+          create_notification_issue() {
+            local title="$1"
+            local body="$2"
+            local existing_number
+            existing_number="$(
+              gh issue list \
+                --repo "${GITHUB_REPOSITORY}" \
+                --state open \
+                --limit 50 \
+                --json number,title |
+                jq -r --arg t "${title}" 'map(select(.title == $t)) | .[0].number // ""'
+            )"
+            if [[ -n "${existing_number}" ]]; then
+              gh issue comment "${existing_number}" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --body "${body}"
+            else
+              gh issue create \
+                --repo "${GITHUB_REPOSITORY}" \
+                --title "${title}" \
+                --body "${body}"
+            fi
+          }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+
+          before_sha="$(git rev-parse HEAD)"
+          upstream_sha="$(git rev-parse "upstream/${UPSTREAM_BRANCH}")"
+          today_utc="$(date -u +%Y-%m-%d)"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          if git merge-base --is-ancestor "${upstream_sha}" HEAD; then
+            echo "Already up to date with ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${upstream_sha:0:12})."
+            {
+              echo "## 上游同步完成（无新提交）"
+              echo
+              echo "- 分支：\`${TARGET_BRANCH}\` (\`${before_sha:0:12}\`)"
+              echo "- 上游：\`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha:0:12}\`)"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          set +e
+          git merge --no-edit --no-ff "upstream/${UPSTREAM_BRANCH}" \
+            -m "chore(sync): merge ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${upstream_sha:0:12})"
+          merge_status=$?
+          set -e
+
+          if [[ "${merge_status}" -ne 0 ]]; then
+            mapfile -t conflicts < <(git diff --name-only --diff-filter=U | sort)
+            git merge --abort || true
+
+            conflict_summary=""
+            if [[ "${#conflicts[@]}" -eq 0 ]]; then
+              conflict_summary="unknown-conflict"
+            elif [[ "${#conflicts[@]}" -le 3 ]]; then
+              conflict_summary="$(IFS=', '; echo "${conflicts[*]}")"
+            else
+              conflict_summary="${conflicts[0]}, ${conflicts[1]}, ${conflicts[2]} (+$(( ${#conflicts[@]} - 3 )) more)"
+            fi
+
+            issue_title="[Upstream Sync Conflict ${today_utc}] ${conflict_summary}"
+            if [[ "${#issue_title}" -gt 240 ]]; then
+              issue_title="${issue_title:0:237}..."
+            fi
+
+            conflict_md=""
+            for file in "${conflicts[@]}"; do
+              marker=""
+              for protected in "${protected_files[@]}"; do
+                if [[ "${file}" == "${protected}" ]]; then
+                  marker=" **(protected fork file)**"
+                  break
+                fi
+              done
+              conflict_md+="- \`${file}\`${marker}"$'\n'
+            done
+
+            issue_body="$(cat <<EOF
+          定时同步 \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` 到 \`${TARGET_BRANCH}\` 时发生合并冲突，已自动中止合并。
+
+          - **日期 (UTC)**: \`${today_utc}\`
+          - **本地 HEAD**: \`${before_sha}\`
+          - **上游提交**: \`${upstream_sha}\`
+          - **Workflow Run**: ${run_url}
+
+          ### 冲突文件（共 ${#conflicts[@]} 个）
+
+          ${conflict_md}
+          ### 本地手动解决步骤
+
+          \`\`\`bash
+          git fetch origin ${TARGET_BRANCH}
+          git checkout ${TARGET_BRANCH}
+          git remote add upstream https://github.com/${UPSTREAM_REPO}.git 2>/dev/null || true
+          git fetch upstream ${UPSTREAM_BRANCH}
+          git merge upstream/${UPSTREAM_BRANCH}
+          # 若 arb/intl_*.arb 与 lib/l10n/*.dart 同时冲突，先合并 arb JSON 键再执行 flutter gen-l10n 重新生成 lib/l10n/*.dart
+          git push origin ${TARGET_BRANCH}
+          \`\`\`
+          EOF
+          )"
+
+            create_notification_issue "${issue_title}" "${issue_body}"
+            echo "Merge conflict detected (${#conflicts[@]} files). Notification issue created." >&2
+            exit 1
+          fi
+
+          guard_errors=()
+          grep -Fq 'applicationId = "com.follow.clash.fork"' android/app/build.gradle.kts \
+            || guard_errors+=("android/app/build.gradle.kts missing applicationId com.follow.clash.fork")
+          grep -Fq 'REQUIRE_RELEASE_SIGNING' android/app/build.gradle.kts \
+            || guard_errors+=("android/app/build.gradle.kts missing REQUIRE_RELEASE_SIGNING guard")
+          grep -Fq '<string name="app_name">FlClash Fork</string>' android/common/src/main/res/values/strings.xml \
+            || guard_errors+=("android/common/src/main/res/values/strings.xml missing FlClash Fork app_name")
+          grep -Fq "defaultValue: 'Veylune7/FlClash'" lib/common/constant.dart \
+            || guard_errors+=("lib/common/constant.dart missing Veylune7/FlClash update isolation")
+          grep -Fq "lockedScriptIdsKey = 'locked_script_ids'" lib/common/constant.dart \
+            || guard_errors+=("lib/common/constant.dart missing lockedScriptIdsKey")
+          grep -Fq '@Default(false) bool autoCheckUpdate' lib/models/config.dart \
+            || guard_errors+=("lib/models/config.dart missing default autoCheckUpdate=false")
+          grep -Fq "autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? false" lib/models/generated/config.g.dart \
+            || guard_errors+=("lib/models/generated/config.g.dart missing default autoCheckUpdate=false")
+          grep -Fq 'this.autoCheckUpdate = false' lib/models/generated/config.freezed.dart \
+            || guard_errors+=("lib/models/generated/config.freezed.dart missing default autoCheckUpdate=false")
+          grep -Fq "export 'script_custom_proxies.dart';" lib/common/common.dart \
+            || guard_errors+=("lib/common/common.dart missing script_custom_proxies export")
+          grep -Fq "export 'script_lock.dart';" lib/providers/providers.dart \
+            || guard_errors+=("lib/providers/providers.dart missing script_lock export")
+          grep -Fq 'getLockedScriptIds' lib/common/preferences.dart \
+            || guard_errors+=("lib/common/preferences.dart missing getLockedScriptIds")
+          grep -Fq 'preserveCustomProxyConfigs' lib/providers/actions/scripts.dart \
+            || guard_errors+=("lib/providers/actions/scripts.dart missing preserveCustomProxyConfigs")
+          grep -Fq 'lockedScriptIdsProvider' lib/providers/actions/resources.dart \
+            || guard_errors+=("lib/providers/actions/resources.dart missing lockedScriptIdsProvider guard")
+          grep -Fq 'extraIconActionsBuilder' lib/pages/editor.dart \
+            || guard_errors+=("lib/pages/editor.dart missing extraIconActionsBuilder")
+          grep -Fq 'lockedScriptIdsProvider' lib/views/config/scripts.dart \
+            || guard_errors+=("lib/views/config/scripts.dart missing lockedScriptIdsProvider UI")
+          grep -Fq 'lockedScriptIdsProvider' lib/views/resources.dart \
+            || guard_errors+=("lib/views/resources.dart missing lockedScriptIdsProvider UI")
+          grep -Fq 'pushSingleNodeIntake' lib/views/profiles/custom/custom_proxies.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom_proxies.dart missing pushSingleNodeIntake entry")
+          grep -Fq 'pushSingleNodeIntake' lib/views/profiles/custom/custom.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom.dart missing pushSingleNodeIntake entry")
+          grep -Fq 'pushStandardTemplateGenerator' lib/views/profiles/custom/custom.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom.dart missing pushStandardTemplateGenerator entry")
+          grep -Fq 'exportCustomProfileYaml' lib/views/profiles/custom/custom.dart \
+            || guard_errors+=("lib/views/profiles/custom/custom.dart missing exportCustomProfileYaml entry")
+          grep -Fq 'exportCustomProfileYaml' lib/views/profiles/profiles.dart \
+            || guard_errors+=("lib/views/profiles/profiles.dart missing exportCustomProfileYaml entry")
+          grep -Fq 'ProxyConfigInfoSheet' lib/views/proxies/card.dart \
+            || guard_errors+=("lib/views/proxies/card.dart missing ProxyConfigInfoSheet menu")
+          grep -Fq 'ProxyPuritySheet' lib/views/proxies/card.dart \
+            || guard_errors+=("lib/views/proxies/card.dart missing ProxyPuritySheet menu")
+          grep -Fq 'ProxyConnectivitySheet' lib/views/proxies/card.dart \
+            || guard_errors+=("lib/views/proxies/card.dart missing ProxyConnectivitySheet menu")
+          grep -Fq 'ProxyMultiplierBadge' lib/views/proxies/card.dart \
+            || guard_errors+=("lib/views/proxies/card.dart missing ProxyMultiplierBadge rendering")
+          grep -Fq 'IpInfoEntry' lib/features/connection/tracker_info_detail.dart \
+            || guard_errors+=("lib/features/connection/tracker_info_detail.dart missing IpInfoEntry")
+          grep -Fq "find.text('Host')" test/views/requests_test.dart \
+            || guard_errors+=("test/views/requests_test.dart missing Host tap assertion update")
+          for arb_file in \
+            arb/intl_en.arb \
+            arb/intl_es.arb \
+            arb/intl_fr.arb \
+            arb/intl_ja.arb \
+            arb/intl_ko.arb \
+            arb/intl_ru.arb \
+            arb/intl_zh.arb; do
+            for l10n_key in \
+              proxyConfigInfo \
+              proxyPurityCheck \
+              proxyConnectivityCheck \
+              proxyShareLink \
+              ipInfoTitle \
+              ipInfoCopyEndpoint; do
+              grep -Fq "\"${l10n_key}\":" "${arb_file}" \
+                || guard_errors+=("${arb_file} missing fork l10n key ${l10n_key}")
+            done
+          done
+          for l10n_dart in \
+            lib/l10n/l10n.dart \
+            lib/l10n/l10n_en.dart \
+            lib/l10n/l10n_es.dart \
+            lib/l10n/l10n_fr.dart \
+            lib/l10n/l10n_ja.dart \
+            lib/l10n/l10n_ko.dart \
+            lib/l10n/l10n_ru.dart \
+            lib/l10n/l10n_zh.dart; do
+            for l10n_key in \
+              proxyConfigInfo \
+              proxyPurityCheck \
+              proxyConnectivityCheck \
+              ipInfoTitle \
+              ipInfoCopyEndpoint; do
+              grep -Fq "String get ${l10n_key}" "${l10n_dart}" \
+                || guard_errors+=("${l10n_dart} missing generated getter ${l10n_key}")
+            done
+          done
+          for req_file in \
+            .github/workflows/kirz-build-android.yml \
+            .github/workflows/kirz-sync-upstream.yml \
+            KIRZ_FORK_NOTES.md \
+            lib/common/script_custom_proxies.dart \
+            lib/features/connection/ip_info_lookup.dart \
+            lib/features/connection/ip_info_sheet.dart \
+            lib/models/custom_profile_export.dart \
+            lib/models/custom_profile_template.dart \
+            lib/models/single_node_intake.dart \
+            lib/providers/script_lock.dart \
+            lib/views/profiles/custom/export_yaml.dart \
+            lib/views/profiles/custom/single_node_intake.dart \
+            lib/views/profiles/custom/template_generator.dart \
+            lib/views/proxies/config_info_sheet.dart \
+            lib/views/proxies/connectivity_sheet.dart \
+            lib/views/proxies/inspect_sheet.dart \
+            lib/views/proxies/multiplier_badge.dart \
+            lib/views/proxies/purity_sheet.dart \
+            test/common/script_custom_proxies_test.dart \
+            test/features/ip_info_test.dart \
+            test/models/custom_profile_export_test.dart \
+            test/models/custom_profile_template_test.dart \
+            test/models/single_node_intake_test.dart \
+            test/providers/script_lock_test.dart \
+            test/views/multiplier_badge_test.dart \
+            test/views/proxy_inspect_test.dart; do
+            [[ -f "${req_file}" ]] || guard_errors+=("${req_file} missing")
+          done
+
+          if [[ "${#guard_errors[@]}" -gt 0 ]]; then
+            guard_md="$(printf -- '- %s\n' "${guard_errors[@]}")"
+            issue_title="[Upstream Sync Guard Failed ${today_utc}] protected fork invariants broken"
+            issue_body="$(cat <<EOF
+          自动合并 \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha}\`) 虽无 Git 冲突，但触发了定制保护校验失败，已阻止推送。
+
+          - **Workflow Run**: ${run_url}
+
+          ### 校验失败项
+
+          ${guard_md}
+          EOF
+          )"
+            create_notification_issue "${issue_title}" "${issue_body}"
+            echo "Post-merge fork guard failed; refusing to push." >&2
+            exit 1
+          fi
+
+          mapfile -t changed_workflows < <(
+            git diff --name-only "${before_sha}" HEAD -- '.github/workflows/**'
+          )
+
+          set +e
+          push_output="$(git push origin "HEAD:${TARGET_BRANCH}" 2>&1)"
+          push_status=$?
+          set -e
+          printf '%s\n' "${push_output}"
+
+          if [[ "${push_status}" -ne 0 ]]; then
+            wf_md=""
+            if [[ "${#changed_workflows[@]}" -gt 0 ]]; then
+              wf_md="$(printf -- '- `%s`\n' "${changed_workflows[@]}")"
+            else
+              wf_md="- (无 workflow 文件变更)"
+            fi
+            issue_title="[Upstream Sync Push Failed ${today_utc}] ${TARGET_BRANCH} push rejected"
+            issue_body="$(cat <<EOF
+          自动合并 \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha}\`) 成功，但推送到 \`${TARGET_BRANCH}\` 失败。
+
+          - **是否配置 SYNC_PAT**: \`${HAS_SYNC_PAT}\`
+          - **Workflow Run**: ${run_url}
+
+          ### 本次合并涉及的 workflow 文件
+
+          ${wf_md}
+
+          > 若错误包含 \`without workflows permission\`，说明上游修改了 \`.github/workflows/**\` 且默认 \`GITHUB_TOKEN\` 无推送 workflow 权限。请在本地手动合并推送，或在仓库 Secrets 中配置具备 \`workflow\` 权限的 \`SYNC_PAT\`。
+
+          ### 推送输出
+
+          \`\`\`text
+          ${push_output}
+          \`\`\`
+          EOF
+          )"
+            create_notification_issue "${issue_title}" "${issue_body}"
+            exit "${push_status}"
+          fi
+
+          after_sha="$(git rev-parse HEAD)"
+          {
+            echo "## 上游同步成功"
+            echo
+            echo "- 分支：\`${TARGET_BRANCH}\`"
+            echo "- 合并前：\`${before_sha:0:12}\`"
+            echo "- 合并后：\`${after_sha:0:12}\`"
+            echo "- 上游：\`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha:0:12}\`)"
+            echo "- 使用 SYNC_PAT：\`${HAS_SYNC_PAT}\`"
+            if [[ "${HAS_SYNC_PAT}" != "true" ]]; then
+              echo
+              echo "> 提示：本次使用默认 \`GITHUB_TOKEN\` 推送，GitHub 不会自动级联触发 \`Kirz Build Android arm64 APK\`；如需构建请手动触发 workflow 或配置 \`SYNC_PAT\`。"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
