@@ -629,10 +629,12 @@ class _ThroughputLanePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ThroughputLanePainter oldDelegate) =>
+      !identical(oldDelegate.points, points) ||
       oldDelegate.points.length != points.length ||
       oldDelegate.peak != peak ||
       oldDelegate.avg != avg ||
       oldDelegate.color != color ||
+      oldDelegate.gridColor != gridColor ||
       oldDelegate.isDark != isDark ||
       oldDelegate.active != active;
 }

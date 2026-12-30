@@ -61,7 +61,34 @@ bool _isRegexPrefixChar(int unit) =>
     unit == 0x21 ||
     unit == 0x26 ||
     unit == 0x7C ||
-    unit == 0x3F;
+    unit == 0x3F ||
+    unit == 0x2B ||
+    unit == 0x2D ||
+    unit == 0x2A ||
+    unit == 0x25 ||
+    unit == 0x3C ||
+    unit == 0x3E ||
+    unit == 0x7E ||
+    unit == 0x5E;
+
+const _regexPrefixKeywords = <String>{
+  'return',
+  'throw',
+  'case',
+  'typeof',
+  'void',
+  'delete',
+  'in',
+  'of',
+  'instanceof',
+  'new',
+  'await',
+  'yield',
+  'do',
+  'else',
+};
+
+bool _isRegexPrefixKeyword(String word) => _regexPrefixKeywords.contains(word);
 
 int _skipLineComment(String source, int start) {
   var i = start + 2;
@@ -186,6 +213,7 @@ int _findMatchingBracket(String source, int openIndex) {
   }
   final stack = <int>[open == 0x5B ? 0x5D : 0x7D];
   var prevSig = open;
+  var prevWord = '';
   var i = openIndex + 1;
   while (i < source.length) {
     final unit = source.codeUnitAt(i);
@@ -196,11 +224,13 @@ int _findMatchingBracket(String source, int openIndex) {
     if (unit == 0x27 || unit == 0x22) {
       i = _skipQuotedString(source, i, unit);
       prevSig = unit;
+      prevWord = '';
       continue;
     }
     if (unit == 0x60) {
       i = _skipTemplateLiteral(source, i);
       prevSig = unit;
+      prevWord = '';
       continue;
     }
     if (unit == 0x2F && i + 1 < source.length) {
@@ -213,11 +243,22 @@ int _findMatchingBracket(String source, int openIndex) {
         i = _skipBlockComment(source, i);
         continue;
       }
-      if (_isRegexPrefixChar(prevSig)) {
+      if (_isRegexPrefixChar(prevSig) || _isRegexPrefixKeyword(prevWord)) {
         i = _skipRegexLiteral(source, i);
         prevSig = 0x2F;
+        prevWord = '';
         continue;
       }
+    }
+    if (_isIdentStart(unit)) {
+      final start = i;
+      i++;
+      while (i < source.length && _isIdentPart(source.codeUnitAt(i))) {
+        i++;
+      }
+      prevWord = source.substring(start, i);
+      prevSig = 0x61;
+      continue;
     }
     if (unit == 0x5B) {
       stack.add(0x5D);
@@ -233,6 +274,7 @@ int _findMatchingBracket(String source, int openIndex) {
       }
     }
     prevSig = unit;
+    prevWord = '';
     i++;
   }
   return -1;
@@ -240,10 +282,19 @@ int _findMatchingBracket(String source, int openIndex) {
 
 bool _isPrecededByDot(String source, int identStart) {
   var i = identStart - 1;
-  while (i >= 0 && (source.codeUnitAt(i) == 0x20 || source.codeUnitAt(i) == 0x09)) {
+  while (i >= 0 && _isWhitespace(source.codeUnitAt(i))) {
     i--;
   }
   return i >= 0 && source.codeUnitAt(i) == 0x2E;
+}
+
+bool _isObjectPropertyContext(String source, int identStart) {
+  var i = identStart - 1;
+  while (i >= 0 && _isWhitespace(source.codeUnitAt(i))) {
+    i--;
+  }
+  return i >= 0 &&
+      (source.codeUnitAt(i) == 0x7B || source.codeUnitAt(i) == 0x2C);
 }
 
 int _declarationStart(String source, int identStart) {
@@ -296,6 +347,9 @@ CustomProxyConfigsBlock? _tryParseBlockAt(
     }
     kind = CustomProxyConfigsKind.declaration;
   } else if (op == 0x3A) {
+    if (!_isObjectPropertyContext(source, identStart)) {
+      return null;
+    }
     kind = CustomProxyConfigsKind.property;
   } else {
     return null;
@@ -333,6 +387,7 @@ CustomProxyConfigsBlock? _tryParseBlockAt(
 
 CustomProxyConfigsBlock? findCustomProxyConfigsBlock(String source) {
   var prevSig = 0x3B;
+  var prevWord = '';
   var i = 0;
   while (i < source.length) {
     final unit = source.codeUnitAt(i);
@@ -343,11 +398,13 @@ CustomProxyConfigsBlock? findCustomProxyConfigsBlock(String source) {
     if (unit == 0x27 || unit == 0x22) {
       i = _skipQuotedString(source, i, unit);
       prevSig = unit;
+      prevWord = '';
       continue;
     }
     if (unit == 0x60) {
       i = _skipTemplateLiteral(source, i);
       prevSig = unit;
+      prevWord = '';
       continue;
     }
     if (unit == 0x2F && i + 1 < source.length) {
@@ -360,9 +417,10 @@ CustomProxyConfigsBlock? findCustomProxyConfigsBlock(String source) {
         i = _skipBlockComment(source, i);
         continue;
       }
-      if (_isRegexPrefixChar(prevSig)) {
+      if (_isRegexPrefixChar(prevSig) || _isRegexPrefixKeyword(prevWord)) {
         i = _skipRegexLiteral(source, i);
         prevSig = 0x2F;
+        prevWord = '';
         continue;
       }
     }
@@ -379,10 +437,12 @@ CustomProxyConfigsBlock? findCustomProxyConfigsBlock(String source) {
           return block;
         }
       }
+      prevWord = ident;
       prevSig = 0x61;
       continue;
     }
     prevSig = unit;
+    prevWord = '';
     i++;
   }
   return null;
@@ -399,6 +459,7 @@ int _lineStart(String source, int offset) {
 int _findMainInsertOffset(String source) {
   var braceDepth = 0;
   var prevSig = 0x3B;
+  var prevWord = '';
   var i = 0;
   while (i < source.length) {
     final unit = source.codeUnitAt(i);
@@ -409,11 +470,13 @@ int _findMainInsertOffset(String source) {
     if (unit == 0x27 || unit == 0x22) {
       i = _skipQuotedString(source, i, unit);
       prevSig = unit;
+      prevWord = '';
       continue;
     }
     if (unit == 0x60) {
       i = _skipTemplateLiteral(source, i);
       prevSig = unit;
+      prevWord = '';
       continue;
     }
     if (unit == 0x2F && i + 1 < source.length) {
@@ -426,15 +489,17 @@ int _findMainInsertOffset(String source) {
         i = _skipBlockComment(source, i);
         continue;
       }
-      if (_isRegexPrefixChar(prevSig)) {
+      if (_isRegexPrefixChar(prevSig) || _isRegexPrefixKeyword(prevWord)) {
         i = _skipRegexLiteral(source, i);
         prevSig = 0x2F;
+        prevWord = '';
         continue;
       }
     }
     if (unit == 0x7B) {
       braceDepth++;
       prevSig = unit;
+      prevWord = '';
       i++;
       continue;
     }
@@ -443,6 +508,7 @@ int _findMainInsertOffset(String source) {
         braceDepth--;
       }
       prevSig = unit;
+      prevWord = '';
       i++;
       continue;
     }
@@ -471,10 +537,12 @@ int _findMainInsertOffset(String source) {
           }
         }
       }
+      prevWord = ident;
       prevSig = 0x61;
       continue;
     }
     prevSig = unit;
+    prevWord = '';
     i++;
   }
   return _lineStart(source, _skipTrivia(source, 0));

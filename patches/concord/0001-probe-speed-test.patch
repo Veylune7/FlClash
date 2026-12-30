@@ -2688,7 +2688,7 @@ index 0000000..68854e4
 +                continue;
 +            }
 +
-+            if parts.status.as_u16() >= 400 {
++            if !accepted_status(parts.status) {
 +                shared.set_error(format!("HTTP {}", parts.status.as_u16()));
 +                return;
 +            }

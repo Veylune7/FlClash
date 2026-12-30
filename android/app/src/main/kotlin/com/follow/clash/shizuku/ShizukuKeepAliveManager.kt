@@ -175,30 +175,38 @@ object ShizukuKeepAliveManager {
             )
         }
 
-        val deferred = CompletableDeferred<Boolean>()
-        synchronized(permissionLock) {
-            pendingPermission?.complete(false)
-            pendingPermission = deferred
-        }
-
-        val requestError = runCatching {
-            Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
-            null
-        }.getOrElse { e ->
-            synchronized(permissionLock) {
-                if (pendingPermission === deferred) {
-                    pendingPermission = null
-                }
+        var isInitiator = false
+        val deferred = synchronized(permissionLock) {
+            val existing = pendingPermission
+            if (existing != null && !existing.isCompleted) {
+                existing
+            } else {
+                isInitiator = true
+                CompletableDeferred<Boolean>().also { pendingPermission = it }
             }
-            e.message ?: "发起 Shizuku 授权请求失败"
         }
 
-        if (requestError != null) {
-            return mapOf(
-                "granted" to false,
-                "error" to requestError,
-                "environment" to getEnvironment(context),
-            )
+        if (isInitiator) {
+            val requestError = runCatching {
+                Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
+                null
+            }.getOrElse { e ->
+                synchronized(permissionLock) {
+                    if (pendingPermission === deferred) {
+                        pendingPermission = null
+                    }
+                }
+                deferred.complete(false)
+                e.message ?: "发起 Shizuku 授权请求失败"
+            }
+
+            if (requestError != null) {
+                return mapOf(
+                    "granted" to false,
+                    "error" to requestError,
+                    "environment" to getEnvironment(context),
+                )
+            }
         }
 
         val granted = withTimeoutOrNull(PERMISSION_TIMEOUT_MS) { deferred.await() }

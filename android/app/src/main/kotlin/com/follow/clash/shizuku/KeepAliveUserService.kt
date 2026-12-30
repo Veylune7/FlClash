@@ -50,7 +50,14 @@ class KeepAliveUserService : IKeepAliveService.Stub {
     }
 
     override fun destroy() {
-        exitProcess(0)
+        // Delay exit briefly so the Binder transaction returns cleanly before the process terminates.
+        Thread {
+            runCatching { Thread.sleep(50L) }
+            exitProcess(0)
+        }.apply {
+            isDaemon = true
+            start()
+        }
     }
 
     override fun queryKeepAliveStatus(): String {

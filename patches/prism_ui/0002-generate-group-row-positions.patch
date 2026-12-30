@@ -17,7 +17,7 @@ index 13a86b3..45e78c1 100644
  import 'package:prism_ui/shape.dart';
  import 'package:prism_ui/theme_data.dart';
  
-@@ -351,18 +351,48 @@ class ListSectionGap extends StatelessWidget {
+@@ -351,18 +351,53 @@ class ListSectionGap extends StatelessWidget {
    }
  }
  
@@ -32,7 +32,12 @@ index 13a86b3..45e78c1 100644
 +    item is SegmentedControl ||
 +    item is Divider ||
 +    item is Text ||
-+    item is Card;
++    item is Card ||
++    item is Container ||
++    item is DecoratedBox ||
++    item is Opacity ||
++    item is Visibility ||
++    item is LayoutBuilder;
 +
  /// A section's rows alone, for a group under a header its caller lays out.
  Widget generateGroup(Iterable<Widget> items) {

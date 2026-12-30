@@ -18,7 +18,7 @@
 
 ---
 
-## 2. 定制清单（共 84 个文件：37 独占新增 + 47 上游修改）
+## 2. 定制清单（共 130 个文件：63 独占新增 + 67 上游修改）
 
 ### 2.1 包名并存、应用名与严格签名守卫
 
@@ -73,7 +73,7 @@
 | 模块 | 文件 | 说明 |
 | --- | --- | --- |
 | **独立测速页与代理页长按四件套** | `lib/views/speed_test/{speed_test_page,speed_test_gauge,speed_test_sheets}.dart`、`lib/models/speed_test.dart`、`lib/common/speed_test_store.dart`、`lib/views/tools.dart`、`lib/views/proxies/{card,inspect_sheet,config_info_sheet,purity_sheet,connectivity_sheet}.dart` | 代理页长按四件套（配置信息 / 纯净度检测 / 连通性测试 / 网速测试）+ 工具页「网络测速」独立入口（无副标题），均由 `core.hello` `methods` 能力检测门控。独立测速页采用 FlClash `prism_ui` + 主题色（暖粉适配）+ 超椭圆圆角，功能对齐 Bettbox：速度仪表盘、三阶段步骤条（延迟+抖动 → 下载 → 上传）、2×2 指标卡、实时双轨速率曲线、出站选择器（按规则分流 / 直连 DIRECT / 策略组或节点）、路由规则与服务器展示、三源 Cloudflare（默认，25 MB 分段 Keep-Alive 续下）/ Apple（`mensura` config 动态下载+上传地址）/ Speedtest（自动测延选服 + 手动关键词搜服）、单方向时长 5/10/15/20s（默认 10s）、连接数 1/4/8（默认 4）、14 天本地历史记录；保留我方超越 Bettbox 的高倍率折算提醒（`≥10x` 绝不自动开跑、自动降保险丝至最低档 500 MB 且可手动调高、开测前二次确认）与字节安全保险丝（500 MB / 1 GB / 2 GB，默认 500 MB，覆盖下载+上传总流量）。代理卡长按「网速测试」直接跳转独立测速页并预选该节点。 |
-| **节点倍率徽章** | `lib/views/proxies/multiplier_badge.dart`、`lib/views/proxies/card.dart` | 解析节点名称中的倍率标识（支持 `0.1x`、`2X`、`1.5倍`、`倍率:3`、`[0.5]` 等，`0–100` 区间），剥离标题中的重复倍率片段，在卡片右上角按最终两级形态展示。**分档**：`1x` 隐藏不占位；`<10x`（含 `<1x`）为常规档；`≥10x` 为高倍率档。**常规档**：无底色，纯文字 `5x` 样式，`11dp` 常规字重等宽数字，颜色取主题 `colorScheme.onSurface`，浅色 `65%` 不透明度（合成后约 `#696969`，对标签页卡片 `card` 层约 `5.2:1`、列表页卡片 `block` 层约 `5.0:1`），深色 `60%` 不透明度（合成后约 `#A3A3A3`，约 `6.0:1` / `5.4:1`）。**高倍率档**：实心琥珀/深橙超椭圆胶囊（`AppShape.full`，浅色 `#B85408`、深色 `#BD5600`）+ `12dp` 实心 `AppGlyphs.warning` 告警图标 + `11dp` 加粗（`w700`）等宽数字，图标与文字均为白色 `#FFFFFF`，对比度浅色 `4.87:1`、深色 `4.67:1`。**布局**：徽章与 `Expanded` 标题、选中/固定标记同处一行，按实际渲染宽度占位，紧凑、标准、宽松三种卡片都不会与标题重叠；两种形态都在标题首行高度内垂直居中，文字行高收紧为 `1.0`，胶囊内图标与文字居中对齐。读屏文案为「倍率 5x」「高倍率 25x」。 |
+| **节点倍率徽章** | `lib/views/proxies/multiplier_badge.dart`、`lib/views/proxies/card.dart` | 解析节点名称中的倍率标识（支持 `0.1x`、`2X`、`1.5倍`、`倍率:3`、`[0.5]` 等，`0–100` 区间），剥离标题中的重复倍率片段，在卡片右上角按最终两级形态展示。**分档**：`1x` 隐藏不占位；其余倍率按提交 `aa4fa7d` 统一渲染为五档彩色胶囊（蓝/黄/琥珀/橙/红，不含告警图标），适配浅/深色主题。**布局**：徽章与 `Expanded` 标题、选中/固定标记同处一行，按实际渲染宽度占位，紧凑、标准、宽松三种卡片都不会与标题重叠；两种形态都在标题首行高度内垂直居中，文字行高收紧为 `1.0`，胶囊内图标与文字居中对齐。读屏文案为「倍率 5x」「高倍率 25x」。 |
 | **连接详情 IP 信息卡** | `lib/features/connection/ip_info_lookup.dart`、`lib/features/connection/ip_info_sheet.dart`、`lib/features/connection/tracker_info_detail.dart`、`lib/common/constant.dart`、`lib/common/preferences.dart` | 将连接详情中的「来源 / 目标 / 远程目标」地址行升级为 `IpInfoEntry`，点击弹出 `IpInfoSheet` 展示内核本地 GeoIP / ASN 及复制地址按钮；在线补全（`api.ipquery.io` / `ipwho.is`）由卡片内「在线查询 IP 详情」开关控制且**默认关闭**（`ip_info_online_lookup_enabled`），开启后才对公网 IP 发起在线请求；内网/回环/保留 IP 始终不发在线请求。 |
 | **多语言与单元测试** | `arb/intl_*.arb`（7 个）、`lib/l10n/l10n*.dart`（8 个）、`test/features/ip_info_test.dart`、`test/views/multiplier_badge_test.dart`、`test/views/proxy_inspect_test.dart`、`test/views/requests_test.dart` | 同步补齐全部 7 种语言 ARB 键（16 个新键）与生成文件；新增 3 个单测文件覆盖倍率解析与渲染、节点检查弹窗、IP 解析与在线查询，并更新 `requests_test.dart` 适配地址行点击行为。 |
 
@@ -179,7 +179,7 @@
   - 配合测速页优化：[speed_test_page.dart](lib/views/speed_test/speed_test_page.dart) 在路由进入 `AnimationStatus.reverse` 首帧立即取消测速流订阅并停止仪表盘 ticker（无多余 `setState`）；[speed_test_gauge.dart](lib/views/speed_test/speed_test_gauge.dart) 用 `RepaintBoundary` 隔离重绘并用 `GaugeScaleLabelCache` 缓存 9 个刻度的常亮/已过两套 `TextPainter`（零逐帧布局与泄漏）。
   - 三平台 CI 构建 workflow 在 `apply_concord_patches.sh` 后自动执行 `bash tool/apply_prism_ui_patches.sh`；每周 `kirz-sync-upstream.yml` 自动校验补丁可应用性。
 - **Concord 内核补丁维护说明（`probe.speedTest` + `probe.speedTestServers`）**：
-  - 补丁文件：[patches/concord/0001-probe-speed-test.patch](patches/concord/0001-probe-speed-test.patch)，应用脚本：[tool/apply_concord_patches.sh](tool/apply_concord_patches.sh)（幂等，已应用时自动跳过）。
+  - 补丁文件：[patches/concord/0001-probe-speed-test.patch](patches/concord/0001-probe-speed-test.patch)、[patches/concord/0002-upgrade-rquickjs-0.15.patch](patches/concord/0002-upgrade-rquickjs-0.15.patch)（将 `rquickjs` 升级至 0.15 并以 `ctx.drain_jobs()` 简化任务排空），应用脚本：[tool/apply_concord_patches.sh](tool/apply_concord_patches.sh)（幂等，已应用时自动跳过）。
   - 改动范围（12 个 Concord 文件，核心逻辑集中于新文件 `crates/engine/src/probe/speed_test.rs`，共享文件仅做最小注册与转发）：`crates/engine/src/probe/{speed_test.rs,ctx.rs,mod.rs}`、`crates/engine/src/{lib.rs,engine/views.rs}`、`crates/proto/src/{registry.rs,types/probe.rs}`、`crates/api/src/{watch.rs,convert.rs,convert/probe.rs,control/proxy.rs}`、`schema/api.json`。
   - **协议与安全约束**：
     - `probe.speedTest` 使用 `StreamPolicy::Latest`（`exec: Inline`），三阶段流式执行（延迟+抖动 → 下载 → 零拷贝流式上传 `UploadBody`）；`probe.speedTestServers`（`exec: Concurrent`）支持按关键词检索 Ookla Speedtest 服务器并经指定出站并发测 `/latency.txt` 排序返回。
@@ -187,7 +187,7 @@
     - 请求字段：`proxy`（空=按规则分流、`DIRECT`=直连、或节点/策略组名，拒绝 `REJECT`/`REJECT-DROP`/`PASS`）、`provider`（`cloudflare`/`apple`/`speedtest`/`custom`）、`urls`、`serverHost`/`serverName`、`maxBytes`（默认 500 MiB，上限 2 GiB，下载+上传共享保险丝）、`durationMs`（5/10/15/20s，默认 10s）、`connectTimeoutMs`、`stallTimeoutMs`、`streams`（1..=8，默认 4）、`includeUpload`（默认 `true`）；URL 仅允许 `https://` 且禁账密。
     - 事件完整快照：`phase`、`progress`、`bytes`、`totalBytes`、`elapsedMs`、`ttfbMs`、`latencyMs`、`jitterMs`、`instantMbps`、`averageMbps`（去前 25% 爬坡稳态均速）、`peakMbps`、`downloadMbps`、`uploadMbps`、`url`、`server`、`route`、`httpStatus`、`chains`、`done`、`endReason`、`error`；切网（`RouteStamp.epoch` 变化）立即中断并上报 `networkChanged`。
   - **为什么用父仓补丁而非直接改子模块提交**：`concord/` 是指向 `concord-net/concord.git` 的 git submodule，CI（Android / macOS / Windows 三个构建 workflow）均通过 `actions/checkout@v4`（`submodules: recursive`）拉取；父仓托管补丁并在检出后立即执行 `bash tool/apply_concord_patches.sh`，Android CI 额外执行 `cargo test`（`concord-proto`、`concord-engine` `probe::speed_test`、`concord-api` `convert::probe`）与 `contract_test.dart`。
-  - **上游同步维护**：每周 `kirz-sync-upstream.yml` 的不变量守卫会同步更新 `concord` 子模块并对上游最新提交试打 `patches/concord/0001-probe-speed-test.patch`，失败自动开 Issue。本地从源码编译前请先执行一次 `bash tool/apply_concord_patches.sh`。
+  - **上游同步维护**：每周 `kirz-sync-upstream.yml` 的不变量守卫会同步更新 `concord` 子模块并对上游最新提交试打 `patches/concord/0001-probe-speed-test.patch` 与 `0002-upgrade-rquickjs-0.15.patch`，失败自动开 Issue。本地从源码编译前请先执行一次 `bash tool/apply_concord_patches.sh`。
 - **聚合配置配方存储迁移备忘**：当前采用 `homeDir/aggregate_profiles.json` + `BackupEntries.aggregateProfiles`（已支持备份/恢复与删配置清理，避免在无 Flutter 工具链环境手改 `@freezed` 生成文件）；后续在具备 `dart run build_runner build` 环境时，可将 `AggregateProfileSpec` 作为可选字段迁入 `ProfileOverrides`（`profiles.overrides` JSON 列）并在首次启动自动迁移旧 JSON。
 - **聚合配置私有 DNS 边界（MVP）**：MVP 会检测并提示源订阅含私有 DNS（如山海机场）或 `hosts`，但暂不自动展开；稳健版（V2）可通过 Concord Patch 阶段注入 `proxy-server-nameserver-policy` 或安全内联 `hosts`（保留 TLS SNI）彻底支持。
 - **多语言合并高频冲突提示**：`d238119` 改动了 `arb/intl_*.arb`（7 个）与生成文件 `lib/l10n/l10n*.dart`（8 个）；后续同步上游新增文案时容易在文件尾部产生 JSON/生成代码冲突，解决时只需合并 `arb/intl_*.arb` 键值并执行 `flutter gen-l10n`（或 `flutter pub get`）即可自动重生 `lib/l10n/`。

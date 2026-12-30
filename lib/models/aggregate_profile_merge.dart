@@ -662,7 +662,7 @@ Future<bool> writeAggregateProfilesJsonIfAllowed({
   if (writeBlocked) return false;
   final file = File(path);
   await file.parent.create(recursive: true);
-  await file.writeAsString(contents);
+  await file.writeAsStringAtomically(contents);
   return true;
 }
 
