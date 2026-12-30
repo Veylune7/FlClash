@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       arch:
-        description: 'Target macOS architecture(s) to build sequentially on one runner'
+        description: 'Target macOS architecture(s) to build in parallel, one runner per arch'
         required: false
         default: 'all'
         type: choice
@@ -52,13 +52,17 @@ env:
   CA_BUNDLE: cacert-2026-09-25.pem
   CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
   APP_UPDATE_REPOSITORY: Veylune7/FlClash
-  TARGET_ARCH_SELECTION: ${{ github.event_name == 'workflow_dispatch' && inputs.arch || 'all' }}
 
 jobs:
   build-macos:
-    name: Build macOS (${{ github.event_name == 'workflow_dispatch' && inputs.arch || 'arm64 + amd64' }})
+    name: Build macOS ${{ matrix.arch }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.arch == 'all' || inputs.arch == matrix.arch }}
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
 
     steps:
       - name: Rewrite submodule SSH URLs to HTTPS
@@ -95,15 +99,15 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Setup Rust (Concord macOS arm64 + amd64)
+      - name: Setup Rust (Concord macOS ${{ matrix.arch }})
         uses: dtolnay/rust-toolchain@1.100.0
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
         with:
-          key: kirz-macos-dual-${{ runner.arch }}
+          key: kirz-macos-${{ matrix.arch }}-${{ runner.arch }}
           workspaces: |
             concord
             plugins/native/rust
@@ -147,45 +151,49 @@ jobs:
             echo "version=${version_name}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Build and package macOS arm64 (unsigned desktop build)
-        if: env.TARGET_ARCH_SELECTION == 'all' || env.TARGET_ARCH_SELECTION == 'arm64'
+      - name: Build and package macOS ${{ matrix.arch }} (unsigned desktop build)
         shell: bash
         env:
           RAW_VERSION: ${{ steps.meta.outputs.raw_version }}
           VERSION_NAME: ${{ steps.meta.outputs.version }}
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           echo "::notice::macOS desktop build is unsigned/unnotarized; users need right-click Open or xattr -cr."
-          rm -rf dist release-artifact-arm64
+          rm -rf dist "release-artifact-${TARGET_ARCH}" build/macos
           git checkout -- macos/Runner/Info.plist
-          dart tool/package.dart macos --arch arm64 --env stable -v
+          if [[ "${TARGET_ARCH}" == "amd64" ]]; then
+            plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+          fi
+          dart tool/package.dart macos --arch "${TARGET_ARCH}" --env stable -v
+          git checkout -- macos/Runner/Info.plist
 
           short_sha="${GITHUB_SHA:0:7}"
           dmg_path="$(find dist -maxdepth 1 -type f -name '*.dmg' -print | sort | head -n 1 || true)"
           app_path="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print | sort | head -n 1 || true)"
           if [[ -z "${dmg_path}" && -z "${app_path}" ]]; then
-            echo "Error: No macOS arm64 .dmg or .app found after build." >&2
+            echo "Error: No macOS ${TARGET_ARCH} .dmg or .app found after build." >&2
             exit 1
           fi
 
-          out_dir="release-artifact-arm64"
+          out_dir="release-artifact-${TARGET_ARCH}"
           mkdir -p "${out_dir}"
           summary_files=""
           if [[ -n "${dmg_path}" && -f "${dmg_path}" ]]; then
-            dmg_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-arm64.dmg"
+            dmg_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-${TARGET_ARCH}.dmg"
             cp "${dmg_path}" "${out_dir}/${dmg_name}"
             (cd "${out_dir}" && shasum -a 256 "${dmg_name}" > "${dmg_name}.sha256")
             summary_files+="- DMG: \`${dmg_name}\`"$'\n'
           fi
           if [[ -n "${app_path}" && -d "${app_path}" ]]; then
-            zip_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-arm64.zip"
+            zip_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-${TARGET_ARCH}.zip"
             ditto -c -k --sequesterRsrc --keepParent "${app_path}" "${out_dir}/${zip_name}"
             (cd "${out_dir}" && shasum -a 256 "${zip_name}" > "${zip_name}.sha256")
             summary_files+="- ZIP: \`${zip_name}\`"$'\n'
           fi
 
           {
-            echo "## Kirz FlClash Fork macOS (arm64) Build"
+            echo "## Kirz FlClash Fork macOS (${TARGET_ARCH}) Build"
             echo
             echo "- Version: \`v${VERSION_NAME}\` (\`${RAW_VERSION}\`)"
             echo "- Commit: \`${GITHUB_SHA}\`"
@@ -195,69 +203,11 @@ jobs:
             echo
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Upload macOS arm64 artifacts
-        if: env.TARGET_ARCH_SELECTION == 'all' || env.TARGET_ARCH_SELECTION == 'arm64'
+      - name: Upload macOS ${{ matrix.arch }} artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: FlClash-Fork-v${{ steps.meta.outputs.version }}-macos-arm64
-          path: release-artifact-arm64/**
-          if-no-files-found: error
-          compression-level: 9
-          retention-days: 30
-
-      - name: Build and package macOS amd64 (unsigned desktop build)
-        if: env.TARGET_ARCH_SELECTION == 'all' || env.TARGET_ARCH_SELECTION == 'amd64'
-        shell: bash
-        env:
-          RAW_VERSION: ${{ steps.meta.outputs.raw_version }}
-          VERSION_NAME: ${{ steps.meta.outputs.version }}
-        run: |
-          set -euo pipefail
-          rm -rf dist release-artifact-amd64 build/macos
-          plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
-          dart tool/package.dart macos --arch amd64 --env stable -v
-          git checkout -- macos/Runner/Info.plist
-
-          short_sha="${GITHUB_SHA:0:7}"
-          dmg_path="$(find dist -maxdepth 1 -type f -name '*.dmg' -print | sort | head -n 1 || true)"
-          app_path="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print | sort | head -n 1 || true)"
-          if [[ -z "${dmg_path}" && -z "${app_path}" ]]; then
-            echo "Error: No macOS amd64 .dmg or .app found after build." >&2
-            exit 1
-          fi
-
-          out_dir="release-artifact-amd64"
-          mkdir -p "${out_dir}"
-          summary_files=""
-          if [[ -n "${dmg_path}" && -f "${dmg_path}" ]]; then
-            dmg_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-amd64.dmg"
-            cp "${dmg_path}" "${out_dir}/${dmg_name}"
-            (cd "${out_dir}" && shasum -a 256 "${dmg_name}" > "${dmg_name}.sha256")
-            summary_files+="- DMG: \`${dmg_name}\`"$'\n'
-          fi
-          if [[ -n "${app_path}" && -d "${app_path}" ]]; then
-            zip_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-amd64.zip"
-            ditto -c -k --sequesterRsrc --keepParent "${app_path}" "${out_dir}/${zip_name}"
-            (cd "${out_dir}" && shasum -a 256 "${zip_name}" > "${zip_name}.sha256")
-            summary_files+="- ZIP: \`${zip_name}\`"$'\n'
-          fi
-
-          {
-            echo "## Kirz FlClash Fork macOS (amd64) Build"
-            echo
-            echo "- Version: \`v${VERSION_NAME}\` (\`${RAW_VERSION}\`)"
-            echo "- Commit: \`${GITHUB_SHA}\`"
-            echo "- Signing: \`unsigned\` (run \`xattr -cr /Applications/FlClash.app\` or right-click Open)"
-            echo "- Update Repository: \`${APP_UPDATE_REPOSITORY}\` (auto-check disabled by default)"
-            printf '%s' "${summary_files}"
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-      - name: Upload macOS amd64 artifacts
-        if: env.TARGET_ARCH_SELECTION == 'all' || env.TARGET_ARCH_SELECTION == 'amd64'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: FlClash-Fork-v${{ steps.meta.outputs.version }}-macos-amd64
-          path: release-artifact-amd64/**
+          name: FlClash-Fork-v${{ steps.meta.outputs.version }}-macos-${{ matrix.arch }}
+          path: release-artifact-${{ matrix.arch }}/**
           if-no-files-found: error
           compression-level: 9
           retention-days: 30
