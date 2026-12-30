@@ -390,16 +390,18 @@ String _shortProviderPrefix(String label) {
   return '[$compact] ';
 }
 
-CustomProfileImport buildStandardTemplateImport({
-  required StandardTemplateOptions options,
-  Map<String, String> existingRuleProviderUrls = const {},
-  Set<String> existingRuleProviderLabels = const {},
-}) {
-  final takenRuleLabels = {...existingRuleProviderLabels};
+class _RuleSetAllocator {
+  _RuleSetAllocator({
+    required Set<String> existingRuleProviderLabels,
+    required this.existingRuleProviderUrls,
+  }) : takenRuleLabels = {...existingRuleProviderLabels};
+
+  final Set<String> takenRuleLabels;
+  final Map<String, String> existingRuleProviderUrls;
   final resolvedRuleLabels = <String, String>{};
   final newRuleProviders = <ImportedProvider>[];
 
-  String ensureRuleSet(StandardRuleSetSpec spec) {
+  String ensure(StandardRuleSetSpec spec) {
     if (resolvedRuleLabels[spec.url] case final cached?) {
       return cached;
     }
@@ -417,23 +419,15 @@ CustomProfileImport buildStandardTemplateImport({
     ));
     return label;
   }
+}
 
-  final providers = [
-    for (final label in options.selectedProviderLabels)
-      if (label.trim().isNotEmpty) label.trim(),
-  ];
-  final useProviders = providers.isEmpty ? null : providers;
-  final adExclude = options.excludeAdNodes ? defaultAdExcludeRegex() : null;
-
-  final activeRegions = [
-    for (final region in standardRegionSpecs)
-      if (options.selectedRegionIds.contains(region.id)) region,
-  ];
-  final activeServices = [
-    for (final service in standardServiceSpecs)
-      if (options.selectedServiceIds.contains(service.id)) service,
-  ];
-
+List<ProxyGroup> _standardTemplateGroups({
+  required StandardTemplateOptions options,
+  required List<String>? useProviders,
+  required String? adExclude,
+  required List<StandardRegionSpec> activeRegions,
+  required List<StandardServiceSpec> activeServices,
+}) {
   final regionSelectors = [
     for (final region in activeRegions) region.groupName,
   ];
@@ -513,56 +507,49 @@ CustomProfileImport buildStandardTemplateImport({
 
   for (final region in activeRegions) {
     final regex = regionFilterRegexOf(region.filterLabel);
-    if (options.includeAutoRegionGroups) {
-      groups.add(
-        ProxyGroup(
-          id: 0,
-          name: region.groupName,
-          type: GroupType.Selector,
-          proxies: [region.autoGroupName],
-          use: useProviders,
-          includeAllProxies: true,
-          filter: regex,
-          excludeFilter: adExclude,
-        ),
-      );
-      groups.add(
-        ProxyGroup(
-          id: 0,
-          name: region.autoGroupName,
-          type: GroupType.URLTest,
-          use: useProviders,
-          includeAllProxies: true,
-          filter: regex,
-          excludeFilter: adExclude,
-          url: defaultTestUrl,
-          interval: 300,
-          tolerance: 50,
-        ),
-      );
-    } else {
-      groups.add(
-        ProxyGroup(
-          id: 0,
-          name: region.groupName,
-          type: GroupType.Selector,
-          use: useProviders,
-          includeAllProxies: true,
-          filter: regex,
-          excludeFilter: adExclude,
-        ),
-      );
-    }
+    final auto = options.includeAutoRegionGroups;
+    groups.add(
+      ProxyGroup(
+        id: 0,
+        name: region.groupName,
+        type: GroupType.Selector,
+        proxies: auto ? [region.autoGroupName] : null,
+        use: useProviders,
+        includeAllProxies: true,
+        filter: regex,
+        excludeFilter: adExclude,
+      ),
+    );
+    if (!auto) continue;
+    groups.add(
+      ProxyGroup(
+        id: 0,
+        name: region.autoGroupName,
+        type: GroupType.URLTest,
+        use: useProviders,
+        includeAllProxies: true,
+        filter: regex,
+        excludeFilter: adExclude,
+        url: defaultTestUrl,
+        interval: 300,
+        tolerance: 50,
+      ),
+    );
   }
+  return groups;
+}
 
+List<Rule> _standardTemplateRules({
+  required _RuleSetAllocator allocator,
+  required List<StandardServiceSpec> activeServices,
+}) {
   final rules = <Rule>[];
   void addRuleSet(StandardRuleSetSpec spec, String target) {
-    final label = ensureRuleSet(spec);
     rules.add(
       Rule(
         id: 0,
         ruleAction: RuleAction.RULE_SET,
-        ruleProvider: label,
+        ruleProvider: allocator.ensure(spec),
         ruleTarget: target,
         noResolve: spec.noResolve,
       ),
@@ -570,27 +557,20 @@ CustomProfileImport buildStandardTemplateImport({
   }
 
   for (final service in activeServices) {
-    if (!service.isReject) {
-      continue;
-    }
+    if (!service.isReject) continue;
     for (final spec in service.ruleSets) {
       addRuleSet(spec, 'REJECT');
     }
   }
-
   addRuleSet(_privateDomainRuleSet, 'DIRECT');
   addRuleSet(_privateIpRuleSet, 'DIRECT');
-
   for (final service in activeServices) {
-    if (service.isReject) {
-      continue;
-    }
+    if (service.isReject) continue;
     for (final spec in service.ruleSets) {
       addRuleSet(spec, service.groupName);
     }
   }
-
-  final cnDomainLabel = ensureRuleSet(_cnDomainRuleSet);
+  final cnDomainLabel = allocator.ensure(_cnDomainRuleSet);
   rules.add(
     Rule(
       id: 0,
@@ -603,7 +583,14 @@ CustomProfileImport buildStandardTemplateImport({
   rules.add(
     const Rule(id: 0, ruleAction: RuleAction.MATCH, ruleTarget: '漏网之鱼'),
   );
+  return rules;
+}
 
+ProfileOverrides _standardTemplateOverrides({
+  required StandardTemplateOptions options,
+  required List<String> providers,
+  required String cnDomainLabel,
+}) {
   final providerOptions = <String, ProxyProviderOptions>{
     if (options.addProviderPrefix && providers.length >= 2)
       for (final label in providers)
@@ -613,54 +600,92 @@ CustomProfileImport buildStandardTemplateImport({
           ),
         ),
   };
+  if (!options.includeAntiLeakDns) {
+    return ProfileOverrides(proxyProviders: providerOptions);
+  }
+  return ProfileOverrides(
+    dns: Dns(
+      enable: true,
+      enhancedMode: DnsMode.fakeIp,
+      fakeIpRange: '198.18.0.1/16',
+      respectRules: true,
+      defaultNameserver: const ['223.5.5.5', '119.29.29.29'],
+      nameserver: const [
+        'https://dns.google/dns-query',
+        'https://cloudflare-dns.com/dns-query',
+      ],
+      proxyServerNameserver: const [
+        'https://doh.pub/dns-query',
+        'https://dns.alidns.com/dns-query',
+      ],
+      directNameserver: const [
+        'https://doh.pub/dns-query',
+        'https://dns.alidns.com/dns-query',
+      ],
+      nameserverPolicy: {
+        'rule-set:$cnDomainLabel':
+            'https://doh.pub/dns-query, https://dns.alidns.com/dns-query',
+      },
+    ),
+    dnsOverrideKeys: const {
+      DnsOverrideKey.enable,
+      DnsOverrideKey.enhancedMode,
+      DnsOverrideKey.fakeIpRange,
+      DnsOverrideKey.respectRules,
+      DnsOverrideKey.defaultNameserver,
+      DnsOverrideKey.nameserver,
+      DnsOverrideKey.proxyServerNameserver,
+      DnsOverrideKey.directNameserver,
+      DnsOverrideKey.nameserverPolicy,
+    },
+    proxyProviders: providerOptions,
+  );
+}
 
-  final overrides = options.includeAntiLeakDns
-      ? ProfileOverrides(
-          dns: Dns(
-            enable: true,
-            enhancedMode: DnsMode.fakeIp,
-            fakeIpRange: '198.18.0.1/16',
-            respectRules: true,
-            defaultNameserver: const ['223.5.5.5', '119.29.29.29'],
-            nameserver: const [
-              'https://dns.google/dns-query',
-              'https://cloudflare-dns.com/dns-query',
-            ],
-            proxyServerNameserver: const [
-              'https://doh.pub/dns-query',
-              'https://dns.alidns.com/dns-query',
-            ],
-            directNameserver: const [
-              'https://doh.pub/dns-query',
-              'https://dns.alidns.com/dns-query',
-            ],
-            nameserverPolicy: {
-              'rule-set:$cnDomainLabel':
-                  'https://doh.pub/dns-query, https://dns.alidns.com/dns-query',
-            },
-          ),
-          dnsOverrideKeys: const {
-            DnsOverrideKey.enable,
-            DnsOverrideKey.enhancedMode,
-            DnsOverrideKey.fakeIpRange,
-            DnsOverrideKey.respectRules,
-            DnsOverrideKey.defaultNameserver,
-            DnsOverrideKey.nameserver,
-            DnsOverrideKey.proxyServerNameserver,
-            DnsOverrideKey.directNameserver,
-            DnsOverrideKey.nameserverPolicy,
-          },
-          proxyProviders: providerOptions,
-        )
-      : ProfileOverrides(proxyProviders: providerOptions);
-
+CustomProfileImport buildStandardTemplateImport({
+  required StandardTemplateOptions options,
+  Map<String, String> existingRuleProviderUrls = const {},
+  Set<String> existingRuleProviderLabels = const {},
+}) {
+  final allocator = _RuleSetAllocator(
+    existingRuleProviderLabels: existingRuleProviderLabels,
+    existingRuleProviderUrls: existingRuleProviderUrls,
+  );
+  final providers = [
+    for (final label in options.selectedProviderLabels)
+      if (label.trim().isNotEmpty) label.trim(),
+  ];
+  final activeRegions = [
+    for (final region in standardRegionSpecs)
+      if (options.selectedRegionIds.contains(region.id)) region,
+  ];
+  final activeServices = [
+    for (final service in standardServiceSpecs)
+      if (options.selectedServiceIds.contains(service.id)) service,
+  ];
+  final groups = _standardTemplateGroups(
+    options: options,
+    useProviders: providers.isEmpty ? null : providers,
+    adExclude: options.excludeAdNodes ? defaultAdExcludeRegex() : null,
+    activeRegions: activeRegions,
+    activeServices: activeServices,
+  );
+  final rules = _standardTemplateRules(
+    allocator: allocator,
+    activeServices: activeServices,
+  );
+  final cnDomainLabel = allocator.resolvedRuleLabels[_cnDomainRuleSet.url]!;
   return (
     proxyProviders: const [],
-    ruleProviders: newRuleProviders,
+    ruleProviders: allocator.newRuleProviders,
     proxies: const [],
     proxyGroups: groups,
     rules: rules,
-    overrides: overrides,
+    overrides: _standardTemplateOverrides(
+      options: options,
+      providers: providers,
+      cnDomainLabel: cnDomainLabel,
+    ),
     skipped: 0,
   );
 }

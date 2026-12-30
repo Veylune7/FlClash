@@ -570,16 +570,12 @@ class AggregateProfilesNotifier
     }
   }
 
-  Future<({AggregateMergeReport report, bool changed})> _buildAndCommit({
-    required Profile profile,
-    required AggregateProfileSpec spec,
-    required bool isNew,
-    required bool throwOnError,
-  }) async {
+  Future<List<AggregateSourceInput>> _collectAggregateSourceInputs(
+    AggregateProfileSpec spec,
+  ) async {
     final core = ref.read(coreHandlerProvider);
     final profiles = ref.read(profilesProvider);
     final inputs = <AggregateSourceInput>[];
-
     for (final source in spec.sources) {
       final srcProfile = profiles.getProfile(source.profileId);
       if (srcProfile == null) {
@@ -631,6 +627,17 @@ class AggregateProfilesNotifier
         ),
       );
     }
+    return inputs;
+  }
+
+  Future<({AggregateMergeReport report, bool changed})> _buildAndCommit({
+    required Profile profile,
+    required AggregateProfileSpec spec,
+    required bool isNew,
+    required bool throwOnError,
+  }) async {
+    final core = ref.read(coreHandlerProvider);
+    final inputs = await _collectAggregateSourceInputs(spec);
 
     final merge = await _mergeOrFailure(
       inputs: inputs,

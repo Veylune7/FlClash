@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_update.dart';
@@ -28,7 +27,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-
 import '../helpers/added_rules_page.dart';
 import '../helpers/context_menu.dart';
 import '../helpers/glyph_finders.dart';
@@ -37,11 +35,9 @@ import '../helpers/test_app.dart';
 import '../helpers/test_database_providers.dart';
 import '../plugins/code_forge/support.dart';
 import '../helpers/host_scaffold.dart';
-
 class _PendingAdapter implements HttpClientAdapter {
   final response = Completer<ResponseBody>();
   int requests = 0;
-
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -51,7 +47,6 @@ class _PendingAdapter implements HttpClientAdapter {
     requests++;
     return response.future;
   }
-
   @override
   void close({bool force = false}) {}
 }

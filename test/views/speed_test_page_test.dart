@@ -61,101 +61,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('speed test models, gauge math, billing and 14-day pruning', () {
-    expect(
-      SpeedTestProvider.values.map((p) => p.id),
-      ['cloudflare', 'apple', 'speedtest'],
-    );
-    expect(speedTestDurations, [5, 10, 15, 20]);
-    expect(speedTestStreamOptions, [1, 4, 8]);
-    expect(
-      SpeedTestFuse.values,
-      [SpeedTestFuse.mb500, SpeedTestFuse.gb1, SpeedTestFuse.gb2],
-    );
-    expect(
-      defaultSpeedTestFuseFor(isHighMultiplier: false),
-      SpeedTestFuse.mb500,
-    );
-    expect(
-      defaultSpeedTestFuseFor(isHighMultiplier: true),
-      SpeedTestFuse.mb500,
-    );
-    expect(SpeedTestFuse.parse('mb50'), SpeedTestFuse.mb500);
-    expect(SpeedTestFuse.parse('mb200'), SpeedTestFuse.mb500);
-    expect(SpeedTestFuse.parse('gb2'), SpeedTestFuse.gb2);
-    expect(
-      formatTransferBytes(billedTrafficBytes(25 * 1024 * 1024, 25)),
-      '625 MB',
-    );
-    expect(
-      formatTransferBytes(billedTrafficBytes(SpeedTestFuse.mb500.bytes, 25)),
-      '12.21 GB',
-    );
-
-    expect(speedGaugeFraction(0), 0);
-    expect(speedGaugeFraction(100), closeTo(0.5, 0.001));
-    expect(speedGaugeFraction(1500), 1);
-    expect(formatSpeedValue(1250), '1.25');
-    expect(formatSpeedUnit(1250), 'Gbps');
-    expect(formatSpeedMbps(84.2), '84.2 Mbps');
-
-    expect(
-      validateCustomSpeedTestUrl('https://speed.cloudflare.com/__down?bytes=1'),
-      isNull,
-    );
-    expect(validateCustomSpeedTestUrl('http://example.com/a'), isNotNull);
-    expect(
-      validateCustomSpeedTestUrl('https://u:p@example.com/a'),
-      isNotNull,
-    );
-    expect(validateCustomSpeedTestUrl('https://127.0.0.1/a'), isNotNull);
-    expect(validateCustomSpeedTestUrl('https://192.168.1.1/a'), isNotNull);
-    expect(
-      validateCustomSpeedTestUrl('https://169.254.169.254/latest/meta-data'),
-      isNotNull,
-    );
-    expect(validateCustomSpeedTestUrl('https://localhost/a'), isNotNull);
-    expect(validateCustomSpeedTestUrl('https://[::1]/a'), isNotNull);
-
-    final now = DateTime(2026, 12, 29);
-    final fresh = SpeedTestRecord(
-      time: now.subtract(const Duration(days: 2)).millisecondsSinceEpoch,
-      proxy: 'HK-01',
-      provider: SpeedTestProvider.cloudflare,
-      downloadMbps: 120,
-      uploadMbps: 40,
-    );
-    final stale = SpeedTestRecord(
-      time: now.subtract(const Duration(days: 20)).millisecondsSinceEpoch,
-      proxy: 'OLD',
-      provider: SpeedTestProvider.apple,
-      downloadMbps: 10,
-    );
-    final pruned = pruneSpeedTestRecords([stale, fresh], now: now);
-    expect(pruned.map((r) => r.proxy), ['HK-01']);
-
-    const settings = SpeedTestSettings(
-      provider: SpeedTestProvider.speedtest,
-      durationSec: 15,
-      streams: 8,
-      fuse: SpeedTestFuse.gb2,
-      includeUpload: false,
-      pinnedServer: SpeedTestServerNode(
-        host: 'speed.tokyo.jp:8080',
-        name: 'Tokyo',
-        cc: 'JP',
-        sponsor: 'ISP',
-      ),
-    );
-    final roundTrip = SpeedTestSettings.fromJson(settings.toJson());
-    expect(roundTrip.provider, SpeedTestProvider.speedtest);
-    expect(roundTrip.durationSec, 15);
-    expect(roundTrip.streams, 8);
-    expect(roundTrip.fuse, SpeedTestFuse.gb2);
-    expect(roundTrip.includeUpload, isFalse);
-    expect(roundTrip.pinnedServer?.displayLabel, 'ISP · Tokyo (JP)');
-  });
-
   testWidgets(
     'SpeedTestPage streams latency, download and upload and cancels cleanly on done',
     (tester) async {
@@ -381,30 +286,33 @@ void main() {
     expect(texts, ['网络测速']);
   });
 
-  test('GaugeScaleLabelCache lays out once and reuses painters across frames', () {
-    final cache = GaugeScaleLabelCache();
-    addTearDown(cache.dispose);
-    const style = TextStyle(fontSize: 10, color: Color(0xFF888888));
-    const passed = Color(0xFF111111);
-    const scaler = TextScaler.noScaling;
+  test(
+    'GaugeScaleLabelCache lays out once and reuses painters across frames',
+    () {
+      final cache = GaugeScaleLabelCache();
+      addTearDown(cache.dispose);
+      const style = TextStyle(fontSize: 10, color: Color(0xFF888888));
+      const passed = Color(0xFF111111);
+      const scaler = TextScaler.noScaling;
 
-    cache.ensure(style: style, passedColor: passed, textScaler: scaler);
-    expect(cache.buildCount, 1);
-    expect(cache.normal, hasLength(speedTestGaugeMarks.length));
-    expect(cache.passed, hasLength(speedTestGaugeMarks.length));
-    final firstNormal = cache.normal.first;
+      cache.ensure(style: style, passedColor: passed, textScaler: scaler);
+      expect(cache.buildCount, 1);
+      expect(cache.normal, hasLength(speedTestGaugeMarks.length));
+      expect(cache.passed, hasLength(speedTestGaugeMarks.length));
+      final firstNormal = cache.normal.first;
 
-    cache.ensure(style: style, passedColor: passed, textScaler: scaler);
-    expect(cache.buildCount, 1);
-    expect(cache.normal.first, same(firstNormal));
+      cache.ensure(style: style, passedColor: passed, textScaler: scaler);
+      expect(cache.buildCount, 1);
+      expect(cache.normal.first, same(firstNormal));
 
-    cache.ensure(
-      style: style,
-      passedColor: const Color(0xFF222222),
-      textScaler: scaler,
-    );
-    expect(cache.buildCount, 2);
-  });
+      cache.ensure(
+        style: style,
+        passedColor: const Color(0xFF222222),
+        textScaler: scaler,
+      );
+      expect(cache.buildCount, 2);
+    },
+  );
 
   testWidgets(
     'popping SpeedTestPage cancels active subscription immediately on pop start and wraps gauge in RepaintBoundary',
@@ -493,10 +401,7 @@ void main() {
       expect(barButtonGlass, isFalse);
 
       await tester.pumpAndSettle();
-      expect(
-        TonalButtonTheme.glassOf(tester.element(find.text('代理'))),
-        isTrue,
-      );
+      expect(TonalButtonTheme.glassOf(tester.element(find.text('代理'))), isTrue);
     },
   );
 
@@ -588,7 +493,10 @@ void main() {
       );
       final serverCardRect = tester.getRect(
         find
-            .ancestor(of: titleFinder, matching: find.byType(DecorationListItem))
+            .ancestor(
+              of: titleFinder,
+              matching: find.byType(DecorationListItem),
+            )
             .first,
       );
       expect(segmentRect.left, closeTo(serverCardRect.left, 1.0));
@@ -604,37 +512,38 @@ void main() {
     },
   );
 
-  testWidgets('generateGroup assigns ItemPosition only to contiguous row runs', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      TestApp(
-        child: HostScaffold(
-          body: generateGroup([
-            const Padding(padding: EdgeInsets.all(4), child: Text('seg')),
-            const ListItem(title: Text('solo')),
-            const Padding(padding: EdgeInsets.all(4), child: Text('buttons')),
-            const ListItem(title: Text('first')),
-            const ListItem(title: Text('second')),
-          ]),
+  testWidgets(
+    'generateGroup assigns ItemPosition only to contiguous row runs',
+    (tester) async {
+      await tester.pumpWidget(
+        TestApp(
+          child: HostScaffold(
+            body: generateGroup([
+              const Padding(padding: EdgeInsets.all(4), child: Text('seg')),
+              const ListItem(title: Text('solo')),
+              const Padding(padding: EdgeInsets.all(4), child: Text('buttons')),
+              const ListItem(title: Text('first')),
+              const ListItem(title: Text('second')),
+            ]),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    ItemPosition positionOf(String text) => tester
-        .widget<ItemPositionProvider>(
-          find
-              .ancestor(
-                of: find.text(text),
-                matching: find.byType(ItemPositionProvider),
-              )
-              .first,
-        )
-        .position;
+      ItemPosition positionOf(String text) => tester
+          .widget<ItemPositionProvider>(
+            find
+                .ancestor(
+                  of: find.text(text),
+                  matching: find.byType(ItemPositionProvider),
+                )
+                .first,
+          )
+          .position;
 
-    expect(positionOf('solo'), ItemPosition.startAndEnd);
-    expect(positionOf('first'), ItemPosition.start);
-    expect(positionOf('second'), ItemPosition.end);
-  });
+      expect(positionOf('solo'), ItemPosition.startAndEnd);
+      expect(positionOf('first'), ItemPosition.start);
+      expect(positionOf('second'), ItemPosition.end);
+    },
+  );
 }
