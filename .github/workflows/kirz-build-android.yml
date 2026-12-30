@@ -163,6 +163,8 @@ jobs:
             test/common/script_custom_proxies_test.dart \
             test/core/api/contract_test.dart \
             test/features/ip_info_test.dart \
+            test/models/aggregate_inline_guard_test.dart \
+            test/models/aggregate_inline_sources_test.dart \
             test/models/aggregate_profile_test.dart \
             test/models/custom_profile_export_test.dart \
             test/models/custom_profile_template_test.dart \
@@ -172,8 +174,11 @@ jobs:
             test/providers/resources_action_test.dart \
             test/views/multiplier_badge_test.dart \
             test/views/proxy_inspect_test.dart \
+            test/views/requests_test.dart \
+            test/views/speed_test_models_test.dart \
             test/views/speed_test_page_test.dart \
             test/widgets/list_section_test.dart \
+            test/widgets/uncovered_views_test.dart \
             test/lint/design_package_test.dart \
             test/lint/layer_direction_test.dart \
             test/lint/superellipse_corners_test.dart \

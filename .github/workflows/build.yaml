@@ -358,7 +358,7 @@ jobs:
         working-directory: concord
         run: cargo run -p xtask -- schema --check
 
-      # Apply after fmt/clippy/tests: 0001 still fails those gates on this submodule.
+      # Apply after fmt/clippy/tests: 0001/0002 are applied right before dependency checks.
       - name: Apply Concord kernel patches
         run: bash tool/apply_concord_patches.sh
 

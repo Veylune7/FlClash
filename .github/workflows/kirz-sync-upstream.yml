@@ -46,6 +46,7 @@ jobs:
             ".github/ISSUE_TEMPLATE/bug_report.yml"
             ".github/ISSUE_TEMPLATE/config.yml"
             ".github/ISSUE_TEMPLATE/feature_request.yml"
+            ".github/workflows/build.yaml"
             ".github/workflows/kirz-build-android.yml"
             ".github/workflows/kirz-build-macos.yml"
             ".github/workflows/kirz-build-windows.yml"
@@ -58,10 +59,15 @@ jobs:
             "android/app/src/main/AndroidManifest.xml"
             "android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl"
             "android/app/src/main/kotlin/com/follow/clash/MainActivity.kt"
+            "android/app/src/main/kotlin/com/follow/clash/ServiceState.kt"
+            "android/app/src/main/kotlin/com/follow/clash/ServiceStateMachine.kt"
+            "android/app/src/main/kotlin/com/follow/clash/TileLabel.kt"
+            "android/app/src/main/kotlin/com/follow/clash/TileService.kt"
             "android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt"
             "android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt"
             "android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt"
             "android/common/src/main/res/values/strings.xml"
+            "android/tests/app/TileLabelTest.kt"
             "arb/intl_en.arb"
             "arb/intl_es.arb"
             "arb/intl_fr.arb"
@@ -93,6 +99,8 @@ jobs:
             "lib/l10n/l10n_zh.dart"
             "lib/manager/app_manager.dart"
             "lib/models/aggregate_profile.dart"
+            "lib/models/aggregate_profile_merge.dart"
+            "lib/models/aggregate_profile_report.dart"
             "lib/models/config.dart"
             "lib/models/custom_profile_export.dart"
             "lib/models/custom_profile_template.dart"
@@ -120,6 +128,7 @@ jobs:
             "lib/views/profiles/custom/custom_proxies.dart"
             "lib/views/profiles/custom/export_yaml.dart"
             "lib/views/profiles/custom/single_node_intake.dart"
+            "lib/views/profiles/custom/single_node_intake_save.dart"
             "lib/views/profiles/custom/template_generator.dart"
             "lib/views/profiles/profiles.dart"
             "lib/views/proxies/card.dart"
@@ -129,11 +138,15 @@ jobs:
             "lib/views/proxies/multiplier_badge.dart"
             "lib/views/proxies/purity_sheet.dart"
             "lib/views/resources.dart"
+            "lib/views/resources_runtime_rules.dart"
             "lib/views/speed_test/speed_test_gauge.dart"
+            "lib/views/speed_test/speed_test_gauge_metrics.dart"
             "lib/views/speed_test/speed_test_page.dart"
+            "lib/views/speed_test/speed_test_page_cards.dart"
             "lib/views/speed_test/speed_test_sheets.dart"
             "lib/views/tools.dart"
             "patches/concord/0001-probe-speed-test.patch"
+            "patches/concord/0002-upgrade-rquickjs-0.15.patch"
             "patches/prism_ui/0001-pop-transition-performance.patch"
             "patches/prism_ui/0002-generate-group-row-positions.patch"
             "test/common/navigator_test.dart"
@@ -141,6 +154,9 @@ jobs:
             "test/core/api/contract_test.dart"
             "test/features/ip_info_test.dart"
             "test/helpers/core_mocks.dart"
+            "test/lint/length_ratchets.txt"
+            "test/models/aggregate_inline_guard_test.dart"
+            "test/models/aggregate_inline_sources_test.dart"
             "test/models/aggregate_profile_test.dart"
             "test/models/custom_profile_export_test.dart"
             "test/models/custom_profile_template_test.dart"
@@ -150,7 +166,9 @@ jobs:
             "test/views/multiplier_badge_test.dart"
             "test/views/proxy_inspect_test.dart"
             "test/views/requests_test.dart"
+            "test/views/speed_test_models_test.dart"
             "test/views/speed_test_page_test.dart"
+            "test/widgets/uncovered_views_pending_adapter.dart"
             "test/widgets/uncovered_views_test.dart"
             "tool/apply_concord_patches.sh"
             "tool/apply_prism_ui_patches.sh"
@@ -420,6 +438,9 @@ jobs:
             git -C concord apply --check ../patches/concord/0001-probe-speed-test.patch 2>/dev/null \
               || git -C concord apply --reverse --check ../patches/concord/0001-probe-speed-test.patch 2>/dev/null \
               || guard_errors+=("patches/concord/0001-probe-speed-test.patch no longer applies cleanly to concord submodule")
+            git -C concord apply --check ../patches/concord/0002-upgrade-rquickjs-0.15.patch 2>/dev/null \
+              || git -C concord apply --reverse --check ../patches/concord/0002-upgrade-rquickjs-0.15.patch 2>/dev/null \
+              || guard_errors+=("patches/concord/0002-upgrade-rquickjs-0.15.patch no longer applies cleanly to concord submodule")
           else
             guard_errors+=("concord submodule unavailable to verify patches/concord/0001-probe-speed-test.patch")
           fi
@@ -497,14 +518,18 @@ jobs:
             .github/workflows/kirz-sync-upstream.yml \
             KIRZ_FORK_NOTES.md \
             android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl \
+            android/app/src/main/kotlin/com/follow/clash/TileLabel.kt \
             android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt \
             android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt \
             android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt \
+            android/tests/app/TileLabelTest.kt \
             lib/common/script_custom_proxies.dart \
             lib/common/speed_test_store.dart \
             lib/features/connection/ip_info_lookup.dart \
             lib/features/connection/ip_info_sheet.dart \
             lib/models/aggregate_profile.dart \
+            lib/models/aggregate_profile_merge.dart \
+            lib/models/aggregate_profile_report.dart \
             lib/models/custom_profile_export.dart \
             lib/models/custom_profile_template.dart \
             lib/models/single_node_intake.dart \
@@ -516,22 +541,29 @@ jobs:
             lib/views/profiles/aggregate.dart \
             lib/views/profiles/custom/export_yaml.dart \
             lib/views/profiles/custom/single_node_intake.dart \
+            lib/views/profiles/custom/single_node_intake_save.dart \
             lib/views/profiles/custom/template_generator.dart \
             lib/views/proxies/config_info_sheet.dart \
             lib/views/proxies/connectivity_sheet.dart \
             lib/views/proxies/inspect_sheet.dart \
             lib/views/proxies/multiplier_badge.dart \
             lib/views/proxies/purity_sheet.dart \
+            lib/views/resources_runtime_rules.dart \
             lib/views/speed_test/speed_test_gauge.dart \
+            lib/views/speed_test/speed_test_gauge_metrics.dart \
             lib/views/speed_test/speed_test_page.dart \
+            lib/views/speed_test/speed_test_page_cards.dart \
             lib/views/speed_test/speed_test_sheets.dart \
             patches/concord/0001-probe-speed-test.patch \
+            patches/concord/0002-upgrade-rquickjs-0.15.patch \
             patches/prism_ui/0001-pop-transition-performance.patch \
             patches/prism_ui/0002-generate-group-row-positions.patch \
             test/common/navigator_test.dart \
             test/common/script_custom_proxies_test.dart \
             test/core/api/contract_test.dart \
             test/features/ip_info_test.dart \
+            test/models/aggregate_inline_guard_test.dart \
+            test/models/aggregate_inline_sources_test.dart \
             test/models/aggregate_profile_test.dart \
             test/models/custom_profile_export_test.dart \
             test/models/custom_profile_template_test.dart \
@@ -540,7 +572,9 @@ jobs:
             test/providers/script_lock_test.dart \
             test/views/multiplier_badge_test.dart \
             test/views/proxy_inspect_test.dart \
+            test/views/speed_test_models_test.dart \
             test/views/speed_test_page_test.dart \
+            test/widgets/uncovered_views_pending_adapter.dart \
             tool/apply_concord_patches.sh \
             tool/apply_prism_ui_patches.sh; do
             [[ -f "${req_file}" ]] || guard_errors+=("${req_file} missing")
