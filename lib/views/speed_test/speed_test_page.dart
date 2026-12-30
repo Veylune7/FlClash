@@ -410,7 +410,15 @@ abstract class _SpeedTestPageHost extends ConsumerState<SpeedTestPage>
         reason == 'durationLimit' ||
         reason == 'byteLimit') {
       _runState = _RunState.completed;
-      _error = null;
+      if (event.error case final err? when err.isNotEmpty) {
+        _error = '上传测速失败：${speedTestErrorText(err)}';
+      } else if (_settings.includeUpload &&
+          reason == 'byteLimit' &&
+          event.uploadMbps < 0) {
+        _error = '下行已触发流量熔断，本次跳过上传测速';
+      } else {
+        _error = null;
+      }
       return;
     }
     if (event.error case final err? when err.isNotEmpty) {

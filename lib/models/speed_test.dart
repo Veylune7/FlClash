@@ -18,7 +18,7 @@ const speedTestGaugeMarks = [
   750.0,
   1000.0,
 ];
-const speedTestConnectTimeoutMs = 8000;
+const speedTestConnectTimeoutMs = 12000;
 const speedTestStallTimeoutMs = 5000;
 const speedTestRetentionDays = 14;
 const speedTestMaxRecords = 100;

@@ -893,7 +893,7 @@ new file mode 100644
 index 0000000..68854e4
 --- /dev/null
 +++ b/crates/engine/src/probe/speed_test.rs
-@@ -0,0 +1,2555 @@
+@@ -0,0 +1,2588 @@
 +use std::convert::Infallible;
 +use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 +use std::pin::{Pin, pin};
@@ -940,7 +940,7 @@ index 0000000..68854e4
 +const DEFAULT_DURATION: Duration = Duration::from_secs(10);
 +const MAX_TRANSFER_DURATION: Duration = Duration::from_secs(20);
 +const MAX_SPEED_TEST_DURATION: Duration = Duration::from_secs(60);
-+const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
++const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 +const DEFAULT_STALL_TIMEOUT: Duration = Duration::from_secs(5);
 +const DEFAULT_STREAMS: usize = 4;
 +const MAX_STREAMS: usize = 8;
@@ -952,10 +952,10 @@ index 0000000..68854e4
 +const WARMUP_RAMP_RATIO: f64 = 0.25;
 +const WARMUP_MAX_TRIM: Duration = Duration::from_secs(3);
 +const MIN_PEAK_ELAPSED: Duration = Duration::from_millis(200);
-+const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(6);
++const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(12);
 +const SPEEDTEST_LATENCY_TIMEOUT: Duration = Duration::from_secs(3);
 +const LATENCY_PROBE_COUNT: usize = 8;
-+const LATENCY_PHASE_CAP: Duration = Duration::from_secs(4);
++const LATENCY_PHASE_CAP: Duration = Duration::from_secs(10);
 +const MAX_META_BODY: usize = 256 * 1024;
 +const MAX_WORKER_ERRORS: usize = 6;
 +const MAX_ERRORS_BEFORE_FIRST_BYTE: usize = 2;
@@ -2241,7 +2241,7 @@ index 0000000..68854e4
 +            streams,
 +            include_upload,
 +            initial_epoch,
-+            setup_deadline: Instant::now() + Duration::from_secs(12),
++            setup_deadline: Instant::now() + Duration::from_secs(20),
 +        };
 +
 +        on_sample(SpeedTestSample {
@@ -2353,10 +2353,14 @@ index 0000000..68854e4
 +
 +        let phase_ctx = run.ctx.child(LATENCY_PHASE_CAP);
 +        let _guard = CancelOnDrop(phase_ctx.clone());
++        let mut current_url = parsed;
 +        let mut conn: Option<KeepAliveConn<Full<Bytes>>> = None;
 +        let mut rtts = Vec::with_capacity(LATENCY_PROBE_COUNT);
++        let mut connect_retries = 0usize;
++        let mut redirects = 0usize;
 +
-+        for index in 0..LATENCY_PROBE_COUNT {
++        let mut index = 0usize;
++        while index < LATENCY_PROBE_COUNT {
 +            if run.cancel.is_cancelled() {
 +                return Err(AttemptOutcome::Cancelled);
 +            }
@@ -2375,10 +2379,11 @@ index 0000000..68854e4
 +                    () = run.cancel.cancelled() => return Err(AttemptOutcome::Cancelled),
 +                    () = run.preempt.cancelled() => return Err(AttemptOutcome::Preempted),
 +                    _ = phase_ctx.done() => break,
-+                    res = self.connect_http1::<Full<Bytes>>(&phase_ctx, run.proxy, &parsed) => res,
++                    res = self.connect_http1::<Full<Bytes>>(&phase_ctx, run.proxy, &current_url) => res,
 +                };
 +                match connected {
 +                    Ok(active) => {
++                        connect_retries = 0;
 +                        if carry.chains.is_empty() && !active.chains.is_empty() {
 +                            carry.chains = active.chains.clone();
 +                        }
@@ -2387,7 +2392,19 @@ index 0000000..68854e4
 +                        }
 +                        conn = Some(active);
 +                    }
-+                    Err(_) => break,
++                    Err(_) => {
++                        if connect_retries < 1 {
++                            connect_retries += 1;
++                            tokio::select! {
++                                biased;
++                                () = run.cancel.cancelled() => return Err(AttemptOutcome::Cancelled),
++                                () = run.preempt.cancelled() => return Err(AttemptOutcome::Preempted),
++                                _ = phase_ctx.done() => break,
++                                () = sleep(Duration::from_millis(150)) => continue,
++                            }
++                        }
++                        break;
++                    }
 +                }
 +            }
 +            let Some(active) = conn.as_mut() else {
@@ -2399,13 +2416,24 @@ index 0000000..68854e4
 +                () = run.cancel.cancelled() => return Err(AttemptOutcome::Cancelled),
 +                () = run.preempt.cancelled() => return Err(AttemptOutcome::Preempted),
 +                _ = phase_ctx.done() => break,
-+                res = active.send_get(&parsed) => res,
++                res = active.send_get(&current_url) => res,
 +            };
 +            match resp {
 +                Ok(response) => {
 +                    let rtt_ms = started.elapsed().as_secs_f64() * 1000.0;
 +                    let (parts, incoming) = response.into_parts();
-+                    if parsed.host_str() == Some("speed.cloudflare.com")
++                    if let Some(next_url) = redirect_of(&current_url, parts.status, &parts.headers)
++                        && redirects < MAX_REDIRECTS
++                    {
++                        if validate_url_for_engine(next_url.as_str()).is_err() {
++                            break;
++                        }
++                        current_url = next_url;
++                        redirects += 1;
++                        conn = None;
++                        continue;
++                    }
++                    if current_url.host_str() == Some("speed.cloudflare.com")
 +                        && let Some(colo) = parts
 +                            .headers
 +                            .get("cf-ray")
@@ -2424,7 +2452,7 @@ index 0000000..68854e4
 +                    if wants_connection_close(&parts.headers) {
 +                        conn = None;
 +                    }
-+                    if accepted_status(parts.status) {
++                    if accepted_status(parts.status) || parts.status == StatusCode::NO_CONTENT {
 +                        rtts.push(rtt_ms);
 +                        let (lat, jit) = compute_latency_stats(&rtts);
 +                        carry.latency_ms = lat;
@@ -2443,9 +2471,12 @@ index 0000000..68854e4
 +                            ..SpeedTestSample::default()
 +                        });
 +                    }
++                    redirects = 0;
++                    index += 1;
 +                }
 +                Err(_) => {
 +                    conn = None;
++                    index += 1;
 +                }
 +            }
 +        }
@@ -3014,6 +3045,7 @@ index 0000000..68854e4
 +        let mut total_bytes = dl_bytes;
 +        let mut final_reason = dl_reason;
 +        let mut peak_mbps = dl_peak;
++        let mut upload_error: Option<String> = None;
 +
 +        let can_upload =
 +            run.include_upload && dl_reason != "byteLimit" && total_bytes < run.max_bytes;
@@ -3049,12 +3081,13 @@ index 0000000..68854e4
 +                PhaseStop::Cancelled => return AttemptOutcome::Cancelled,
 +                PhaseStop::Preempted => return AttemptOutcome::Preempted,
 +                PhaseStop::NetworkChanged => return AttemptOutcome::NetworkChanged,
-+                PhaseStop::Failed(_, _) => {
++                PhaseStop::Failed(_, err) => {
 +                    carry.upload_mbps = -1.0;
++                    upload_error = Some(err);
 +                    final_reason = "completed";
 +                }
 +            }
-+        } else if !run.include_upload || target.upload_url.is_none() {
++        } else if !run.include_upload || target.upload_url.is_none() || dl_reason == "byteLimit" {
 +            carry.upload_mbps = -1.0;
 +        }
 +
@@ -3079,7 +3112,7 @@ index 0000000..68854e4
 +            chains: carry.chains,
 +            done: true,
 +            end_reason: Some(final_reason),
-+            error: None,
++            error: upload_error,
 +        });
 +        AttemptOutcome::Finished
 +    }
