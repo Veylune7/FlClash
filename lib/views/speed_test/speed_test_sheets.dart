@@ -240,6 +240,53 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
     );
   }
 
+  Widget _buildSpeedtestServerRow(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    final serverText =
+        _settings.pinnedServer?.displayLabel ?? '自动选择（经所选出口并发测延）';
+    return PressSurface(
+      fill: Colors.transparent,
+      shape: AppShape.md,
+      onPressed: () => unawaited(_pickServer()),
+      child: ListRow(
+        leading: const GlyphIcon(AppGlyphs.dns),
+        useItemIcon: true,
+        title: const Text('Speedtest 服务器'),
+        subtitle: EmojiText(serverText),
+        trailing: GlyphIcon(
+          AppGlyphs.chevronForward,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        minHeight: context.listRowHeight,
+      ),
+    );
+  }
+
+  Widget _buildUploadToggleRow(BuildContext context) {
+    return PressSurface(
+      fill: Colors.transparent,
+      shape: AppShape.md,
+      onPressed: () => setState(
+        () => _settings = _settings.copyWith(
+          includeUpload: !_settings.includeUpload,
+        ),
+      ),
+      child: ListRow(
+        title: const Text('同时测试上传速度'),
+        subtitle: const Text('下载完成后自动继续流式上传测速'),
+        trailing: Switch(
+          value: _settings.includeUpload,
+          onChanged: (value) => setState(
+            () => _settings = _settings.copyWith(includeUpload: value),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        minHeight: context.listRowHeight,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -267,16 +314,7 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
                 ),
               ),
               if (_settings.provider == SpeedTestProvider.speedtest)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.dns),
-                  title: const Text('Speedtest 服务器'),
-                  subtitle: Text(
-                    _settings.pinnedServer?.displayLabel ??
-                        '自动选择（经所选出口并发测延）',
-                  ),
-                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: () => unawaited(_pickServer()),
-                ),
+                _buildSpeedtestServerRow(context),
             ],
           ),
           generateSection(
@@ -313,14 +351,7 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
                 onChanged: (value) =>
                     setState(() => _settings = _settings.copyWith(fuse: value)),
               ),
-              ListItem.toggle(
-                title: const Text('同时测试上传速度'),
-                subtitle: const Text('下载完成后自动继续流式上传测速'),
-                value: _settings.includeUpload,
-                onChanged: (value) => setState(
-                  () => _settings = _settings.copyWith(includeUpload: value),
-                ),
-              ),
+              _buildUploadToggleRow(context),
             ],
           ),
         ],

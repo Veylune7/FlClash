@@ -9,6 +9,7 @@ import 'package:fl_clash/models/speed_test.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/speed_test/speed_test_gauge.dart';
 import 'package:fl_clash/views/speed_test/speed_test_page.dart';
+import 'package:fl_clash/views/speed_test/speed_test_sheets.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -496,6 +497,104 @@ void main() {
         TonalButtonTheme.glassOf(tester.element(find.text('代理'))),
         isTrue,
       );
+    },
+  );
+
+  testWidgets(
+    'Speedtest server row in settings blends into section without card fill or truncation',
+    (tester) async {
+      tester.view.physicalSize = _view;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      late BuildContext sheetHost;
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [
+            viewSizeProvider.overrideWithBuild((_, _) => _view),
+            appSettingProvider.overrideWithBuild(
+              (_, _) => const AppSettingProps(),
+            ),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+          ],
+          child: HostScaffold(
+            body: Builder(
+              builder: (context) {
+                sheetHost = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      unawaited(
+        showSpeedTestSettingsSheet(
+          sheetHost,
+          settings: const SpeedTestSettings(
+            provider: SpeedTestProvider.speedtest,
+            pinnedServer: SpeedTestServerNode(
+              host: 'speed.tokyo.example:8080',
+              name: 'Tokyo Metropolitan',
+              cc: 'JP',
+              sponsor: 'Example Fiber Backbone',
+            ),
+          ),
+          proxy: 'Tokyo-01',
+          api: mocks.api,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final titleFinder = find.text('Speedtest 服务器');
+      expect(titleFinder, findsOneWidget);
+      expect(
+        find.text('Example Fiber Backbone · Tokyo Metropolitan (JP)'),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: titleFinder,
+          matching: find.byType(DecorationListItem),
+        ),
+        findsNothing,
+      );
+      final pressSurface = tester.widget<PressSurface>(
+        find
+            .ancestor(of: titleFinder, matching: find.byType(PressSurface))
+            .first,
+      );
+      expect(pressSurface.fill, Colors.transparent);
+      expect(pressSurface.side, BorderSide.none);
+      final subtitleWidget = tester.widget<EmojiText>(
+        find.ancestor(
+          of: find.text('Example Fiber Backbone · Tokyo Metropolitan (JP)'),
+          matching: find.byType(EmojiText),
+        ),
+      );
+      expect(subtitleWidget.maxLines, isNull);
+
+      final uploadTitleFinder = find.text('同时测试上传速度');
+      expect(uploadTitleFinder, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: uploadTitleFinder,
+          matching: find.byType(DecorationListItem),
+        ),
+        findsNothing,
+      );
+      final uploadSurface = tester.widget<PressSurface>(
+        find
+            .ancestor(of: uploadTitleFinder, matching: find.byType(PressSurface))
+            .first,
+      );
+      expect(uploadSurface.fill, Colors.transparent);
+      expect(uploadSurface.side, BorderSide.none);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      await tester.tap(uploadTitleFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     },
   );
 }
