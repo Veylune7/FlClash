@@ -410,47 +410,18 @@ proxies:
           excludeAdNodes: false,
         );
 
-        expect(outcome.hasProxies, isTrue);
-        expect(outcome.report.totalProxies, 6);
-        expect(outcome.report.inlineNodeCount, 5);
-        expect(outcome.report.droppedDialerCount, 3);
-        expect(outcome.report.allSourcesMissing, isFalse);
-
-        final doc = loadPlainYaml(outcome.yamlText!) as Map;
-        final proxies = (doc['proxies'] as List).cast<Map>();
-        final byName = {for (final p in proxies) p['name'] as String: p};
-
-        expect(byName['N1 日本中转']?['dialer-proxy'], 'S1 香港 01');
-        expect(byName['N2 家宽落地']?['dialer-proxy'], 'N1 日本中转');
-        expect(byName['N3 环路A']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N4 环路B']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N5 缺失前置']?.containsKey('dialer-proxy'), isFalse);
-
-        final candidates = extractAggregateDialerCandidates(outcome.yamlText!);
-        expect(candidates, hasLength(6));
-        final dialerMap = {
-          for (final c in candidates) c.name: ?c.dialerProxy,
-        };
+        expect(outcome.hasProxies, isFalse);
+        expect(outcome.yamlText, isNull);
+        expect(outcome.report.lastError, contains('链式环路'));
+        expect(outcome.report.lastError, contains('N3'));
+        expect(outcome.report.lastError, contains('N4'));
         expect(
-          aggregateDialerLoopsOf(
-            nodeName: 'S1 香港 01',
-            existingDialers: dialerMap,
-          )('N2 家宽落地'),
-          isNotEmpty,
-        );
-        expect(
-          aggregateDialerLoopsOf(
-            nodeName: 'N9 新落地',
-            existingDialers: dialerMap,
-          )('N2 家宽落地'),
-          isEmpty,
-        );
-        expect(
-          aggregateDialerLoopsOf(
-            nodeName: 'N9 新落地',
-            existingDialers: dialerMap,
-          )('N9 新落地'),
-          {'N9 新落地'},
+          shouldPreserveExistingAggregate(
+            isNew: false,
+            existingFilePresent: true,
+            outcome: outcome,
+          ),
+          isTrue,
         );
       },
     );
@@ -587,7 +558,7 @@ proxies:
         final v3 = decodeAggregateSpecsJsonWithVersion(v3Raw);
         expect(v3.unsupportedVersion, isTrue);
         expect(v3.version, 3);
-        expect(v3.specs, isEmpty);
+        expect(v3.specs, specs);
       },
     );
 
@@ -676,18 +647,19 @@ proxies:
           excludeAdNodes: false,
         );
 
-        expect(outcome.hasProxies, isTrue);
-        expect(outcome.report.droppedDialerCount, 5);
-        final doc = loadPlainYaml(outcome.yamlText!) as Map;
-        final proxies = (doc['proxies'] as List).cast<Map>();
-        final byName = {for (final p in proxies) p['name'] as String: p};
-
-        expect(byName['S1 节点A']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N1 节点B']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N2 三环1']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N3 三环2']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N4 三环3']?.containsKey('dialer-proxy'), isFalse);
-        expect(byName['N5 正常落地']?['dialer-proxy'], 'S1 前置正常');
+        expect(outcome.hasProxies, isFalse);
+        expect(outcome.yamlText, isNull);
+        expect(outcome.report.lastError, contains('链式环路'));
+        expect(outcome.report.lastError, contains('S1'));
+        expect(outcome.report.lastError, contains('N1'));
+        expect(
+          shouldPreserveExistingAggregate(
+            isNew: false,
+            existingFilePresent: true,
+            outcome: outcome,
+          ),
+          isTrue,
+        );
       },
     );
 
@@ -837,21 +809,18 @@ proxies:
       },
     );
 
-    test(
-      'sanitizes share links, secrets and definitions from log errors',
-      () {
-        final sanitized = sanitizeAggregateLogError(
-          'failed to parse vless://11111111-2222-3333-4444-555555555555@example.com:443?security=reality#node '
-          'uuid=abc-123 password:secret-pw "definition":{"server":"1.2.3.4","uuid":"xyz"}',
-        );
-        expect(sanitized, isNot(contains('vless://')));
-        expect(sanitized, isNot(contains('11111111')));
-        expect(sanitized, isNot(contains('abc-123')));
-        expect(sanitized, isNot(contains('secret-pw')));
-        expect(sanitized, isNot(contains('1.2.3.4')));
-        expect(sanitized, contains('[redacted-link]'));
-        expect(sanitized, contains('[redacted]'));
-      },
-    );
+    test('sanitizes share links, secrets and definitions from log errors', () {
+      final sanitized = sanitizeAggregateLogError(
+        'failed to parse vless://11111111-2222-3333-4444-555555555555@example.com:443?security=reality#node '
+        'uuid=abc-123 password:secret-pw "definition":{"server":"1.2.3.4","uuid":"xyz"}',
+      );
+      expect(sanitized, isNot(contains('vless://')));
+      expect(sanitized, isNot(contains('11111111')));
+      expect(sanitized, isNot(contains('abc-123')));
+      expect(sanitized, isNot(contains('secret-pw')));
+      expect(sanitized, isNot(contains('1.2.3.4')));
+      expect(sanitized, contains('[redacted-link]'));
+      expect(sanitized, contains('[redacted]'));
+    });
   });
 }

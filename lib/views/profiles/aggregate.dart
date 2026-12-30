@@ -121,10 +121,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
 
   void _addSource(Profile profile) {
     if (_sources.any((s) => s.profileId == profile.id)) return;
-    final tag = defaultAggregateTag(
-      _sources.length + 1,
-      taken: _takenTags(),
-    );
+    final tag = defaultAggregateTag(_sources.length + 1, taken: _takenTags());
     setState(() {
       _sources.add(AggregateSource(profileId: profile.id, tag: tag));
     });
@@ -269,7 +266,10 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
       Navigator.of(context).pop();
     } catch (error) {
       if (mounted) {
-        dialogs.showBanner(compactError(error), level: BannerLevel.error);
+        dialogs.showBanner(
+          sanitizeAggregateLogError(error),
+          level: BannerLevel.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -298,7 +298,10 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
       }
     } catch (error) {
       if (mounted) {
-        dialogs.showBanner(compactError(error), level: BannerLevel.error);
+        dialogs.showBanner(
+          sanitizeAggregateLogError(error),
+          level: BannerLevel.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _syncing = false);
@@ -311,7 +314,8 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     final currentScriptId = scriptMap.containsKey(_scriptId) ? _scriptId : null;
     return generateSection(
       title: '基本信息与覆写脚本',
-      footer: '合并节点写入标准配置文件后直接走现有脚本管线（支持 MyClash 与 customProxyConfigs 链式落地），未挂脚本时自动附带兜底 Proxy 选择组。',
+      footer:
+          '合并节点写入标准配置文件后直接走现有脚本管线（支持 MyClash 与 customProxyConfigs 链式落地），未挂脚本时自动附带兜底 Proxy 选择组。',
       items: [
         ListItem.input(
           title: const Text('配置名称'),
@@ -422,9 +426,13 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
 
   Widget _buildInlineNodesSection() {
     final canRemove = _totalSourceCount > 1;
+    final writeBlocked = ref
+        .read(aggregateProfilesProvider.notifier)
+        .isWriteBlockedByVersion;
     return generateSection(
       title: '已选单节点源（${_inlineNodes.length} 个）',
-      footer: '单节点作为内联源与订阅合并后共同走同一套覆写脚本（含落地链式 dialer-proxy）；删除聚合时配方内单节点凭据会一并清除（勾选保存到本地节点库的副本除外）。',
+      footer:
+          '单节点作为内联源与订阅合并后共同走同一套覆写脚本（含落地链式 dialer-proxy）；删除聚合时配方内单节点凭据会一并清除（勾选保存到本地节点库的副本除外）。',
       items: [
         if (_inlineNodes.isEmpty)
           if (_isEditing)
@@ -432,7 +440,9 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
               leading: const GlyphIcon(AppGlyphs.addCircle),
               title: const Text('添加单节点源'),
               subtitle: const Text('从剪贴板、扫码、文件或 YAML 录入并支持链式落地'),
-              onTap: () => unawaited(_handleAddInlineNode()),
+              onTap: writeBlocked
+                  ? null
+                  : () => unawaited(_handleAddInlineNode()),
             )
           else
             const ListItem(
@@ -451,7 +461,9 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
               leading: const GlyphIcon(AppGlyphs.addCircle),
               title: const Text('继续添加单节点'),
               subtitle: const Text('通过剪贴板、扫码、文件或 YAML 录入并入此聚合'),
-              onTap: () => unawaited(_handleAddInlineNode()),
+              onTap: writeBlocked
+                  ? null
+                  : () => unawaited(_handleAddInlineNode()),
             ),
         ],
       ],
@@ -464,17 +476,17 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     required bool canRemove,
   }) {
     final otherTags = _takenTags(excludeInlineIndex: index);
-    final addrPart = node.address == null ? '' : ' · ${node.address}';
-    final dialerPart =
-        node.dialerProxy == null || node.dialerProxy!.trim().isEmpty
-        ? ''
-        : '\n前置：${node.dialerProxy}';
     return ListItem.input(
-      title: Text(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '标签：${node.tag} · ${node.type}$addrPart$dialerPart',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      title: Text(node.name),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('标签：${node.tag}'),
+          Text(node.invalid ? '类型：定义无效' : '类型：${node.type}'),
+          if (node.address != null) Text('地址：${node.address}'),
+          if (node.dialerProxy != null && node.dialerProxy!.trim().isNotEmpty)
+            Text('前置：${node.dialerProxy}'),
+        ],
       ),
       dialogTitle: '编辑单节点短标签（${node.name}）',
       value: node.tag,

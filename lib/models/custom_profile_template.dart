@@ -321,6 +321,21 @@ String defaultAdExcludeRegex() {
   return parts.join('|');
 }
 
+final _inlineRegexFlags = RegExp(r'\(\?[a-zA-Z-]+\)');
+
+String stripInlineRegexFlags(String pattern) =>
+    pattern.replaceAll(_inlineRegexFlags, '');
+
+RegExp compileClashFilterRegExp(String pattern) {
+  return RegExp(stripInlineRegexFlags(pattern), caseSensitive: false);
+}
+
+RegExp? compileAdExcludePattern() {
+  final raw = defaultAdExcludeRegex();
+  if (raw.isEmpty) return null;
+  return compileClashFilterRegExp(raw);
+}
+
 class StandardTemplateOptions {
   final List<String> selectedProviderLabels;
   final bool addProviderPrefix;
@@ -419,7 +434,9 @@ CustomProfileImport buildStandardTemplateImport({
       if (options.selectedServiceIds.contains(service.id)) service,
   ];
 
-  final regionSelectors = [for (final region in activeRegions) region.groupName];
+  final regionSelectors = [
+    for (final region in activeRegions) region.groupName,
+  ];
   final nonHkRegionSelectors = [
     for (final region in activeRegions)
       if (region.id != 'hk') region.groupName,

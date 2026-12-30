@@ -9,6 +9,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/banner.dart';
 
 typedef _MergeWorkerArgs = ({
   List<AggregateSourceInput> sources,
@@ -29,6 +30,7 @@ class AggregateProfilesNotifier
     extends Notifier<Map<int, AggregateProfileSpec>> {
   final _writes = SerialTaskScheduler();
   final _pendingRebuilds = <int>{};
+  final _chainNoticeIds = <int>{};
   Timer? _debounceTimer;
   Future<Map<int, AggregateProfileSpec>>? _loadFuture;
   bool _loaded = false;
@@ -80,7 +82,8 @@ class AggregateProfilesNotifier
       if (decoded.unsupportedVersion) {
         _unsupportedDiskVersion = decoded.version;
         _loaded = true;
-        state = const <int, AggregateProfileSpec>{};
+        final kept = Map<int, AggregateProfileSpec>.unmodifiable(decoded.specs);
+        state = kept;
         commonPrint.log(
           'aggregate_profiles.json version v${decoded.version} exceeds supported v$aggregateSpecsSchemaVersion; writes blocked',
           logLevel: LogLevel.warning,
@@ -385,6 +388,14 @@ class AggregateProfilesNotifier
               .applyProfileDebounce(silence: true);
         }
       }
+      if (_chainNoticeIds.remove(aggregateProfileId) &&
+          (outcome.report.droppedDialerCount > 0 ||
+              outcome.report.lastError.contains('链式环路'))) {
+        dialogs.showBanner(
+          '源订阅已删除，聚合「${profile.realLabel}」的链式前置已失效。请打开聚合配置查看合并报告。',
+          level: BannerLevel.warning,
+        );
+      }
       return outcome.report;
     });
   }
@@ -477,6 +488,7 @@ class AggregateProfilesNotifier
         await _persist(nextSpecs);
       }
       if (toRebuild.isNotEmpty) {
+        _chainNoticeIds.addAll(toRebuild);
         _scheduleRebuilds(toRebuild);
       }
     });
@@ -486,7 +498,7 @@ class AggregateProfilesNotifier
     unawaited(
       ensureLoaded().then((specs) {
         if (!ref.mounted || specs.isEmpty) return;
-        final existingIds = {for (final p in ref.read(profilesProvider) ) p.id};
+        final existingIds = {for (final p in ref.read(profilesProvider)) p.id};
         final missingSources = <int>{};
         final liveAggregates = <int>{};
         for (final entry in specs.entries) {
@@ -522,6 +534,40 @@ class AggregateProfilesNotifier
         unawaited(rebuildAggregate(id, throwOnError: false));
       }
     });
+  }
+
+  Future<
+    ({
+      AggregateMergeOutcome? outcome,
+      ({AggregateMergeReport report, bool changed})? failure,
+    })
+  >
+  _mergeOrFailure({
+    required List<AggregateSourceInput> inputs,
+    required AggregateProfileSpec spec,
+    required bool throwOnError,
+  }) async {
+    try {
+      final outcome = await compute(_mergeWorker, (
+        sources: inputs,
+        inlineNodes: spec.inlineNodes,
+        enablePrefix: spec.enablePrefix,
+        excludeAdNodes: spec.excludeAdNodes,
+      ));
+      return (outcome: outcome, failure: null);
+    } catch (error) {
+      final message = '合并失败（已保留上一版配置）：${sanitizeAggregateLogError(error)}';
+      if (throwOnError) {
+        throw MessageException(message);
+      }
+      return (
+        outcome: null,
+        failure: (
+          report: AggregateMergeReport(lastError: message),
+          changed: false,
+        ),
+      );
+    }
   }
 
   Future<({AggregateMergeReport report, bool changed})> _buildAndCommit({
@@ -586,12 +632,13 @@ class AggregateProfilesNotifier
       );
     }
 
-    final outcome = await compute(_mergeWorker, (
-      sources: inputs,
-      inlineNodes: spec.inlineNodes,
-      enablePrefix: spec.enablePrefix,
-      excludeAdNodes: spec.excludeAdNodes,
-    ));
+    final merge = await _mergeOrFailure(
+      inputs: inputs,
+      spec: spec,
+      throwOnError: throwOnError,
+    );
+    if (merge.failure != null) return merge.failure!;
+    final outcome = merge.outcome!;
 
     final targetFile = await profile.file;
     final existingFilePresent = !isNew && await targetFile.exists();
@@ -626,7 +673,8 @@ class AggregateProfilesNotifier
 
     if (existingFilePresent) {
       final existing = await targetFile.readAsString();
-      if (existing == mergedYaml) {
+      if (existing == mergedYaml ||
+          aggregateYamlSemanticallyEqual(existing, mergedYaml)) {
         return (report: outcome.report, changed: false);
       }
     }

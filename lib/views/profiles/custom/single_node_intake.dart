@@ -137,14 +137,16 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     final candidates = await notifier.readAggregateDialerCandidates(
       aggregateProfileId,
     );
-    if (!mounted ||
-        _target != _IntakeTarget.aggregate(aggregateProfileId)) {
+    if (!mounted || _target != _IntakeTarget.aggregate(aggregateProfileId)) {
       return;
     }
     final spec = specs[aggregateProfileId];
     final nextTag = spec == null
         ? 'N1'
-        : defaultInlineNodeTag(spec.inlineNodes.length + 1, taken: spec.allTags);
+        : defaultInlineNodeTag(
+            spec.inlineNodes.length + 1,
+            taken: spec.allTags,
+          );
     setState(() {
       _aggregateTag = nextTag;
       _aggregateCandidates = candidates;
@@ -249,14 +251,13 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       if (parsed == null) {
         final links = extractShareLinkLines(trimmed);
         if (links.isNotEmpty) {
-          final decoded = await ref
-              .read(coreHandlerProvider)
-              .decodeShareLinks([links.first]);
+          final decoded = await ref.read(coreHandlerProvider).decodeShareLinks([
+            links.first,
+          ]);
           if (decoded.isNotEmpty && decoded.first.isNotEmpty) {
             parsed = Map<String, dynamic>.from(decoded.first.first)
               ..remove('dialer-proxy');
-            extraCount =
-                (links.length - 1) + (decoded.first.length - 1);
+            extraCount = (links.length - 1) + (decoded.first.length - 1);
           }
         }
       }
@@ -430,7 +431,10 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
   String _effectiveAggregateTag(AggregateProfileSpec spec) {
     final typed = _aggregateTag.trim();
     if (typed.isNotEmpty) return typed;
-    return defaultInlineNodeTag(spec.inlineNodes.length + 1, taken: spec.allTags);
+    return defaultInlineNodeTag(
+      spec.inlineNodes.length + 1,
+      taken: spec.allTags,
+    );
   }
 
   String? _previewDisplayName() {
@@ -494,9 +498,10 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         ? _nameController.text.trim()
         : linkProxyName(definition);
     final resolvedName = rawName.isEmpty ? type : rawName;
-    final cleaned = canonicalizeProxyDefinition(
-      <String, dynamic>{...definition, 'name': resolvedName},
-    )..remove('dialer-proxy');
+    final cleaned = canonicalizeProxyDefinition(<String, dynamic>{
+      ...definition,
+      'name': resolvedName,
+    })..remove('dialer-proxy');
     final effectiveDialer = _role == SingleNodeRole.landing
         ? _dialerTarget?.trim()
         : null;
@@ -545,10 +550,10 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         for (final proxy in existingProxies) proxy.name,
       };
       final libraryName = freeProxyName(resolvedName, libraryTaken);
-      libraryProxy = CustomProxy.fromDefinition(
-        <String, dynamic>{...cleaned, 'name': libraryName},
-        id: snowflake.id,
-      );
+      libraryProxy = CustomProxy.fromDefinition(<String, dynamic>{
+        ...cleaned,
+        'name': libraryName,
+      }, id: snowflake.id);
     }
 
     final inlineSource = AggregateInlineNodeSource(
@@ -626,8 +631,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         return;
       }
       final dialersByName = {
-        for (final proxy in existingProxies)
-          proxy.name: ?dialersMap[proxy.id],
+        for (final proxy in existingProxies) proxy.name: ?dialersMap[proxy.id],
       };
       final plan = buildSingleNodeSavePlan(
         definition: definition,
@@ -965,11 +969,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
               ),
               ListItem(
                 title: const Text('合并后最终名'),
-                subtitle: Text(
-                  finalPreviewName ?? '解析节点后显示合并后最终名',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                subtitle: Text(finalPreviewName ?? '解析节点后显示合并后最终名'),
               ),
               ListItem.toggle(
                 title: const Text('同时保存到本地节点库'),
@@ -1007,7 +1007,8 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
                         : null,
                   ),
                   trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                  onTap: _loadingAggregateCandidates ||
+                  onTap:
+                      _loadingAggregateCandidates ||
                           _aggregateCandidates.isEmpty
                       ? null
                       : () => unawaited(_selectAggregateDialer(context, spec)),
@@ -1024,8 +1025,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
 
     final profileId = activeTarget.profileId!;
     final groups =
-        ref.watch(proxyGroupsProvider(profileId)).value ??
-        const <ProxyGroup>[];
+        ref.watch(proxyGroupsProvider(profileId)).value ?? const <ProxyGroup>[];
     final profileData = ref.watch(customProfileDataProvider(profileId));
     final proxies =
         ref.watch(customProxiesProvider).value ?? const <CustomProxy>[];
@@ -1114,8 +1114,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       customProfiles,
     );
     final aggregateNotifier = ref.read(aggregateProfilesProvider.notifier);
-    final versionBlockMessage =
-        activeTarget.kind == _IntakeTargetKind.aggregate
+    final versionBlockMessage = activeTarget.kind == _IntakeTargetKind.aggregate
         ? aggregateNotifier.unsupportedVersionMessage
         : null;
     final loopError = _currentLoopError(activeTarget, aggregateSpecs);

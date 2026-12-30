@@ -360,8 +360,15 @@ class ProfileItem extends ConsumerWidget {
   SubscriptionInfo? get _subscriptionInfo =>
       profile.type == ProfileType.url ? profile.subscriptionInfo : null;
 
-  String _subtitle(BuildContext context, AggregateProfileSpec? aggregateSpec) {
+  String _subtitle(
+    BuildContext context,
+    AggregateProfileSpec? aggregateSpec, {
+    required bool writeBlocked,
+  }) {
     if (aggregateSpec != null) {
+      if (writeBlocked) {
+        return '聚合 · 配方版本过高，请升级后再编辑';
+      }
       final subCount = aggregateSpec.sources.length;
       final nodeCount = aggregateSpec.inlineNodes.length;
       if (aggregateSpec.lastReport?.allSourcesMissing == true ||
@@ -605,6 +612,9 @@ class ProfileItem extends ConsumerWidget {
       aggregateProfilesProvider.select((specs) => specs[profile.id]),
     );
     final isAggregate = aggregateSpec != null;
+    final writeBlocked = ref
+        .read(aggregateProfilesProvider.notifier)
+        .isWriteBlockedByVersion;
     final subscriptionInfo = _subscriptionInfo;
     final isSelected = profile.id == groupValue;
     return ContextMenuRegion(
@@ -638,9 +648,9 @@ class ProfileItem extends ConsumerWidget {
             style: AppTextStyle.headline.of(context),
           ),
           subtitle: Text(
-            _subtitle(context, aggregateSpec),
+            _subtitle(context, aggregateSpec, writeBlocked: writeBlocked),
             style: AppTextStyle.footnote.of(context).toLighter,
-            maxLines: 1,
+            maxLines: isAggregate ? 2 : 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
