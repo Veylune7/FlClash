@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/aggregate_profile.dart';
 import 'package:fl_clash/models/custom_profile_issues.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart';
@@ -134,6 +135,38 @@ String? dialerUdpWarningOf({
   if (_udpRequiredLandingTypes.contains(landingType) &&
       _udpOptInProxyTypes.contains(dialerType) &&
       udpFlag != true) {
+    return '当前落地协议为 $landingType，但前置节点「$target」未显式开启 udp: true，建议确认前置支持 UDP 转发。';
+  }
+  return null;
+}
+
+String? aggregateDialerUdpWarningOf({
+  required String dialerTarget,
+  required Map<String, dynamic> landingDefinition,
+  required Iterable<AggregateDialerCandidate> candidates,
+}) {
+  final target = dialerTarget.trim();
+  if (target.isEmpty) {
+    return null;
+  }
+  AggregateDialerCandidate? matched;
+  for (final candidate in candidates) {
+    if (candidate.name == target) {
+      matched = candidate;
+      break;
+    }
+  }
+  if (matched == null) {
+    return null;
+  }
+  final dialerType = matched.type.toLowerCase();
+  if (_tcpOnlyProxyTypes.contains(dialerType) || matched.udp == false) {
+    return '前置节点「$target」不支持或已关闭 UDP，落地链式中的 UDP 流量（如 QUIC/WireGuard/Hysteria2）可能无法连通。';
+  }
+  final landingType = landingDefinition['type']?.toString().toLowerCase() ?? '';
+  if (_udpRequiredLandingTypes.contains(landingType) &&
+      _udpOptInProxyTypes.contains(dialerType) &&
+      matched.udp != true) {
     return '当前落地协议为 $landingType，但前置节点「$target」未显式开启 udp: true，建议确认前置支持 UDP 转发。';
   }
   return null;

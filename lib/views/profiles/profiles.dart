@@ -10,6 +10,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/views/profiles/custom/export_yaml.dart';
+import 'package:fl_clash/views/profiles/custom/single_node_intake.dart';
 import 'package:fl_clash/views/profiles/extend/extend.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -361,11 +362,19 @@ class ProfileItem extends ConsumerWidget {
 
   String _subtitle(BuildContext context, AggregateProfileSpec? aggregateSpec) {
     if (aggregateSpec != null) {
+      final subCount = aggregateSpec.sources.length;
+      final nodeCount = aggregateSpec.inlineNodes.length;
       if (aggregateSpec.lastReport?.allSourcesMissing == true ||
-          aggregateSpec.sources.isEmpty) {
-        return '聚合 · 源订阅已缺失';
+          (subCount == 0 && nodeCount == 0)) {
+        return '聚合 · 来源已缺失';
       }
-      return '聚合 · ${aggregateSpec.sources.length} 个订阅';
+      if (subCount > 0 && nodeCount > 0) {
+        return '聚合 · $subCount 订阅 + $nodeCount 单节点';
+      }
+      if (nodeCount > 0) {
+        return '聚合 · $nodeCount 个单节点';
+      }
+      return '聚合 · $subCount 个订阅';
     }
     final info = _subscriptionInfo;
     if (info != null && info.usage != null) {
@@ -484,12 +493,23 @@ class ProfileItem extends ConsumerWidget {
         label: isAggregate ? '编辑聚合源' : appLocalizations.edit,
         onPressed: () => _handleEdit(context, isAggregate: isAggregate),
       ),
-      if (isAggregate)
+      if (isAggregate) ...[
+        PopupMenuItem(
+          glyph: AppGlyphs.addCircle,
+          label: '添加单节点',
+          onPressed: () => unawaited(
+            BaseNavigator.push<void>(
+              context,
+              SingleNodeIntakeView(initialAggregateProfileId: profile.id),
+            ),
+          ),
+        ),
         PopupMenuItem(
           glyph: AppGlyphs.sync,
           label: '同步源订阅',
           onPressed: () => unawaited(_handleSyncAggregate(context, ref)),
         ),
+      ],
       if (isCustom) ...[
         PopupMenuItem(
           glyph: AppGlyphs.textShort,

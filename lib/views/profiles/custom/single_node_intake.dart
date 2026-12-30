@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/models/aggregate_profile.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart' hide FileInfo;
 import 'package:fl_clash/models/single_node_intake.dart';
@@ -16,10 +17,45 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+enum _IntakeTargetKind { libraryOnly, aggregate, custom }
+
+@immutable
+class _IntakeTarget {
+  final _IntakeTargetKind kind;
+  final int? profileId;
+
+  const _IntakeTarget.libraryOnly()
+    : kind = _IntakeTargetKind.libraryOnly,
+      profileId = null;
+
+  const _IntakeTarget.aggregate(int id)
+    : kind = _IntakeTargetKind.aggregate,
+      profileId = id;
+
+  const _IntakeTarget.custom(int id)
+    : kind = _IntakeTargetKind.custom,
+      profileId = id;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _IntakeTarget &&
+          other.kind == kind &&
+          other.profileId == profileId;
+
+  @override
+  int get hashCode => Object.hash(kind, profileId);
+}
+
 class SingleNodeIntakeView extends ConsumerStatefulWidget {
   final int? initialProfileId;
+  final int? initialAggregateProfileId;
 
-  const SingleNodeIntakeView({super.key, this.initialProfileId});
+  const SingleNodeIntakeView({
+    super.key,
+    this.initialProfileId,
+    this.initialAggregateProfileId,
+  });
 
   @override
   ConsumerState<SingleNodeIntakeView> createState() =>
@@ -32,7 +68,11 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
 
   Map<String, dynamic>? _definition;
   SingleNodeRole _role = SingleNodeRole.landing;
-  int? _targetProfileId;
+  _IntakeTarget _target = const _IntakeTarget.libraryOnly();
+  String _aggregateTag = '';
+  bool _saveCopyToLibrary = false;
+  List<AggregateDialerCandidate> _aggregateCandidates = const [];
+  bool _loadingAggregateCandidates = false;
   String? _dialerTarget;
   final _selectedGroupIds = <int>{};
   String? _error;
@@ -42,7 +82,11 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
   @override
   void initState() {
     super.initState();
-    _targetProfileId = widget.initialProfileId ?? _defaultCustomProfileId();
+    _target = _defaultTarget();
+    if (_target.kind == _IntakeTargetKind.aggregate &&
+        _target.profileId != null) {
+      unawaited(_activateAggregateTarget(_target.profileId!));
+    }
   }
 
   @override
@@ -52,20 +96,60 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     super.dispose();
   }
 
-  int? _defaultCustomProfileId() {
+  _IntakeTarget _defaultTarget() {
+    if (widget.initialAggregateProfileId != null) {
+      return _IntakeTarget.aggregate(widget.initialAggregateProfileId!);
+    }
+    if (widget.initialProfileId != null) {
+      return _IntakeTarget.custom(widget.initialProfileId!);
+    }
     final profiles = ref.read(profilesProvider);
+    final aggregateSpecs = ref.read(aggregateProfilesProvider);
     final currentId = ref.read(currentProfileIdProvider);
+    if (currentId != null && aggregateSpecs.containsKey(currentId)) {
+      return _IntakeTarget.aggregate(currentId);
+    }
     for (final profile in profiles) {
       if (profile.id == currentId && profile.type == ProfileType.custom) {
-        return profile.id;
+        return _IntakeTarget.custom(profile.id);
+      }
+    }
+    for (final profile in profiles) {
+      if (aggregateSpecs.containsKey(profile.id)) {
+        return _IntakeTarget.aggregate(profile.id);
       }
     }
     for (final profile in profiles) {
       if (profile.type == ProfileType.custom) {
-        return profile.id;
+        return _IntakeTarget.custom(profile.id);
       }
     }
-    return null;
+    return const _IntakeTarget.libraryOnly();
+  }
+
+  Future<void> _activateAggregateTarget(int aggregateProfileId) async {
+    setState(() {
+      _loadingAggregateCandidates = true;
+      _aggregateCandidates = const [];
+    });
+    final notifier = ref.read(aggregateProfilesProvider.notifier);
+    final specs = await notifier.ensureLoaded();
+    final candidates = await notifier.readAggregateDialerCandidates(
+      aggregateProfileId,
+    );
+    if (!mounted ||
+        _target != _IntakeTarget.aggregate(aggregateProfileId)) {
+      return;
+    }
+    final spec = specs[aggregateProfileId];
+    final nextTag = spec == null
+        ? 'N1'
+        : defaultInlineNodeTag(spec.inlineNodes.length + 1, taken: spec.allTags);
+    setState(() {
+      _aggregateTag = nextTag;
+      _aggregateCandidates = candidates;
+      _loadingAggregateCandidates = false;
+    });
   }
 
   List<Profile> _customProfiles(WidgetRef ref) {
@@ -73,6 +157,17 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     return [
       for (final profile in profiles)
         if (profile.type == ProfileType.custom) profile,
+    ];
+  }
+
+  List<Profile> _aggregateProfiles(
+    WidgetRef ref,
+    Map<int, AggregateProfileSpec> specs,
+  ) {
+    final profiles = ref.watch(profilesProvider);
+    return [
+      for (final profile in profiles)
+        if (specs.containsKey(profile.id)) profile,
     ];
   }
 
@@ -193,7 +288,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         setState(() {
           _definition = resolved;
           _nameController.text = linkProxyName(resolved);
-          _error = '内核校验未通过：$issue';
+          _error = '内核校验未通过：${sanitizeAggregateLogError(issue)}';
         });
         return;
       }
@@ -208,7 +303,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = '解析失败：${compactError(error)}';
+          _error = '解析失败：${sanitizeAggregateLogError(error)}';
         });
       }
     } finally {
@@ -278,13 +373,210 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     });
   }
 
-  String _previewNodeName() {
+  Future<void> _selectAggregateDialer(
+    BuildContext context,
+    AggregateProfileSpec spec,
+  ) async {
+    final effectiveTag = _effectiveAggregateTag(spec);
+    final previewName = previewAggregateFinalNodeName(
+      rawName: _previewNodeName(),
+      tag: effectiveTag,
+      enablePrefix: spec.enablePrefix,
+      existingNames: [for (final c in _aggregateCandidates) c.name],
+    );
+    final existingDialers = {
+      for (final c in _aggregateCandidates) c.name: ?c.dialerProxy,
+    };
+    final loopOf = aggregateDialerLoopsOf(
+      nodeName: previewName,
+      existingDialers: existingDialers,
+    );
+    final available = [
+      for (final c in _aggregateCandidates)
+        if (loopOf(c.name).isEmpty) c,
+    ];
+    final subtitles = {
+      for (final c in available)
+        c.name: c.dialerProxy == null
+            ? c.type
+            : '${c.type} · 前置：${c.dialerProxy}',
+    };
+    final picked = await showNestedSheet<String>(
+      context,
+      builder: (_) => SelectionSheet<String>(
+        title: '选择聚合内前置节点',
+        sections: [
+          const SelectionSection(items: ['']),
+          SelectionSection(
+            label: '聚合内已有节点（${available.length}）',
+            items: [for (final c in available) c.name],
+            subtitleBuilder: (_, name) => subtitles[name],
+          ),
+        ],
+        labelBuilder: (item) => item.isEmpty ? '不设置前置代理' : item,
+        selectedOf: (_) => _dialerTarget ?? '',
+        onSelected: (item) => Navigator.of(context).pop(item),
+      ),
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _dialerTarget = picked.isEmpty ? null : picked;
+      _error = null;
+    });
+  }
+
+  String _effectiveAggregateTag(AggregateProfileSpec spec) {
+    final typed = _aggregateTag.trim();
+    if (typed.isNotEmpty) return typed;
+    return defaultInlineNodeTag(spec.inlineNodes.length + 1, taken: spec.allTags);
+  }
+
+  String? _previewDisplayName() {
     final typed = _nameController.text.trim();
     if (typed.isNotEmpty) {
       return typed;
     }
     final def = _definition;
-    return def == null ? '__pending_node__' : linkProxyName(def);
+    if (def == null) {
+      return null;
+    }
+    final parsed = linkProxyName(def).trim();
+    if (parsed.isNotEmpty) {
+      return parsed;
+    }
+    final type = def['type']?.toString().trim() ?? '';
+    return type.isEmpty ? null : type;
+  }
+
+  String _previewNodeName() => _previewDisplayName() ?? '__pending_node__';
+
+  Future<void> _handleSaveToAggregate({
+    required int aggregateProfileId,
+    required Map<String, dynamic> definition,
+  }) async {
+    final notifier = ref.read(aggregateProfilesProvider.notifier);
+    final specs = await notifier.ensureLoaded();
+    if (!mounted) return;
+    if (notifier.isWriteBlockedByVersion) {
+      setState(() {
+        _error = notifier.unsupportedVersionMessage;
+      });
+      return;
+    }
+    final spec = specs[aggregateProfileId];
+    final aggProfile = ref
+        .read(profilesProvider)
+        .getProfile(aggregateProfileId);
+    if (spec == null || aggProfile == null) {
+      setState(() {
+        _error = '目标聚合配置不存在或已被删除。';
+      });
+      return;
+    }
+    final tag = _effectiveAggregateTag(spec);
+    final tagErr = validateAggregateTag(tag, existingTags: spec.allTags);
+    if (tagErr != null) {
+      setState(() {
+        _error = '短标签「$tag」无效：$tagErr';
+      });
+      return;
+    }
+    final type = definition['type']?.toString().trim() ?? '';
+    if (type.isEmpty) {
+      setState(() {
+        _error = '请先解析或填写包含有效协议类型（type）的节点配置。';
+      });
+      return;
+    }
+    final rawName = _nameController.text.trim().isNotEmpty
+        ? _nameController.text.trim()
+        : linkProxyName(definition);
+    final resolvedName = rawName.isEmpty ? type : rawName;
+    final cleaned = canonicalizeProxyDefinition(
+      <String, dynamic>{...definition, 'name': resolvedName},
+    )..remove('dialer-proxy');
+    final effectiveDialer = _role == SingleNodeRole.landing
+        ? _dialerTarget?.trim()
+        : null;
+    if (effectiveDialer != null && effectiveDialer.isNotEmpty) {
+      final previewName = previewAggregateFinalNodeName(
+        rawName: resolvedName,
+        tag: tag,
+        enablePrefix: spec.enablePrefix,
+        existingNames: [for (final c in _aggregateCandidates) c.name],
+      );
+      final existingDialers = {
+        for (final c in _aggregateCandidates) c.name: ?c.dialerProxy,
+      };
+      final loop = aggregateDialerLoopsOf(
+        nodeName: previewName,
+        existingDialers: existingDialers,
+      )(effectiveDialer);
+      if (loop.isNotEmpty) {
+        setState(() {
+          _error = '前置节点「$effectiveDialer」会与当前节点构成环路，请更换前置或修改节点名称。';
+        });
+        return;
+      }
+    }
+    final rejected = await ref.read(coreHandlerProvider).validateProxies([
+      cleaned,
+    ]);
+    if (!mounted) return;
+    if (rejected[0] case final issue?) {
+      setState(() {
+        _error = '内核校验未通过：${sanitizeAggregateLogError(issue)}';
+      });
+      return;
+    }
+
+    CustomProxy? libraryProxy;
+    if (_saveCopyToLibrary) {
+      final (existingProxies, groupNames) = await (
+        ref.read(customProxiesProvider.future),
+        ref.read(customGroupNamesProvider.future),
+      ).wait;
+      if (!mounted) return;
+      final libraryTaken = {
+        ...reservedCustomProxyNames,
+        ...groupNames,
+        for (final proxy in existingProxies) proxy.name,
+      };
+      final libraryName = freeProxyName(resolvedName, libraryTaken);
+      libraryProxy = CustomProxy.fromDefinition(
+        <String, dynamic>{...cleaned, 'name': libraryName},
+        id: snowflake.id,
+      );
+    }
+
+    final inlineSource = AggregateInlineNodeSource(
+      id: '${snowflake.id}',
+      tag: tag,
+      definition: cleaned,
+      dialerProxy: effectiveDialer != null && effectiveDialer.isNotEmpty
+          ? effectiveDialer
+          : null,
+    );
+    final report = await notifier.addInlineNodeToAggregate(
+      aggregateProfileId: aggregateProfileId,
+      node: inlineSource,
+    );
+    if (!mounted) return;
+    if (libraryProxy != null) {
+      ref.read(customProxiesProvider.notifier).put(libraryProxy);
+    }
+    final bannerText = report.hasWarnings
+        ? '已加入聚合「${aggProfile.realLabel}」并合并 ${report.totalProxies} 个节点（存在提示项）'
+        : (inlineSource.dialerProxy != null
+              ? '已加入聚合「${aggProfile.realLabel}」并绑定前置「${inlineSource.dialerProxy}」'
+              : '已加入聚合「${aggProfile.realLabel}」并合并 ${report.totalProxies} 个节点');
+    dialogs.showBanner(
+      bannerText,
+      level: report.hasWarnings ? BannerLevel.warning : BannerLevel.success,
+    );
+    Navigator.of(context).pop();
   }
 
   Future<void> _handleSave() async {
@@ -306,6 +598,14 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       _error = null;
     });
     try {
+      if (_target.kind == _IntakeTargetKind.aggregate &&
+          _target.profileId != null) {
+        await _handleSaveToAggregate(
+          aggregateProfileId: _target.profileId!,
+          definition: definition,
+        );
+        return;
+      }
       final (existingProxies, groupNames) = await (
         ref.read(customProxiesProvider.future),
         ref.read(customGroupNamesProvider.future),
@@ -313,7 +613,9 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       if (!mounted) {
         return;
       }
-      final targetProfileId = _targetProfileId;
+      final targetProfileId = _target.kind == _IntakeTargetKind.custom
+          ? _target.profileId
+          : null;
       final groups = targetProfileId == null
           ? const <ProxyGroup>[]
           : await ref.read(proxyGroupsProvider(targetProfileId).future);
@@ -389,7 +691,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = compactError(error);
+          _error = sanitizeAggregateLogError(error);
         });
       }
     } finally {
@@ -499,7 +801,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
   Widget _buildRoleSection(BuildContext context) {
     return generateSection(
       title: '节点用途',
-      footer: '仅在自定义配置内生效；普通 URL/本地订阅与脚本模式不会自动注入本地节点。',
+      footer: '支持直接落入聚合配置（与订阅源合并后共同走同一套覆写脚本）或自定义配置；普通单条订阅不会自动注入本地节点。',
       items: [
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -526,31 +828,205 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
     );
   }
 
-  Widget _buildBindingSections(
-    BuildContext context,
+  _IntakeTarget _resolveActiveTarget(
+    List<Profile> aggregateProfiles,
     List<Profile> customProfiles,
   ) {
-    if (customProfiles.isEmpty) {
+    if (_target.kind == _IntakeTargetKind.aggregate &&
+        aggregateProfiles.any((p) => p.id == _target.profileId)) {
+      return _target;
+    }
+    if (_target.kind == _IntakeTargetKind.custom &&
+        customProfiles.any((p) => p.id == _target.profileId)) {
+      return _target;
+    }
+    return const _IntakeTarget.libraryOnly();
+  }
+
+  Widget _buildBindingSections(
+    BuildContext context,
+    List<Profile> aggregateProfiles,
+    Map<int, AggregateProfileSpec> aggregateSpecs,
+    List<Profile> customProfiles,
+    _IntakeTarget activeTarget,
+  ) {
+    if (aggregateProfiles.isEmpty && customProfiles.isEmpty) {
       return generateSection(
         title: '生效配置',
-        footer: '当前尚无自定义配置，保存后节点将存入本地节点库，创建自定义配置后可随时加入策略组。',
+        footer: '当前尚无聚合配置或自定义配置，保存后节点将存入本地节点库，创建配置后可随时加入。',
         last: true,
         items: const [
-          ListItem(title: Text('目标自定义配置'), subtitle: Text('仅存入节点库')),
+          ListItem(title: Text('目标配置'), subtitle: Text('仅存入本地节点库')),
         ],
       );
     }
-    final selectedProfile = customProfiles.where(
-      (profile) => profile.id == _targetProfileId,
-    ).firstOrNull;
-    final profileId = selectedProfile?.id;
-    final groups = profileId == null
-        ? const <ProxyGroup>[]
-        : ref.watch(proxyGroupsProvider(profileId)).value ??
-              const <ProxyGroup>[];
-    final profileData = profileId == null
-        ? null
-        : ref.watch(customProfileDataProvider(profileId));
+
+    final aggregateById = {for (final p in aggregateProfiles) p.id: p};
+    final customById = {for (final p in customProfiles) p.id: p};
+    final options = <_IntakeTarget>[
+      const _IntakeTarget.libraryOnly(),
+      for (final p in aggregateProfiles) _IntakeTarget.aggregate(p.id),
+      for (final p in customProfiles) _IntakeTarget.custom(p.id),
+    ];
+
+    final targetSelectorSection = generateSection(
+      title: '生效配置',
+      last: activeTarget.kind == _IntakeTargetKind.libraryOnly,
+      items: [
+        ListItem<_IntakeTarget>.options(
+          title: const Text('目标配置'),
+          options: options,
+          value: activeTarget,
+          textBuilder: (target) => switch (target.kind) {
+            _IntakeTargetKind.libraryOnly => '仅存入本地节点库',
+            _IntakeTargetKind.aggregate =>
+              '聚合 · ${aggregateById[target.profileId]?.realLabel ?? '#${target.profileId}'}',
+            _IntakeTargetKind.custom =>
+              '自定义 · ${customById[target.profileId]?.realLabel ?? '#${target.profileId}'}',
+          },
+          onChanged: (next) {
+            setState(() {
+              _target = next;
+              _dialerTarget = null;
+              _selectedGroupIds.clear();
+              _error = null;
+            });
+            if (next.kind == _IntakeTargetKind.aggregate &&
+                next.profileId != null) {
+              unawaited(_activateAggregateTarget(next.profileId!));
+            }
+          },
+        ),
+      ],
+    );
+
+    if (activeTarget.kind == _IntakeTargetKind.aggregate) {
+      final aggId = activeTarget.profileId!;
+      final spec = aggregateSpecs[aggId];
+      if (spec == null) {
+        return targetSelectorSection;
+      }
+      final effectiveTag = _effectiveAggregateTag(spec);
+      final displayName = _previewDisplayName();
+      final finalPreviewName = displayName == null
+          ? null
+          : previewAggregateFinalNodeName(
+              rawName: displayName,
+              tag: effectiveTag,
+              enablePrefix: spec.enablePrefix,
+              existingNames: [for (final c in _aggregateCandidates) c.name],
+            );
+      final definition = _definition;
+      final dialerTarget = _dialerTarget;
+      final udpWarning =
+          _role == SingleNodeRole.landing &&
+              dialerTarget != null &&
+              definition != null
+          ? aggregateDialerUdpWarningOf(
+              dialerTarget: dialerTarget,
+              landingDefinition: definition,
+              candidates: _aggregateCandidates,
+            )
+          : null;
+      return SectionColumn(
+        children: [
+          targetSelectorSection,
+          generateSection(
+            title: '聚合来源设置',
+            footer: spec.excludeAdNodes
+                ? '作为单节点源并入该聚合配置，重建时与订阅源共同执行覆写脚本；当前聚合已开启非节点过滤，若单节点原名命中过滤词也会被跳过。'
+                : '作为单节点源并入该聚合配置，重建时自动与订阅源共同执行覆写脚本（支持 MyClash 与 customProxyConfigs），并持久化进聚合配方与备份。',
+            last: _role != SingleNodeRole.landing,
+            items: [
+              ListItem.input(
+                title: const Text('短标签（前缀）'),
+                subtitle: Text(
+                  spec.enablePrefix
+                      ? '$effectiveTag · 已启用前缀'
+                      : '$effectiveTag · 当前聚合未启用前缀',
+                ),
+                dialogTitle: '编辑单节点短标签',
+                value: effectiveTag,
+                hintText: '例如 N1、L1（避开域名、地区词与倍率）',
+                maxLength: 16,
+                validator: (value) => validateAggregateTag(
+                  value ?? '',
+                  existingTags: spec.allTags,
+                ),
+                onChanged: (value) {
+                  final next = value?.trim();
+                  if (next != null && next.isNotEmpty) {
+                    setState(() {
+                      _aggregateTag = next;
+                      _error = null;
+                    });
+                  }
+                },
+              ),
+              ListItem(
+                title: const Text('合并后最终名'),
+                subtitle: Text(
+                  finalPreviewName ?? '解析节点后显示合并后最终名',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ListItem.toggle(
+                title: const Text('同时保存到本地节点库'),
+                subtitle: const Text(
+                  '关闭时节点凭据仅存于此聚合配方，删除聚合会一并清除；开启后会在本地节点库保留独立副本，删除聚合不影响节点库副本',
+                ),
+                value: _saveCopyToLibrary,
+                onChanged: (value) =>
+                    setState(() => _saveCopyToLibrary = value),
+              ),
+            ],
+          ),
+          if (_role == SingleNodeRole.landing)
+            generateSection(
+              title: '链式前置代理（dialer-proxy）',
+              footer:
+                  udpWarning ??
+                  '已自动过滤会形成环路的聚合内节点；若前置节点后续被移除，聚合重建时会自动剥离失效链式字段并保留本节点。',
+              last: true,
+              items: [
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.link),
+                  title: const Text('前置节点'),
+                  subtitle: Text(
+                    _dialerTarget ??
+                        (_loadingAggregateCandidates
+                            ? '正在读取聚合内节点…'
+                            : (_aggregateCandidates.isEmpty
+                                  ? '当前聚合暂无可选前置节点（将直接出站）'
+                                  : '未选择（点击选择聚合内前置节点）')),
+                    style: udpWarning != null
+                        ? context.listCaptionStyle.copyWith(
+                            color: context.colorScheme.warning,
+                          )
+                        : null,
+                  ),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: _loadingAggregateCandidates ||
+                          _aggregateCandidates.isEmpty
+                      ? null
+                      : () => unawaited(_selectAggregateDialer(context, spec)),
+                ),
+              ],
+            ),
+        ],
+      );
+    }
+
+    if (activeTarget.kind == _IntakeTargetKind.libraryOnly) {
+      return targetSelectorSection;
+    }
+
+    final profileId = activeTarget.profileId!;
+    final groups =
+        ref.watch(proxyGroupsProvider(profileId)).value ??
+        const <ProxyGroup>[];
+    final profileData = ref.watch(customProfileDataProvider(profileId));
     final proxies =
         ref.watch(customProxiesProvider).value ?? const <CustomProxy>[];
     final existingDialers = profileData?.dialers ?? const <String, String>{};
@@ -569,36 +1045,8 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         : null;
     return SectionColumn(
       children: [
-        generateSection(
-          title: '生效自定义配置',
-          items: [
-            ListItem<int?>.options(
-              title: const Text('目标配置'),
-              options: [null, for (final p in customProfiles) p.id],
-              value: profileId,
-              textBuilder: (id) {
-                if (id == null) {
-                  return '仅存入节点库';
-                }
-                for (final p in customProfiles) {
-                  if (p.id == id) {
-                    return p.realLabel;
-                  }
-                }
-                return '仅存入节点库';
-              },
-              onChanged: (nextId) {
-                setState(() {
-                  _targetProfileId = nextId;
-                  _dialerTarget = null;
-                  _selectedGroupIds.clear();
-                  _error = null;
-                });
-              },
-            ),
-          ],
-        ),
-        if (profileId != null && _role == SingleNodeRole.landing)
+        targetSelectorSection,
+        if (_role == SingleNodeRole.landing)
           generateSection(
             title: '链式前置代理（dialer-proxy）',
             footer: udpWarning ?? '已自动过滤会形成环路的前置策略组与节点。',
@@ -621,53 +1069,57 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
               ),
             ],
           ),
-        if (profileId != null)
-          generateSection(
-            title: _role == SingleNodeRole.landing
-                ? '将落地节点加入以下策略组'
-                : '将节点加入以下策略组',
-            footer: groups.isEmpty
-                ? '该自定义配置尚未创建策略组，可先保存入库，稍后再到策略组中添加。'
-                : '勾选后保存会自动将节点追加到所选策略组，并绑定前置代理。',
-            last: true,
-            items: [
-              for (final group in groups)
-                ListItem.checkbox(
-                  title: Text(
-                    group.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(group.type.value),
-                  value: _selectedGroupIds.contains(group.id),
-                  onChanged: (checked) {
-                    setState(() {
-                      if (checked == true) {
-                        _selectedGroupIds.add(group.id);
-                      } else {
-                        _selectedGroupIds.remove(group.id);
-                      }
-                      _error = null;
-                    });
-                  },
+        generateSection(
+          title: _role == SingleNodeRole.landing
+              ? '将落地节点加入以下策略组'
+              : '将节点加入以下策略组',
+          footer: groups.isEmpty
+              ? '该自定义配置尚未创建策略组，可先保存入库，稍后再到策略组中添加。'
+              : '勾选后保存会自动将节点追加到所选策略组，并绑定前置代理。',
+          last: true,
+          items: [
+            for (final group in groups)
+              ListItem.checkbox(
+                title: Text(
+                  group.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-            ],
-          ),
+                subtitle: Text(group.type.value),
+                value: _selectedGroupIds.contains(group.id),
+                onChanged: (checked) {
+                  setState(() {
+                    if (checked == true) {
+                      _selectedGroupIds.add(group.id);
+                    } else {
+                      _selectedGroupIds.remove(group.id);
+                    }
+                    _error = null;
+                  });
+                },
+              ),
+          ],
+        ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final aggregateSpecs = ref.watch(aggregateProfilesProvider);
+    final aggregateProfiles = _aggregateProfiles(ref, aggregateSpecs);
     final customProfiles = _customProfiles(ref);
-    final selectedId = _targetProfileId;
-    final activeProfileId =
-        selectedId != null &&
-            customProfiles.any((profile) => profile.id == selectedId)
-        ? selectedId
+    final activeTarget = _resolveActiveTarget(
+      aggregateProfiles,
+      customProfiles,
+    );
+    final aggregateNotifier = ref.read(aggregateProfilesProvider.notifier);
+    final versionBlockMessage =
+        activeTarget.kind == _IntakeTargetKind.aggregate
+        ? aggregateNotifier.unsupportedVersionMessage
         : null;
-    final loopError = _currentLoopError(activeProfileId);
-    final bannerMessage = _error ?? loopError;
+    final loopError = _currentLoopError(activeTarget, aggregateSpecs);
+    final bannerMessage = versionBlockMessage ?? _error ?? loopError;
     return Scaffold(
       title: '添加单节点',
       isLoading: _parsing || _saving,
@@ -675,7 +1127,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         glyph: AppGlyphs.check,
         tooltip: '保存节点',
         isLoading: _saving,
-        onPressed: _saving || loopError != null
+        onPressed: _saving || loopError != null || versionBlockMessage != null
             ? null
             : () => unawaited(_handleSave()),
       ),
@@ -685,20 +1137,53 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
         children: [
           _buildSourceSection(context),
           _buildRoleSection(context),
-          _buildBindingSections(context, customProfiles),
+          _buildBindingSections(
+            context,
+            aggregateProfiles,
+            aggregateSpecs,
+            customProfiles,
+            activeTarget,
+          ),
         ],
       ),
     );
   }
 
-  String? _currentLoopError(int? profileId) {
+  String? _currentLoopError(
+    _IntakeTarget activeTarget,
+    Map<int, AggregateProfileSpec> aggregateSpecs,
+  ) {
     final dialerTarget = _dialerTarget;
-    if (profileId == null ||
-        _role != SingleNodeRole.landing ||
-        dialerTarget == null ||
+    if (_role != SingleNodeRole.landing || dialerTarget == null) {
+      return null;
+    }
+    if (activeTarget.kind == _IntakeTargetKind.aggregate) {
+      final spec = aggregateSpecs[activeTarget.profileId];
+      if (spec == null) return null;
+      final previewName = previewAggregateFinalNodeName(
+        rawName: _previewNodeName(),
+        tag: _effectiveAggregateTag(spec),
+        enablePrefix: spec.enablePrefix,
+        existingNames: [for (final c in _aggregateCandidates) c.name],
+      );
+      final existingDialers = {
+        for (final c in _aggregateCandidates) c.name: ?c.dialerProxy,
+      };
+      final loop = aggregateDialerLoopsOf(
+        nodeName: previewName,
+        existingDialers: existingDialers,
+      )(dialerTarget);
+      if (loop.isEmpty) {
+        return null;
+      }
+      return '前置节点「$dialerTarget」会与当前节点构成环路，请更换前置或修改节点名称。';
+    }
+    if (activeTarget.kind != _IntakeTargetKind.custom ||
+        activeTarget.profileId == null ||
         _selectedGroupIds.isEmpty) {
       return null;
     }
+    final profileId = activeTarget.profileId!;
     final groups =
         ref.watch(proxyGroupsProvider(profileId)).value ?? const <ProxyGroup>[];
     final profileData = ref.watch(customProfileDataProvider(profileId));

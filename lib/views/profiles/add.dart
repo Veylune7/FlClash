@@ -7,6 +7,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/aggregate.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
+import 'package:fl_clash/views/profiles/custom/single_node_intake.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -125,6 +126,10 @@ class AddProfileMenu extends ConsumerWidget {
     unawaited(BaseNavigator.push(context, const AggregateProfileView()));
   }
 
+  void _toAddSingleNode(BuildContext context) {
+    unawaited(BaseNavigator.push<void>(context, const SingleNodeIntakeView()));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
@@ -158,6 +163,11 @@ class AddProfileMenu extends ConsumerWidget {
             glyph: AppGlyphs.layers,
             label: '聚合配置',
             onPressed: () => _toAddAggregate(context),
+          ),
+          PopupMenuItem(
+            glyph: AppGlyphs.addCircle,
+            label: '添加单节点',
+            onPressed: () => _toAddSingleNode(context),
           ),
           PopupMenuItem(
             glyph: AppGlyphs.customize,

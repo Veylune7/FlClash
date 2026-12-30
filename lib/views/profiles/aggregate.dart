@@ -7,6 +7,7 @@ import 'package:fl_clash/models/aggregate_profile.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/profiles/custom/single_node_intake.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,9 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
   bool _enablePrefix = true;
   bool _excludeAdNodes = false;
   final _sources = <AggregateSource>[];
+  final _inlineNodes = <AggregateInlineNodeSource>[];
   Map<int, String> _initialTags = const {};
+  Map<String, String> _initialInlineTags = const {};
   bool _busy = false;
   bool _syncing = false;
   bool _initialized = false;
@@ -54,11 +57,15 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
       _enablePrefix = spec.enablePrefix;
       _excludeAdNodes = spec.excludeAdNodes;
       _sources.addAll(spec.sources);
+      _inlineNodes.addAll(spec.inlineNodes);
       _initialTags = {for (final s in spec.sources) s.profileId: s.tag};
+      _initialInlineTags = {for (final n in spec.inlineNodes) n.id: n.tag};
     }
   }
 
   bool get _isEditing => widget.profileId != null;
+
+  int get _totalSourceCount => _sources.length + _inlineNodes.length;
 
   bool get _tagChangedFromInitial {
     if (!_isEditing) return false;
@@ -68,7 +75,35 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
         return true;
       }
     }
+    for (final node in _inlineNodes) {
+      final oldTag = _initialInlineTags[node.id];
+      if (oldTag != null && oldTag != node.tag) {
+        return true;
+      }
+    }
     return false;
+  }
+
+  Set<String> _takenTags({int? excludeSourceIndex, int? excludeInlineIndex}) =>
+      {
+        for (var i = 0; i < _sources.length; i++)
+          if (i != excludeSourceIndex) _sources[i].tag,
+        for (var i = 0; i < _inlineNodes.length; i++)
+          if (i != excludeInlineIndex) _inlineNodes[i].tag,
+      };
+
+  void _remapInlineDialersForTagChange(String oldTag, String newTag) {
+    if (!_enablePrefix || oldTag == newTag) return;
+    final oldPrefix = '$oldTag ';
+    final newPrefix = '$newTag ';
+    for (var i = 0; i < _inlineNodes.length; i++) {
+      final dialer = _inlineNodes[i].dialerProxy;
+      if (dialer != null && dialer.startsWith(oldPrefix)) {
+        _inlineNodes[i] = _inlineNodes[i].copyWith(
+          dialerProxy: '$newPrefix${dialer.substring(oldPrefix.length)}',
+        );
+      }
+    }
   }
 
   List<Profile> _candidateProfiles(
@@ -86,16 +121,21 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
 
   void _addSource(Profile profile) {
     if (_sources.any((s) => s.profileId == profile.id)) return;
-    final taken = {for (final s in _sources) s.tag};
-    final tag = defaultAggregateTag(_sources.length + 1, taken: taken);
+    final tag = defaultAggregateTag(
+      _sources.length + 1,
+      taken: _takenTags(),
+    );
     setState(() {
       _sources.add(AggregateSource(profileId: profile.id, tag: tag));
     });
   }
 
   void _removeSourceAt(int index) {
-    if (_sources.length <= 1) {
-      dialogs.showBanner('聚合配置至少保留 1 个源订阅，无法移除最后一项', level: BannerLevel.warning);
+    if (_totalSourceCount <= 1) {
+      dialogs.showBanner(
+        '聚合配置至少保留 1 个源订阅或单节点，无法移除最后一项',
+        level: BannerLevel.warning,
+      );
       return;
     }
     setState(() {
@@ -119,12 +159,78 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     if (old.tag == next) return;
     setState(() {
       _sources[index] = old.copyWith(tag: next);
+      _remapInlineDialersForTagChange(old.tag, next);
     });
     if (_isEditing && _initialTags[old.profileId] != null) {
       dialogs.showBanner(
         '修改短标签会改变节点名称，该源在策略组中的已选节点（selectedMap）将重置为默认项',
         level: BannerLevel.warning,
       );
+    }
+  }
+
+  void _removeInlineNodeAt(int index) {
+    if (_totalSourceCount <= 1) {
+      dialogs.showBanner(
+        '聚合配置至少保留 1 个源订阅或单节点，无法移除最后一项',
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    setState(() {
+      _inlineNodes.removeAt(index);
+    });
+  }
+
+  void _moveInlineNode(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _inlineNodes.length) return;
+    setState(() {
+      final item = _inlineNodes.removeAt(index);
+      _inlineNodes.insert(target, item);
+    });
+  }
+
+  void _updateInlineTag(int index, String? nextRaw) {
+    final next = nextRaw?.trim();
+    if (next == null || next.isEmpty) return;
+    final old = _inlineNodes[index];
+    if (old.tag == next) return;
+    setState(() {
+      _inlineNodes[index] = old.copyWith(tag: next);
+      _remapInlineDialersForTagChange(old.tag, next);
+    });
+    if (_isEditing && _initialInlineTags[old.id] != null) {
+      dialogs.showBanner(
+        '修改短标签会改变节点名称，该单节点在策略组中的已选节点（selectedMap）将重置为默认项',
+        level: BannerLevel.warning,
+      );
+    }
+  }
+
+  Future<void> _handleAddInlineNode() async {
+    final profileId = widget.profileId;
+    if (profileId == null || _busy || _syncing) return;
+    await BaseNavigator.push<void>(
+      context,
+      SingleNodeIntakeView(initialAggregateProfileId: profileId),
+    );
+    if (!mounted) return;
+    final latest = ref.read(aggregateProfilesProvider)[profileId];
+    if (latest == null) return;
+    final existingIds = {for (final n in _inlineNodes) n.id};
+    final newlyAdded = [
+      for (final n in latest.inlineNodes)
+        if (!existingIds.contains(n.id)) n,
+    ];
+    if (newlyAdded.isNotEmpty) {
+      setState(() {
+        _inlineNodes.addAll(newlyAdded);
+        _initialInlineTags = {
+          ..._initialInlineTags,
+          for (final n in newlyAdded) n.id: n.tag,
+        };
+      });
     }
   }
 
@@ -135,8 +241,8 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
       dialogs.showBanner('请输入聚合配置名称', level: BannerLevel.warning);
       return;
     }
-    if (_sources.isEmpty) {
-      dialogs.showBanner('请至少选择 1 个源订阅', level: BannerLevel.warning);
+    if (_totalSourceCount == 0) {
+      dialogs.showBanner('请至少选择 1 个源订阅或单节点', level: BannerLevel.warning);
       return;
     }
     setState(() => _busy = true);
@@ -147,6 +253,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
             profileId: widget.profileId,
             label: trimmedLabel,
             sources: List<AggregateSource>.of(_sources),
+            inlineNodes: List<AggregateInlineNodeSource>.of(_inlineNodes),
             enablePrefix: _enablePrefix,
             excludeAdNodes: _excludeAdNodes,
             scriptId: _scriptId,
@@ -243,7 +350,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
   }
 
   Widget _buildSelectedSourcesSection(Map<int, Profile> profileMap) {
-    final canRemove = _sources.length > 1;
+    final canRemove = _totalSourceCount > 1;
     return generateSection(
       title: '已选源订阅（${_sources.length} 个）',
       footer: _tagChangedFromInitial
@@ -253,7 +360,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
         if (_sources.isEmpty)
           const ListItem(
             title: Text('暂未选择源订阅'),
-            subtitle: Text('请从下方候选列表中勾选至少 1 个订阅'),
+            subtitle: Text('可从下方候选列表添加订阅，或仅使用单节点源'),
           )
         else
           for (var i = 0; i < _sources.length; i++)
@@ -273,10 +380,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     required Profile? profile,
     required bool canRemove,
   }) {
-    final otherTags = {
-      for (var i = 0; i < _sources.length; i++)
-        if (i != index) _sources[i].tag,
-    };
+    final otherTags = _takenTags(excludeSourceIndex: index);
     final titleText = profile?.realLabel ?? '已删除的订阅 #${source.profileId}';
     final typeText = profile == null
         ? '订阅缺失'
@@ -307,8 +411,96 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
             icon: const GlyphIcon(AppGlyphs.arrowDown),
           ),
           IconButton(
-            tooltip: canRemove ? '移除该源' : '至少保留 1 个源订阅',
+            tooltip: canRemove ? '移除该源' : '至少保留 1 个源订阅或单节点',
             onPressed: () => _removeSourceAt(index),
+            icon: const GlyphIcon(AppGlyphs.delete),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInlineNodesSection() {
+    final canRemove = _totalSourceCount > 1;
+    return generateSection(
+      title: '已选单节点源（${_inlineNodes.length} 个）',
+      footer: '单节点作为内联源与订阅合并后共同走同一套覆写脚本（含落地链式 dialer-proxy）；删除聚合时配方内单节点凭据会一并清除（勾选保存到本地节点库的副本除外）。',
+      items: [
+        if (_inlineNodes.isEmpty)
+          if (_isEditing)
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.addCircle),
+              title: const Text('添加单节点源'),
+              subtitle: const Text('从剪贴板、扫码、文件或 YAML 录入并支持链式落地'),
+              onTap: () => unawaited(_handleAddInlineNode()),
+            )
+          else
+            const ListItem(
+              title: Text('暂未添加单节点源'),
+              subtitle: Text('保存聚合配置后可直接添加单节点，或在配置页「+ → 添加单节点」选择此聚合'),
+            )
+        else ...[
+          for (var i = 0; i < _inlineNodes.length; i++)
+            _buildInlineNodeRow(
+              index: i,
+              node: _inlineNodes[i],
+              canRemove: canRemove,
+            ),
+          if (_isEditing)
+            ListItem(
+              leading: const GlyphIcon(AppGlyphs.addCircle),
+              title: const Text('继续添加单节点'),
+              subtitle: const Text('通过剪贴板、扫码、文件或 YAML 录入并入此聚合'),
+              onTap: () => unawaited(_handleAddInlineNode()),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildInlineNodeRow({
+    required int index,
+    required AggregateInlineNodeSource node,
+    required bool canRemove,
+  }) {
+    final otherTags = _takenTags(excludeInlineIndex: index);
+    final addrPart = node.address == null ? '' : ' · ${node.address}';
+    final dialerPart =
+        node.dialerProxy == null || node.dialerProxy!.trim().isEmpty
+        ? ''
+        : '\n前置：${node.dialerProxy}';
+    return ListItem.input(
+      title: Text(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '标签：${node.tag} · ${node.type}$addrPart$dialerPart',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      dialogTitle: '编辑单节点短标签（${node.name}）',
+      value: node.tag,
+      hintText: '例如 N1、L1（避开域名、地区词与倍率）',
+      maxLength: 16,
+      validator: (value) =>
+          validateAggregateTag(value ?? '', existingTags: otherTags),
+      onChanged: (value) => _updateInlineTag(index, value),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: '上移',
+            onPressed: index > 0 ? () => _moveInlineNode(index, -1) : null,
+            icon: const GlyphIcon(AppGlyphs.arrowUp),
+          ),
+          IconButton(
+            tooltip: '下移',
+            onPressed: index < _inlineNodes.length - 1
+                ? () => _moveInlineNode(index, 1)
+                : null,
+            icon: const GlyphIcon(AppGlyphs.arrowDown),
+          ),
+          IconButton(
+            tooltip: canRemove ? '移除该单节点' : '至少保留 1 个源订阅或单节点',
+            onPressed: () => _removeInlineNodeAt(index),
             icon: const GlyphIcon(AppGlyphs.delete),
           ),
         ],
@@ -352,9 +544,10 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     );
   }
 
-  Widget _buildOptionsSection() {
+  Widget _buildOptionsSection({required bool last}) {
     return generateSection(
       title: '合并选项',
+      last: last,
       items: [
         ListItem.toggle(
           title: const Text('为节点添加短标签前缀'),
@@ -380,6 +573,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     final distribution = [
       for (final entry in report.perSourceCounts.entries)
         '${profileMap[entry.key]?.realLabel ?? '#${entry.key}'} ${entry.value}',
+      if (report.inlineNodeCount > 0) '单节点 ${report.inlineNodeCount}',
     ].join(' / ');
     return generateSection(
       title: '最近一次合并报告',
@@ -456,7 +650,10 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
     final currentReport = widget.profileId == null
         ? null
         : specs[widget.profileId]?.lastReport;
-    final bannerError = currentReport?.lastError;
+    final versionBlockMessage = ref
+        .read(aggregateProfilesProvider.notifier)
+        .unsupportedVersionMessage;
+    final bannerError = versionBlockMessage ?? currentReport?.lastError;
 
     return Scaffold(
       title: _isEditing ? '编辑聚合配置' : '新建聚合配置',
@@ -467,7 +664,7 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
             glyph: AppGlyphs.sync,
             tooltip: '同步源订阅并重新合并',
             isLoading: _syncing,
-            onPressed: _busy || _syncing
+            onPressed: _busy || _syncing || versionBlockMessage != null
                 ? null
                 : () => unawaited(_handleSyncAllSources()),
           ),
@@ -476,7 +673,9 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
         glyph: AppGlyphs.check,
         tooltip: '保存并合并',
         isLoading: _busy,
-        onPressed: _busy || _syncing ? null : () => unawaited(_handleSave()),
+        onPressed: _busy || _syncing || versionBlockMessage != null
+            ? null
+            : () => unawaited(_handleSave()),
       ),
       body: SectionsView(
         bottom: 24,
@@ -488,8 +687,9 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
           ),
           _buildBasicsSection(scripts, lockedScripts),
           _buildSelectedSourcesSection(profileMap),
+          _buildInlineNodesSection(),
           _buildCandidateSourcesSection(candidates),
-          _buildOptionsSection(),
+          _buildOptionsSection(last: currentReport == null),
           _buildReportSection(currentReport, profileMap),
         ],
       ),

@@ -105,17 +105,17 @@
 
 | 模块 | 文件 | 说明 |
 | --- | --- | --- |
-| **纯逻辑合并模型** | `lib/models/aggregate_profile.dart` | 每源固定唯一可编辑短标签（默认 `S1`/`S2`，实时拦截 `.com`/广告词/地区词/倍率正则防误判）；白名单仅取 inline `proxies`（剥离远程 `dns`/`tun`/`inbounds`）；重名归一化加 `#2` 序号；同源 `dialer-proxy` 随改名跟随，指向源策略组或缺失/自身节点的 `dialer-proxy` 仅移除链式字段并计数（保留节点本身）；统计跳过的嵌套 `proxy-providers` 并检测源内私有 `dns`/`hosts` 供 UI 告警；无脚本时自带兜底 `Proxy` 选择组 + `MATCH` 规则；合并为空或任一源读取失败时保留旧文件不覆盖。 |
-| **配方存储与备份** | `lib/common/constant.dart`、`lib/common/path.dart`、`lib/database/backup.dart`、`lib/providers/actions/backup.dart` | 当前开发宿主无 Flutter/Dart 工具链，为避免手改 2,000+ 行 `@freezed` 生成文件，配方原子存储于 `homeDir/aggregate_profiles.json` 并通过 `BackupEntries.aggregateProfiles` 纳入 `.zip` 备份与恢复（回滚安全）；删除聚合配置时同步清理配方。后续具备 `build_runner` 环境时可平滑迁入 `ProfileOverrides`（`profiles.overrides` JSON 列）。 |
-| **响应式协调器与预校验** | `lib/providers/aggregate_profiles.dart`、`lib/providers/providers.dart`、`lib/providers/actions/profiles.dart`、`lib/manager/app_manager.dart` | 经 `core.previewProfile(Recipe(source: path), document: true)` 取内核规范化文档（解 YAML 锚点、保 `short-id` 前导零字符串）；合并后写临时文件带绑定脚本执行 `previewProfile` 验证通过再原子替换；字节一致跳过写盘与 `touchProfile` 免重载断流；监听 `profilesProvider`（源 `lastUpdateDate` 变更含 `saveContent` / 源删除）与 `coreStatusProvider`（启动核对）经 `SerialTaskScheduler` 防抖串行重建；删源时经 `providerUsers()` 弹窗提醒。 |
-| **`prism_ui` 交互与入口** | `lib/views/profiles/aggregate.dart`、`lib/views/profiles/add.dart`、`lib/views/profiles/profiles.dart` | `AddProfileMenu` 新增「聚合配置」入口；卡片副标题区分普通本地文件（「聚合 · N 个订阅」/「聚合 · 源订阅已缺失」），菜单支持编辑聚合源 / 同步源订阅 / 扩展（挂 MyClash 脚本）/ 预览 / 导出 / 删除；`AggregateProfileView` 支持名称、快捷选脚本（标出已锁定）、增删排序源（禁删最后一项）、编辑短标签（改标签提示 `selectedMap` 重置）、一键同步全部源与合并报告展示。 |
-| **单元测试** | `test/models/aggregate_profile_test.dart` | 覆盖短标签默认生成与正则拦截、`short-id` 字符串保留、重名去重、`dialer-proxy` 同源重映射与无效组剔除、私有 DNS/hosts 与嵌套 provider 检出、空合并保护、JSON 序列化与受影响聚合计算。 |
+| **纯逻辑合并模型** | `lib/models/aggregate_profile.dart` | 每源固定唯一可编辑短标签（订阅默认 `S1`/`S2`、单节点默认 `N1`/`N2`，实时拦截 `.com`/广告词/地区词/倍率正则防误判）；白名单仅取 inline `proxies`（剥离远程 `dns`/`tun`/`inbounds`）并支持直接并入 `AggregateInlineNodeSource` 单节点源；所有节点定义经 `canonicalizeProxyDefinition` 固定键序并去空字段确保稳定序列化；`excludeAdNodes` 同时按原名过滤订阅与单节点；跨源 `dialer-proxy` 采用两阶段解析+全图对称环检测（复用 `dialerLoopsOf`，支持指向订阅最终名与单节点互指，互指成环双方同时剔除链式字段并保留节点本身）；统计跳过的嵌套 `proxy-providers` 并检测源内私有 `dns`/`hosts` 供 UI 告警；`failedSources` 仅记录短标签且日志/错误经 `sanitizeAggregateLogError` 脱敏不打印分享链接与 `definition`；无脚本时自带兜底 `Proxy` 选择组 + `MATCH` 规则；合并为空或任一源读取失败时保留旧文件不覆盖。 |
+| **配方存储与备份** | `lib/common/constant.dart`、`lib/common/path.dart`、`lib/database/backup.dart`、`lib/providers/actions/backup.dart` | 当前开发宿主无 Flutter/Dart 工具链，为避免手改 2,000+ 行 `@freezed` 生成文件，配方升级至 `version: 2`（向下兼容 v1；读到 `version > 2` 时拒绝写回并提示升级，不覆盖磁盘），原子存储于 `homeDir/aggregate_profiles.json`（内容不变跳过写盘）并通过 `BackupEntries.aggregateProfiles` 纳入 `.zip` 备份与恢复；删除聚合配置时同步清除配方内单节点凭据（入库时默认不写入本地节点库，若用户手动开启「同时保存到本地节点库」，则节点库副本独立保留）。后续具备 `build_runner` 环境时可平滑迁入 `ProfileOverrides`（`profiles.overrides` JSON 列）。 |
+| **响应式协调器与预校验** | `lib/providers/aggregate_profiles.dart`、`lib/providers/providers.dart`、`lib/providers/actions/profiles.dart`、`lib/manager/app_manager.dart` | 经 `core.previewProfile(Recipe(source: path), document: true)` 取内核规范化文档（解 YAML 锚点、保 `short-id` 前导零字符串）；提供 `addInlineNodeToAggregate` 与 `readAggregateDialerCandidates` 支持单节点直接落入聚合与链式前置选择；合并后写临时文件带绑定脚本执行 `previewProfile` 验证通过再原子替换；字节一致跳过写盘与 `touchProfile` 免重载断流；监听 `profilesProvider`（源 `lastUpdateDate` 变更含 `saveContent` / 源删除）与 `coreStatusProvider`（启动核对）经 `SerialTaskScheduler` 防抖串行重建；删源时经 `providerUsers()` 弹窗提醒。 |
+| **`prism_ui` 交互与入口** | `lib/views/profiles/aggregate.dart`、`lib/views/profiles/custom/single_node_intake.dart`、`lib/views/profiles/add.dart`、`lib/views/profiles/profiles.dart` | `AddProfileMenu` 新增「聚合配置」与「添加单节点」入口；卡片副标题区分普通本地文件（「聚合 · N 订阅 + M 单节点」/「聚合 · N 个订阅」/「聚合 · M 个单节点」/「聚合 · 来源已缺失」），长按菜单支持编辑聚合源 / 添加单节点 / 同步源订阅 / 扩展（挂 MyClash 脚本）/ 预览 / 导出 / 删除；`SingleNodeIntakeView` 支持直接选目标聚合配置、编辑单节点短标签与选聚合内前置节点（自动过滤成环目标与提示 UDP 风险），保存即并入聚合走同一套覆写脚本；`AggregateProfileView` 增设「已选单节点源」分区支持增删排序与改标签（自动同步前缀前置名，订阅+单节点合计至少保留 1 项）。 |
+| **单元测试** | `test/models/aggregate_profile_test.dart` | 覆盖短标签默认生成（`S1`/`N1`）与正则拦截、`short-id` 字符串保留、重名去重、`dialer-proxy` 同源/单节点重映射与无效/成环剔除、UDP 前置告警、纯单节点聚合、私有 DNS/hosts 与嵌套 provider 检出、空合并保护、`inlineNodes` JSON 序列化与备份兼容以及受影响聚合计算。 |
 
 **真机验收要点**：
 1. **新建与短标签校验**：点配置页右上角 `+ → 聚合配置`，勾选 2+ 条已有订阅，尝试把短标签改为 `sub.com`、`主力机场`、`HK1`、`2x`、`[1.5]` 确认被拦截提示；使用默认 `S1`/`S2`，快捷选中 MyClash 脚本，点右上角 `✓` 保存并合并。
-2. **MyClash 脚本与 `customProxyConfigs` 联动**：切换到该聚合配置，点「预览运行配置」确认所有源节点已带上 `S1`/`S2` 前缀且 MyClash 地区分组与 `customProxyConfigs` 链式落地完整生效；节点卡末尾倍率徽章正常显示无误判。
-3. **增删源与刷新语义**：编辑聚合配置移除其中 1 个源（尝试移除最后一个源确认被拦截提示），保存后确认热重载自动剔除该源节点；点击「同步源订阅」确认源订阅更新后聚合配置自动重建，节点无变化时不触发无意义断流重载；在配置页尝试删除被聚合引用的源订阅确认弹窗列出受影响聚合配置。
-4. **告警报告与备份**：若源订阅含私有 DNS/hosts 或嵌套 `proxy-providers`，确认编辑页底部「最近一次合并报告」清晰列出对应告警与节点统计；执行备份与恢复确认 `aggregate_profiles.json` 一并还原。
+2. **单节点直接落入聚合与链式落地**：通过配置页 `+ → 添加单节点`、聚合卡片长按菜单「添加单节点」或聚合编辑页「添加单节点源」，粘贴/扫码导入单节点，选择目标「聚合 · xxx」、确认默认短标签 `N1` 及合并后名称预览；选「落地节点（链式）」并挑选聚合内某个订阅节点（如 `S1 香港 01`）为前置（检查 UDP 警告与成环过滤），保存后查看代理页确认节点已并入该聚合且经同一套 MyClash 脚本分流生效；聚合卡片副标题更新为「聚合 · N 订阅 + 1 单节点」。
+3. **单节点源管理与增删源刷新**：进入「编辑聚合源」确认「已选单节点源」列出该单节点（标题/标签/类型/前置清晰分行）、支持改短标签与上移/下移/移除（订阅+单节点合计仅剩 1 项时拦截移除）；点击「同步源订阅」确认源订阅更新后聚合配置自动重建并保留单节点源，节点无变化时不触发无意义断流重载；在配置页尝试删除被聚合引用的源订阅确认弹窗列出受影响聚合配置。
+4. **告警报告与备份**：若源订阅含私有 DNS/hosts 或嵌套 `proxy-providers`，确认编辑页底部「最近一次合并报告」清晰列出对应告警与节点统计（含「单节点 M」）；执行备份与恢复确认 `aggregate_profiles.json`（含单节点源）一并还原。
 
 ### 2.9 GitHub Actions 工作流（4 个独占新增）
 
@@ -166,7 +166,7 @@
   - `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`（必填，缺一即终止构建）
   - `SYNC_PAT`（可选，具备 `repo` + `workflow` 权限；配置后可在上游改动 `.github/workflows/**` 时自动推送，并级联触发 Android 构建）
 - **本地无 Flutter 工具链**：阶段 A 与阶段 B 均仅做静态编辑、规则校验与脚本自查，未执行本地 `flutter analyze` / `flutter test` / `flutter build`；首次推送 `kirz` 到 GitHub 后，将以 `Kirz Build Android arm64 APK` workflow 的分析、单测与构建日志作为首轮编译验证。
-- **单节点入库与落地链式边界**：落地节点与 `ProxyDialers` 仅在 FlClash 原生「自定义配置」管线内生效，不会注入普通 URL 订阅或脚本（`concordScript`）管线；若需与机场订阅配合使用，可先通过「从标准模板生成」将订阅聚合进自定义配置，再一屏添加落地节点。
+- **单节点入库与落地链式边界**：单节点入库支持直接落入**聚合配置**（作为内联源与订阅合并后共同走同一套覆写脚本）或原生**自定义配置**（`ProxyDialers` + 策略组）；普通单条 URL/本地订阅仍不会自动注入本地节点。
 - **G3 导出 YAML 中的本地提供者说明**：当自定义配置引用远程 URL 订阅与远程规则集时，导出的 YAML 完整包含 `type: http` 与原始 `url` 可直接跨设备导入；若引用了纯本地文件订阅或本地规则集，则以相对路径 `./providers/...` / `./ruleset/...` 占位，跨设备导入时需手动补齐对应本地文件或改为远程订阅。
 - **上游测试默认值提示**：若将来在公开仓库运行上游全量 `build.yaml`，其中 3 个测试文件（`test/models/config_test.dart`、`test/widgets/update_dialog_test.dart`、`test/widgets/uncovered_views_test.dart`）原断言默认 `autoCheckUpdate == true`，本阶段为最小化上游冲突面未改动上游测试文件，已由专属 `kirz-build-android.yml` 运行相关单测。
 - **未触碰区域**：零改动 Drift 数据库 schema（v27）；`concord` 与 `plugins/prism_ui` 子模块 gitlink 均指向各自官方仓库，内核与 UI 框架扩展统一以父仓补丁形式托管于 `patches/concord/` 与 `patches/prism_ui/`。

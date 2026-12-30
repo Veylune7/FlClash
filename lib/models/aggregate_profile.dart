@@ -2,8 +2,13 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/clash_config.dart';
+import 'package:fl_clash/models/custom_profile_issues.dart';
 import 'package:fl_clash/models/custom_profile_template.dart';
 import 'package:flutter/foundation.dart';
+
+const aggregateSpecsSchemaVersion = 2;
 
 const _reservedProxyNames = <String>{
   'DIRECT',
@@ -90,9 +95,141 @@ class AggregateSource {
 }
 
 @immutable
+class AggregateInlineNodeSource {
+  final String id;
+  final String tag;
+  final Map<String, dynamic> definition;
+  final String? dialerProxy;
+
+  const AggregateInlineNodeSource({
+    required this.id,
+    required this.tag,
+    required this.definition,
+    this.dialerProxy,
+  });
+
+  String get name {
+    final raw = _normalizeProxyName(definition['name']?.toString() ?? '');
+    if (raw.isNotEmpty) return raw;
+    return type.isEmpty ? 'Node' : type;
+  }
+
+  String get type => (definition['type']?.toString() ?? '').trim();
+
+  String? get address {
+    final server = definition['server']?.toString().trim() ?? '';
+    if (server.isEmpty) return null;
+    final port = definition['port'];
+    return port == null ? server : '$server:$port';
+  }
+
+  AggregateInlineNodeSource copyWith({
+    String? id,
+    String? tag,
+    Map<String, dynamic>? definition,
+    String? dialerProxy,
+    bool clearDialerProxy = false,
+  }) => AggregateInlineNodeSource(
+    id: id ?? this.id,
+    tag: tag ?? this.tag,
+    definition: definition ?? this.definition,
+    dialerProxy: clearDialerProxy ? null : (dialerProxy ?? this.dialerProxy),
+  );
+
+  Map<String, Object?> toJson() {
+    final canonicalDef = canonicalizeProxyDefinition(definition)
+      ..remove('dialer-proxy');
+    return {
+      'id': id,
+      'tag': tag,
+      'definition': canonicalDef,
+      if (dialerProxy != null && dialerProxy!.trim().isNotEmpty)
+        'dialerProxy': dialerProxy!.trim(),
+    };
+  }
+
+  static AggregateInlineNodeSource? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final tag = raw['tag'];
+    final rawDef = raw['definition'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        tag is! String ||
+        tag.trim().isEmpty ||
+        rawDef is! Map<Object?, Object?>) {
+      return null;
+    }
+    final cloned = canonicalizeProxyDefinition(rawDef);
+    final rawType = cloned['type']?.toString().trim() ?? '';
+    if (rawType.isEmpty) return null;
+    final legacyDialer = cloned.remove('dialer-proxy')?.toString().trim();
+    final explicitDialer = raw['dialerProxy'] is String
+        ? (raw['dialerProxy']! as String).trim()
+        : null;
+    final dialer = explicitDialer != null && explicitDialer.isNotEmpty
+        ? explicitDialer
+        : (legacyDialer != null && legacyDialer.isNotEmpty
+              ? legacyDialer
+              : null);
+    return AggregateInlineNodeSource(
+      id: id.trim(),
+      tag: tag.trim(),
+      definition: cloned,
+      dialerProxy: dialer,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AggregateInlineNodeSource &&
+          other.id == id &&
+          other.tag == tag &&
+          other.dialerProxy == dialerProxy &&
+          const DeepCollectionEquality().equals(other.definition, definition);
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    tag,
+    dialerProxy,
+    const DeepCollectionEquality().hash(definition),
+  );
+}
+
+@immutable
+class AggregateDialerCandidate {
+  final String name;
+  final String type;
+  final String? dialerProxy;
+  final Object? udp;
+
+  const AggregateDialerCandidate({
+    required this.name,
+    required this.type,
+    this.dialerProxy,
+    this.udp,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AggregateDialerCandidate &&
+          other.name == name &&
+          other.type == type &&
+          other.dialerProxy == dialerProxy &&
+          other.udp == udp;
+
+  @override
+  int get hashCode => Object.hash(name, type, dialerProxy, udp);
+}
+
+@immutable
 class AggregateMergeReport {
   final int totalProxies;
   final Map<int, int> perSourceCounts;
+  final int inlineNodeCount;
   final int droppedDialerCount;
   final int skippedProxyProviders;
   final List<String> privateDnsSources;
@@ -105,6 +242,7 @@ class AggregateMergeReport {
   const AggregateMergeReport({
     this.totalProxies = 0,
     this.perSourceCounts = const {},
+    this.inlineNodeCount = 0,
     this.droppedDialerCount = 0,
     this.skippedProxyProviders = 0,
     this.privateDnsSources = const [],
@@ -127,6 +265,7 @@ class AggregateMergeReport {
   AggregateMergeReport copyWith({
     int? totalProxies,
     Map<int, int>? perSourceCounts,
+    int? inlineNodeCount,
     int? droppedDialerCount,
     int? skippedProxyProviders,
     List<String>? privateDnsSources,
@@ -138,6 +277,7 @@ class AggregateMergeReport {
   }) => AggregateMergeReport(
     totalProxies: totalProxies ?? this.totalProxies,
     perSourceCounts: perSourceCounts ?? this.perSourceCounts,
+    inlineNodeCount: inlineNodeCount ?? this.inlineNodeCount,
     droppedDialerCount: droppedDialerCount ?? this.droppedDialerCount,
     skippedProxyProviders: skippedProxyProviders ?? this.skippedProxyProviders,
     privateDnsSources: privateDnsSources ?? this.privateDnsSources,
@@ -148,20 +288,24 @@ class AggregateMergeReport {
     mergedAt: mergedAt ?? this.mergedAt,
   );
 
-  Map<String, Object?> toJson() => {
-    'totalProxies': totalProxies,
-    'perSourceCounts': {
-      for (final entry in perSourceCounts.entries) '${entry.key}': entry.value,
-    },
-    'droppedDialerCount': droppedDialerCount,
-    'skippedProxyProviders': skippedProxyProviders,
-    'privateDnsSources': privateDnsSources,
-    'hostsSources': hostsSources,
-    'failedSources': failedSources,
-    'allSourcesMissing': allSourcesMissing,
-    'lastError': lastError,
-    if (mergedAt != null) 'mergedAt': mergedAt!.toIso8601String(),
-  };
+  Map<String, Object?> toJson() {
+    final sortedSourceIds = perSourceCounts.keys.toList()..sort();
+    return {
+      'totalProxies': totalProxies,
+      'perSourceCounts': {
+        for (final key in sortedSourceIds) '$key': perSourceCounts[key],
+      },
+      'inlineNodeCount': inlineNodeCount,
+      'droppedDialerCount': droppedDialerCount,
+      'skippedProxyProviders': skippedProxyProviders,
+      'privateDnsSources': privateDnsSources,
+      'hostsSources': hostsSources,
+      'failedSources': failedSources,
+      'allSourcesMissing': allSourcesMissing,
+      'lastError': lastError,
+      if (mergedAt != null) 'mergedAt': mergedAt!.toIso8601String(),
+    };
+  }
 
   factory AggregateMergeReport.fromJson(Map<Object?, Object?> map) {
     final counts = <int, int>{};
@@ -183,6 +327,7 @@ class AggregateMergeReport {
     return AggregateMergeReport(
       totalProxies: (map['totalProxies'] as num?)?.toInt() ?? 0,
       perSourceCounts: counts,
+      inlineNodeCount: (map['inlineNodeCount'] as num?)?.toInt() ?? 0,
       droppedDialerCount: (map['droppedDialerCount'] as num?)?.toInt() ?? 0,
       skippedProxyProviders:
           (map['skippedProxyProviders'] as num?)?.toInt() ?? 0,
@@ -204,6 +349,7 @@ class AggregateMergeReport {
             other.perSourceCounts,
             perSourceCounts,
           ) &&
+          other.inlineNodeCount == inlineNodeCount &&
           other.droppedDialerCount == droppedDialerCount &&
           other.skippedProxyProviders == skippedProxyProviders &&
           const ListEquality<String>().equals(
@@ -226,6 +372,7 @@ class AggregateMergeReport {
   int get hashCode => Object.hash(
     totalProxies,
     const MapEquality<int, int>().hash(perSourceCounts),
+    inlineNodeCount,
     droppedDialerCount,
     skippedProxyProviders,
     const ListEquality<String>().hash(privateDnsSources),
@@ -241,6 +388,7 @@ class AggregateMergeReport {
 class AggregateProfileSpec {
   final int profileId;
   final List<AggregateSource> sources;
+  final List<AggregateInlineNodeSource> inlineNodes;
   final bool enablePrefix;
   final bool excludeAdNodes;
   final AggregateMergeReport? lastReport;
@@ -248,6 +396,7 @@ class AggregateProfileSpec {
   const AggregateProfileSpec({
     required this.profileId,
     required this.sources,
+    this.inlineNodes = const [],
     this.enablePrefix = true,
     this.excludeAdNodes = false,
     this.lastReport,
@@ -255,9 +404,19 @@ class AggregateProfileSpec {
 
   Set<int> get sourceIds => {for (final s in sources) s.profileId};
 
+  bool get hasAnySource => sources.isNotEmpty || inlineNodes.isNotEmpty;
+
+  int get totalSourceCount => sources.length + inlineNodes.length;
+
+  Set<String> get allTags => {
+    for (final s in sources) s.tag,
+    for (final n in inlineNodes) n.tag,
+  };
+
   AggregateProfileSpec copyWith({
     int? profileId,
     List<AggregateSource>? sources,
+    List<AggregateInlineNodeSource>? inlineNodes,
     bool? enablePrefix,
     bool? excludeAdNodes,
     AggregateMergeReport? lastReport,
@@ -265,6 +424,7 @@ class AggregateProfileSpec {
   }) => AggregateProfileSpec(
     profileId: profileId ?? this.profileId,
     sources: sources ?? this.sources,
+    inlineNodes: inlineNodes ?? this.inlineNodes,
     enablePrefix: enablePrefix ?? this.enablePrefix,
     excludeAdNodes: excludeAdNodes ?? this.excludeAdNodes,
     lastReport: clearReport ? null : (lastReport ?? this.lastReport),
@@ -273,6 +433,8 @@ class AggregateProfileSpec {
   Map<String, Object?> toJson() => {
     'profileId': profileId,
     'sources': [for (final s in sources) s.toJson()],
+    if (inlineNodes.isNotEmpty)
+      'inlineNodes': [for (final n in inlineNodes) n.toJson()],
     'enablePrefix': enablePrefix,
     'excludeAdNodes': excludeAdNodes,
     if (lastReport != null) 'lastReport': lastReport!.toJson(),
@@ -293,10 +455,22 @@ class AggregateProfileSpec {
         }
       }
     }
+    final rawInlineNodes = raw['inlineNodes'];
+    final inlineNodes = <AggregateInlineNodeSource>[];
+    if (rawInlineNodes is List) {
+      final seenIds = <String>{};
+      for (final item in rawInlineNodes) {
+        final parsed = AggregateInlineNodeSource.fromJson(item);
+        if (parsed != null && seenIds.add(parsed.id)) {
+          inlineNodes.add(parsed);
+        }
+      }
+    }
     final rawReport = raw['lastReport'];
     return AggregateProfileSpec(
       profileId: profileId,
       sources: List<AggregateSource>.unmodifiable(sources),
+      inlineNodes: List<AggregateInlineNodeSource>.unmodifiable(inlineNodes),
       enablePrefix: raw['enablePrefix'] != false,
       excludeAdNodes: raw['excludeAdNodes'] == true,
       lastReport: rawReport is Map<Object?, Object?>
@@ -314,6 +488,10 @@ class AggregateProfileSpec {
             other.sources,
             sources,
           ) &&
+          const ListEquality<AggregateInlineNodeSource>().equals(
+            other.inlineNodes,
+            inlineNodes,
+          ) &&
           other.enablePrefix == enablePrefix &&
           other.excludeAdNodes == excludeAdNodes &&
           other.lastReport == lastReport;
@@ -322,6 +500,7 @@ class AggregateProfileSpec {
   int get hashCode => Object.hash(
     profileId,
     const ListEquality<AggregateSource>().hash(sources),
+    const ListEquality<AggregateInlineNodeSource>().hash(inlineNodes),
     enablePrefix,
     excludeAdNodes,
     lastReport,
@@ -362,6 +541,145 @@ String defaultAggregateTag(int startIndex, {Set<String> taken = const {}}) {
     n++;
   }
   return 'S$n';
+}
+
+String defaultInlineNodeTag(int startIndex, {Set<String> taken = const {}}) {
+  final lowered = {for (final item in taken) item.trim().toLowerCase()};
+  var n = startIndex < 1 ? 1 : startIndex;
+  while (lowered.contains('n$n')) {
+    n++;
+  }
+  return 'N$n';
+}
+
+String previewAggregateInlineNodeName({
+  required String rawName,
+  required String tag,
+  required bool enablePrefix,
+}) {
+  final normalized = _normalizeProxyName(rawName);
+  final seed = normalized.isEmpty ? 'Node' : normalized;
+  final cleanTag = tag.trim();
+  return enablePrefix && cleanTag.isNotEmpty ? '$cleanTag $seed' : seed;
+}
+
+String previewAggregateFinalNodeName({
+  required String rawName,
+  required String tag,
+  required bool enablePrefix,
+  Iterable<String> existingNames = const [],
+}) {
+  final used = <String>{
+    for (final name in existingNames)
+      if (_normalizeProxyName(name).isNotEmpty) _normalizeProxyName(name),
+  };
+  final base = previewAggregateInlineNodeName(
+    rawName: rawName,
+    tag: tag,
+    enablePrefix: enablePrefix,
+  );
+  return _allocateUniqueName(base, used);
+}
+
+final _sensitiveLinkPattern = RegExp(
+  r'(?:vless|vmess|ss|ssr|trojan|hysteria2?|hy2|tuic|socks5?|https?|anytls|wireguard|wg|snell)://\S+',
+  caseSensitive: false,
+);
+final _sensitiveSecretPattern = RegExp(
+  r'(\b(?:password|uuid|secret|token|private[-_]?key|auth[-_]?str|psk)\b\s*[:=]\s*)[^\s,}\]"'
+  "']+",
+  caseSensitive: false,
+);
+final _sensitiveDefinitionPattern = RegExp(
+  r'("?definition"?\s*[:=]\s*)\{[^\n]*\}',
+  caseSensitive: false,
+);
+
+String sanitizeAggregateLogError(Object error) {
+  final raw = compactError(error);
+  return raw
+      .replaceAll(_sensitiveLinkPattern, '[redacted-link]')
+      .replaceAllMapped(_sensitiveSecretPattern, (m) => '${m.group(1)}[redacted]')
+      .replaceAllMapped(
+        _sensitiveDefinitionPattern,
+        (m) => '${m.group(1)}[redacted]',
+      );
+}
+
+List<AggregateDialerCandidate> extractAggregateDialerCandidates(
+  String yamlText,
+) {
+  if (yamlText.trim().isEmpty) return const [];
+  final Object? decoded;
+  try {
+    decoded = loadPlainYaml(yamlText);
+  } catch (_) {
+    return const [];
+  }
+  if (decoded is! Map<Object?, Object?>) return const [];
+  final rawProxies = decoded['proxies'];
+  if (rawProxies is! List) return const [];
+  final result = <AggregateDialerCandidate>[];
+  final seen = <String>{};
+  for (final entry in rawProxies) {
+    if (entry is! Map<Object?, Object?>) continue;
+    final rawName = entry['name'];
+    final rawType = entry['type'];
+    if (rawName is! String || rawType is! String) continue;
+    final name = _normalizeProxyName(rawName);
+    final type = rawType.trim();
+    if (name.isEmpty || type.isEmpty || !seen.add(name)) continue;
+    final rawDialer = entry['dialer-proxy'];
+    final dialer = rawDialer is String && _normalizeProxyName(rawDialer).isNotEmpty
+        ? _normalizeProxyName(rawDialer)
+        : null;
+    result.add(
+      AggregateDialerCandidate(
+        name: name,
+        type: type,
+        dialerProxy: dialer,
+        udp: entry['udp'],
+      ),
+    );
+  }
+  return result;
+}
+
+Set<String> Function(String target) aggregateDialerLoopsOf({
+  required String nodeName,
+  required Map<String, String> existingDialers,
+}) {
+  final cleanNode = _normalizeProxyName(nodeName);
+  if (cleanNode.isEmpty) {
+    return (_) => const {};
+  }
+  final cleanedDialers = <String, String>{};
+  final allNodes = <String>{cleanNode};
+  for (final entry in existingDialers.entries) {
+    final key = _normalizeProxyName(entry.key);
+    final value = _normalizeProxyName(entry.value);
+    if (key.isEmpty || value.isEmpty || key == cleanNode) continue;
+    cleanedDialers[key] = value;
+    allNodes
+      ..add(key)
+      ..add(value);
+  }
+  var syntheticGroup = '__aggregate_nodes__';
+  while (allNodes.contains(syntheticGroup)) {
+    syntheticGroup = '${syntheticGroup}_';
+  }
+  return dialerLoopsOf(
+    [
+      ProxyGroup(
+        id: 0,
+        name: syntheticGroup,
+        type: GroupType.Selector,
+        proxies: allNodes.toList(),
+      ),
+    ],
+    proxy: cleanNode,
+    dialers: cleanedDialers,
+  );
 }
 
 String? validateAggregateTag(
@@ -452,43 +770,65 @@ bool _hasPrivateDnsConfig(Map<Object?, Object?> dnsMap) {
   return false;
 }
 
-Map<String, dynamic> _cloneProxyMap(Map<Object?, Object?> source) {
-  Object? clone(Object? value) => switch (value) {
-    Map<Object?, Object?> map => <String, dynamic>{
-      for (final entry in map.entries) '${entry.key}': clone(entry.value),
-    },
-    List<Object?> list => [for (final item in list) clone(item)],
-    _ => value,
-  };
-  return <String, dynamic>{
-    for (final entry in source.entries) '${entry.key}': clone(entry.value),
-  };
-}
+const _proxyTopKeyOrder = <String>[
+  'name',
+  'type',
+  'server',
+  'port',
+  'dialer-proxy',
+];
 
-int _stripUnresolvedDialers(List<Map<String, dynamic>> proxies) {
-  final names = <String>{
-    for (final proxy in proxies)
-      if (proxy['name'] is String)
-        _normalizeProxyName(proxy['name']! as String),
-  };
-  var stripped = 0;
-  for (final proxy in proxies) {
-    final rawDialer = proxy['dialer-proxy'];
-    if (rawDialer is! String) continue;
-    final normalizedDialer = _normalizeProxyName(rawDialer);
-    final selfName = proxy['name'] is String
-        ? _normalizeProxyName(proxy['name']! as String)
-        : '';
-    if (normalizedDialer.isEmpty ||
-        normalizedDialer == selfName ||
-        !names.contains(normalizedDialer)) {
-      proxy.remove('dialer-proxy');
-      if (normalizedDialer.isNotEmpty) {
-        stripped++;
+Object? _canonicalizeValue(Object? value) {
+  if (value == null) return null;
+  if (value is String) {
+    return value.trim().isEmpty ? null : value;
+  }
+  if (value is Map<Object?, Object?>) {
+    final keys = [for (final k in value.keys) '$k']..sort();
+    final out = <String, dynamic>{};
+    for (final key in keys) {
+      final cleaned = _canonicalizeValue(value[key]);
+      if (cleaned != null) {
+        out[key] = cleaned;
       }
     }
+    return out.isEmpty ? null : out;
   }
-  return stripped;
+  if (value is List<Object?>) {
+    final out = <Object?>[];
+    for (final item in value) {
+      final cleaned = _canonicalizeValue(item);
+      if (cleaned != null) {
+        out.add(cleaned);
+      }
+    }
+    return out.isEmpty ? null : out;
+  }
+  return value;
+}
+
+Map<String, dynamic> canonicalizeProxyDefinition(
+  Map<Object?, Object?> source,
+) {
+  final entries = <String, dynamic>{};
+  for (final entry in source.entries) {
+    final key = '${entry.key}';
+    final cleaned = _canonicalizeValue(entry.value);
+    if (cleaned != null) {
+      entries[key] = cleaned;
+    }
+  }
+  final ordered = <String, dynamic>{};
+  for (final key in _proxyTopKeyOrder) {
+    if (entries.containsKey(key)) {
+      ordered[key] = entries.remove(key);
+    }
+  }
+  final restKeys = entries.keys.toList()..sort();
+  for (final key in restKeys) {
+    ordered[key] = entries[key];
+  }
+  return ordered;
 }
 
 bool shouldPreserveExistingAggregate({
@@ -502,6 +842,7 @@ bool shouldPreserveExistingAggregate({
 
 AggregateMergeOutcome mergeAggregateSources({
   required List<AggregateSourceInput> sources,
+  List<AggregateInlineNodeSource> inlineNodes = const [],
   required bool enablePrefix,
   required bool excludeAdNodes,
   DateTime? now,
@@ -509,17 +850,23 @@ AggregateMergeOutcome mergeAggregateSources({
   final adRegex = excludeAdNodes ? defaultAdExcludeRegex() : '';
   final adPattern = adRegex.isEmpty ? null : RegExp(adRegex);
   final usedNames = <String>{};
-  final mergedProxies = <Map<String, dynamic>>[];
+  final stagedProxies = <Map<String, dynamic>>[];
+  final proxyByFinalName = <String, Map<String, dynamic>>{};
+  final rawPendingDialers = <({String finalName, String rawTarget, Map<String, String>? sameSourceMap})>[];
   final perSourceCounts = <int, int>{};
   final privateDnsSources = <String>[];
   final hostsSources = <String>[];
   final failedSources = <String>[];
   var droppedDialerCount = 0;
   var skippedProxyProviders = 0;
+  var inlineNodeCount = 0;
 
   for (final source in sources) {
+    final sourceTag = source.tag.trim().isNotEmpty
+        ? source.tag.trim()
+        : '#${source.profileId}';
     if (source.readFailed || source.normalizedYaml == null) {
-      failedSources.add(source.label);
+      failedSources.add(sourceTag);
       perSourceCounts[source.profileId] = 0;
       continue;
     }
@@ -527,12 +874,12 @@ AggregateMergeOutcome mergeAggregateSources({
     try {
       decoded = loadPlainYaml(source.normalizedYaml!);
     } catch (_) {
-      failedSources.add(source.label);
+      failedSources.add(sourceTag);
       perSourceCounts[source.profileId] = 0;
       continue;
     }
     if (decoded is! Map<Object?, Object?>) {
-      failedSources.add(source.label);
+      failedSources.add(sourceTag);
       perSourceCounts[source.profileId] = 0;
       continue;
     }
@@ -549,7 +896,7 @@ AggregateMergeOutcome mergeAggregateSources({
     }
 
     final rawProxies = decoded['proxies'];
-    final candidates = <Map<String, dynamic>>[];
+    final candidates = <({Map<String, dynamic> proxy, String originalName, String? rawDialer})>[];
     if (rawProxies is List) {
       for (final entry in rawProxies) {
         if (entry is! Map<Object?, Object?>) continue;
@@ -559,52 +906,128 @@ AggregateMergeOutcome mergeAggregateSources({
         final normalizedName = _normalizeProxyName(rawName);
         if (normalizedName.isEmpty || rawType.trim().isEmpty) continue;
         if (adPattern != null && adPattern.hasMatch(normalizedName)) continue;
-        final cloned = _cloneProxyMap(entry);
+        final cloned = canonicalizeProxyDefinition(entry);
+        final rawDialer = cloned.remove('dialer-proxy')?.toString().trim();
         cloned['name'] = normalizedName;
-        candidates.add(cloned);
+        candidates.add((
+          proxy: cloned,
+          originalName: normalizedName,
+          rawDialer: rawDialer != null && rawDialer.isNotEmpty
+              ? rawDialer
+              : null,
+        ));
       }
     }
-
-    droppedDialerCount += _stripUnresolvedDialers(candidates);
 
     final renameMap = <String, String>{};
-    final renamedProxies = <Map<String, dynamic>>[];
     final cleanTag = source.tag.trim();
-    for (final proxy in candidates) {
-      final originalName = proxy['name']! as String;
+    for (final candidate in candidates) {
       final baseName = enablePrefix && cleanTag.isNotEmpty
-          ? '$cleanTag $originalName'
-          : originalName;
+          ? '$cleanTag ${candidate.originalName}'
+          : candidate.originalName;
       final finalName = _allocateUniqueName(baseName, usedNames);
-      renameMap.putIfAbsent(originalName, () => finalName);
-      proxy['name'] = finalName;
-      renamedProxies.add(proxy);
-    }
-
-    for (final proxy in renamedProxies) {
-      if (proxy['dialer-proxy'] case final String dialer) {
-        final normalizedDialer = _normalizeProxyName(dialer);
-        final mapped = renameMap[normalizedDialer];
-        if (mapped != null) {
-          proxy['dialer-proxy'] = mapped;
-        }
+      renameMap.putIfAbsent(candidate.originalName, () => finalName);
+      candidate.proxy['name'] = finalName;
+      stagedProxies.add(candidate.proxy);
+      proxyByFinalName[finalName] = candidate.proxy;
+      if (candidate.rawDialer != null) {
+        rawPendingDialers.add((
+          finalName: finalName,
+          rawTarget: candidate.rawDialer!,
+          sameSourceMap: renameMap,
+        ));
       }
-      mergedProxies.add(proxy);
     }
-    perSourceCounts[source.profileId] = renamedProxies.length;
+    perSourceCounts[source.profileId] = candidates.length;
   }
 
+  final inlineRenameById = <String, String>{};
+  final inlineRenameByRaw = <String, String>{};
+  for (final node in inlineNodes) {
+    final cloned = canonicalizeProxyDefinition(node.definition)
+      ..remove('dialer-proxy');
+    final rawType = cloned['type']?.toString().trim() ?? '';
+    if (rawType.isEmpty) continue;
+    final originalName = _normalizeProxyName(
+      cloned['name']?.toString() ?? '',
+    );
+    final seedName = originalName.isEmpty ? rawType : originalName;
+    if (adPattern != null && adPattern.hasMatch(seedName)) continue;
+    final baseName = previewAggregateInlineNodeName(
+      rawName: seedName,
+      tag: node.tag,
+      enablePrefix: enablePrefix,
+    );
+    final finalName = _allocateUniqueName(baseName, usedNames);
+    cloned['name'] = finalName;
+    inlineRenameById[node.id] = finalName;
+    inlineRenameByRaw.putIfAbsent(seedName, () => finalName);
+    stagedProxies.add(cloned);
+    proxyByFinalName[finalName] = cloned;
+    inlineNodeCount++;
+    final rawDialer = node.dialerProxy?.trim() ?? '';
+    if (rawDialer.isNotEmpty) {
+      rawPendingDialers.add((
+        finalName: finalName,
+        rawTarget: rawDialer,
+        sameSourceMap: null,
+      ));
+    }
+  }
+
+  final resolvedDialers = <String, String>{};
+  for (final pending in rawPendingDialers) {
+    final normalizedTarget = _normalizeProxyName(pending.rawTarget);
+    final String resolved;
+    if (pending.sameSourceMap != null) {
+      resolved = pending.sameSourceMap![normalizedTarget] ?? normalizedTarget;
+    } else {
+      resolved =
+          inlineRenameById[pending.rawTarget] ??
+          inlineRenameByRaw[normalizedTarget] ??
+          normalizedTarget;
+    }
+    if (resolved.isNotEmpty &&
+        resolved != pending.finalName &&
+        usedNames.contains(resolved)) {
+      resolvedDialers[pending.finalName] = resolved;
+    } else {
+      droppedDialerCount++;
+    }
+  }
+
+  for (final entry in resolvedDialers.entries) {
+    final hasLoop = aggregateDialerLoopsOf(
+      nodeName: entry.key,
+      existingDialers: resolvedDialers,
+    )(entry.value).isNotEmpty;
+    if (hasLoop) {
+      droppedDialerCount++;
+      continue;
+    }
+    final targetProxy = proxyByFinalName[entry.key];
+    if (targetProxy != null) {
+      targetProxy['dialer-proxy'] = entry.value;
+    }
+  }
+
+  final mergedProxies = [
+    for (final proxy in stagedProxies) canonicalizeProxyDefinition(proxy),
+  ];
+
+  final allEmpty = sources.isEmpty && inlineNodes.isEmpty;
   final report = AggregateMergeReport(
     totalProxies: mergedProxies.length,
     perSourceCounts: Map<int, int>.unmodifiable(perSourceCounts),
+    inlineNodeCount: inlineNodeCount,
     droppedDialerCount: droppedDialerCount,
     skippedProxyProviders: skippedProxyProviders,
     privateDnsSources: List<String>.unmodifiable(privateDnsSources),
     hostsSources: List<String>.unmodifiable(hostsSources),
     failedSources: List<String>.unmodifiable(failedSources),
-    allSourcesMissing: sources.isEmpty,
+    allSourcesMissing: allEmpty,
     lastError: mergedProxies.isEmpty
-        ? (sources.isEmpty ? '所有源订阅均已被删除' : '合并结果无可用节点，已保留上一版配置')
+        ? (allEmpty ? '所有源订阅与单节点均已被移除' : '合并结果无可用节点，已保留上一版配置')
         : '',
     mergedAt: now ?? DateTime.now(),
   );
@@ -628,21 +1051,55 @@ AggregateMergeOutcome mergeAggregateSources({
   return AggregateMergeOutcome(yamlText: yaml.encode(doc), report: report);
 }
 
+@immutable
+class AggregateSpecsDecodeResult {
+  final Map<int, AggregateProfileSpec> specs;
+  final int version;
+  final bool unsupportedVersion;
+
+  const AggregateSpecsDecodeResult({
+    required this.specs,
+    required this.version,
+    this.unsupportedVersion = false,
+  });
+}
+
 String encodeAggregateSpecsJson(Map<int, AggregateProfileSpec> specs) {
   final orderedKeys = specs.keys.toList()..sort();
   return json.encode({
-    'version': 1,
+    'version': aggregateSpecsSchemaVersion,
     'profiles': [for (final key in orderedKeys) specs[key]!.toJson()],
   });
 }
 
-Map<int, AggregateProfileSpec> decodeAggregateSpecsJson(String raw) {
-  if (raw.trim().isEmpty) return const {};
+AggregateSpecsDecodeResult decodeAggregateSpecsJsonWithVersion(String raw) {
+  if (raw.trim().isEmpty) {
+    return const AggregateSpecsDecodeResult(
+      specs: {},
+      version: aggregateSpecsSchemaVersion,
+    );
+  }
   try {
     final decoded = json.decode(raw);
-    if (decoded is! Map) return const {};
+    if (decoded is! Map) {
+      return const AggregateSpecsDecodeResult(
+        specs: {},
+        version: aggregateSpecsSchemaVersion,
+      );
+    }
+    final rawVersion = decoded['version'];
+    final version = rawVersion is num ? rawVersion.toInt() : 1;
+    if (version > aggregateSpecsSchemaVersion) {
+      return AggregateSpecsDecodeResult(
+        specs: const {},
+        version: version,
+        unsupportedVersion: true,
+      );
+    }
     final list = decoded['profiles'];
-    if (list is! List) return const {};
+    if (list is! List) {
+      return AggregateSpecsDecodeResult(specs: const {}, version: version);
+    }
     final result = <int, AggregateProfileSpec>{};
     for (final item in list) {
       final spec = AggregateProfileSpec.fromJson(item);
@@ -650,11 +1107,17 @@ Map<int, AggregateProfileSpec> decodeAggregateSpecsJson(String raw) {
         result[spec.profileId] = spec;
       }
     }
-    return result;
+    return AggregateSpecsDecodeResult(specs: result, version: version);
   } catch (_) {
-    return const {};
+    return const AggregateSpecsDecodeResult(
+      specs: {},
+      version: aggregateSpecsSchemaVersion,
+    );
   }
 }
+
+Map<int, AggregateProfileSpec> decodeAggregateSpecsJson(String raw) =>
+    decodeAggregateSpecsJsonWithVersion(raw).specs;
 
 Set<int> affectedAggregateProfileIds({
   required Map<int, AggregateProfileSpec> specs,

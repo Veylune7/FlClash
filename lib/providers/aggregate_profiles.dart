@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 typedef _MergeWorkerArgs = ({
   List<AggregateSourceInput> sources,
+  List<AggregateInlineNodeSource> inlineNodes,
   bool enablePrefix,
   bool excludeAdNodes,
 });
@@ -19,6 +20,7 @@ typedef _MergeWorkerArgs = ({
 AggregateMergeOutcome _mergeWorker(_MergeWorkerArgs args) =>
     mergeAggregateSources(
       sources: args.sources,
+      inlineNodes: args.inlineNodes,
       enablePrefix: args.enablePrefix,
       excludeAdNodes: args.excludeAdNodes,
     );
@@ -30,11 +32,21 @@ class AggregateProfilesNotifier
   Timer? _debounceTimer;
   Future<Map<int, AggregateProfileSpec>>? _loadFuture;
   bool _loaded = false;
+  int? _unsupportedDiskVersion;
+
+  int? get unsupportedDiskVersion => _unsupportedDiskVersion;
+
+  bool get isWriteBlockedByVersion => _unsupportedDiskVersion != null;
+
+  String? get unsupportedVersionMessage => _unsupportedDiskVersion == null
+      ? null
+      : '聚合配方文件版本（v$_unsupportedDiskVersion）高于当前应用支持的版本（v$aggregateSpecsSchemaVersion），已拒绝写回以防覆盖，请升级 FlClash Fork 后再编辑。';
 
   @override
   Map<int, AggregateProfileSpec> build() {
     _loaded = false;
     _loadFuture = null;
+    _unsupportedDiskVersion = null;
     ref.onDispose(() {
       _debounceTimer?.cancel();
       _debounceTimer = null;
@@ -51,23 +63,38 @@ class AggregateProfilesNotifier
   Future<Map<int, AggregateProfileSpec>> reloadFromDisk() {
     _loaded = false;
     _loadFuture = null;
+    _unsupportedDiskVersion = null;
     return ensureLoaded();
   }
 
   Future<Map<int, AggregateProfileSpec>> _loadFromDisk() async {
     try {
       final file = File(await appPath.aggregateProfilesPath);
-      final parsed = await file.exists()
-          ? decodeAggregateSpecsJson(await file.readAsString())
-          : const <int, AggregateProfileSpec>{};
-      if (!ref.mounted) return parsed;
-      final next = Map<int, AggregateProfileSpec>.unmodifiable(parsed);
+      final decoded = await file.exists()
+          ? decodeAggregateSpecsJsonWithVersion(await file.readAsString())
+          : const AggregateSpecsDecodeResult(
+              specs: {},
+              version: aggregateSpecsSchemaVersion,
+            );
+      if (!ref.mounted) return decoded.specs;
+      if (decoded.unsupportedVersion) {
+        _unsupportedDiskVersion = decoded.version;
+        _loaded = true;
+        state = const <int, AggregateProfileSpec>{};
+        commonPrint.log(
+          'aggregate_profiles.json version v${decoded.version} exceeds supported v$aggregateSpecsSchemaVersion; writes blocked',
+          logLevel: LogLevel.warning,
+        );
+        return state;
+      }
+      _unsupportedDiskVersion = null;
+      final next = Map<int, AggregateProfileSpec>.unmodifiable(decoded.specs);
       _loaded = true;
       state = next;
       return next;
     } catch (e) {
       commonPrint.log(
-        'load aggregate profiles failed: ${compactError(e)}',
+        'load aggregate profiles failed: ${sanitizeAggregateLogError(e)}',
         logLevel: LogLevel.warning,
       );
       if (ref.mounted) _loaded = true;
@@ -76,6 +103,9 @@ class AggregateProfilesNotifier
   }
 
   Future<void> _persist(Map<int, AggregateProfileSpec> specs) async {
+    if (_unsupportedDiskVersion != null) {
+      throw MessageException(unsupportedVersionMessage!);
+    }
     final next = Map<int, AggregateProfileSpec>.unmodifiable(specs);
     if (ref.mounted) {
       state = next;
@@ -85,8 +115,15 @@ class AggregateProfilesNotifier
       await file.safeDelete();
       return;
     }
+    final encoded = encodeAggregateSpecsJson(next);
+    if (await file.exists()) {
+      final existing = await file.readAsString();
+      if (existing == encoded) {
+        return;
+      }
+    }
     await file.parent.create(recursive: true);
-    await file.writeAsStringAtomically(encodeAggregateSpecsJson(next));
+    await file.writeAsStringAtomically(encoded);
   }
 
   bool isAggregate(int profileId) => state.containsKey(profileId);
@@ -109,6 +146,7 @@ class AggregateProfilesNotifier
   Future<void> removeAggregate(int profileId) {
     return _writes.run(() async {
       final current = await ensureLoaded();
+      if (_unsupportedDiskVersion != null) return;
       if (!current.containsKey(profileId)) return;
       final next = Map<int, AggregateProfileSpec>.from(current)
         ..remove(profileId);
@@ -116,16 +154,28 @@ class AggregateProfilesNotifier
     });
   }
 
+  Future<List<AggregateDialerCandidate>> readAggregateDialerCandidates(
+    int aggregateProfileId,
+  ) async {
+    final path = await appPath.getProfilePath('$aggregateProfileId');
+    final text = await readTextFileTask(path);
+    if (text == null || text.trim().isEmpty) {
+      return const [];
+    }
+    return extractAggregateDialerCandidates(text);
+  }
+
   Future<AggregateMergeReport> saveAggregate({
     int? profileId,
     required String label,
     required List<AggregateSource> sources,
+    List<AggregateInlineNodeSource> inlineNodes = const [],
     required bool enablePrefix,
     required bool excludeAdNodes,
     required int? scriptId,
   }) async {
-    if (sources.isEmpty) {
-      throw const MessageException('请至少选择 1 个源订阅');
+    if (sources.isEmpty && inlineNodes.isEmpty) {
+      throw const MessageException('请至少选择 1 个源订阅或单节点');
     }
     final seenTags = <String>{};
     for (final source in sources) {
@@ -135,9 +185,19 @@ class AggregateProfilesNotifier
       }
       seenTags.add(source.tag);
     }
+    for (final node in inlineNodes) {
+      final err = validateAggregateTag(node.tag, existingTags: seenTags);
+      if (err != null) {
+        throw MessageException('单节点短标签「${node.tag}」无效：$err');
+      }
+      seenTags.add(node.tag);
+    }
 
     return _writes.run(() async {
       final currentSpecs = await ensureLoaded();
+      if (_unsupportedDiskVersion != null) {
+        throw MessageException(unsupportedVersionMessage!);
+      }
       final isNew = profileId == null;
       final existingProfile = profileId == null
           ? null
@@ -150,6 +210,7 @@ class AggregateProfilesNotifier
       final spec = AggregateProfileSpec(
         profileId: targetProfile.id,
         sources: List<AggregateSource>.unmodifiable(sources),
+        inlineNodes: List<AggregateInlineNodeSource>.unmodifiable(inlineNodes),
         enablePrefix: enablePrefix,
         excludeAdNodes: excludeAdNodes,
         lastReport: currentSpecs[targetProfile.id]?.lastReport,
@@ -186,6 +247,56 @@ class AggregateProfilesNotifier
         final scriptChanged = existingProfile?.scriptId != scriptId;
         if ((outcome.changed || scriptChanged) &&
             ref.read(currentProfileIdProvider) == targetProfile.id) {
+          ref
+              .read(setupActionProvider.notifier)
+              .applyProfileDebounce(silence: true);
+        }
+      }
+      return outcome.report;
+    });
+  }
+
+  Future<AggregateMergeReport> addInlineNodeToAggregate({
+    required int aggregateProfileId,
+    required AggregateInlineNodeSource node,
+  }) {
+    return _writes.run(() async {
+      final currentSpecs = await ensureLoaded();
+      if (_unsupportedDiskVersion != null) {
+        throw MessageException(unsupportedVersionMessage!);
+      }
+      final spec = currentSpecs[aggregateProfileId];
+      final profile = ref.read(profilesProvider).getProfile(aggregateProfileId);
+      if (spec == null || profile == null) {
+        throw const MessageException('未找到目标聚合配置');
+      }
+      final tagErr = validateAggregateTag(node.tag, existingTags: spec.allTags);
+      if (tagErr != null) {
+        throw MessageException('单节点短标签「${node.tag}」无效：$tagErr');
+      }
+      final updatedSpec = spec.copyWith(
+        inlineNodes: List<AggregateInlineNodeSource>.unmodifiable([
+          ...spec.inlineNodes,
+          node,
+        ]),
+      );
+      final outcome = await _buildAndCommit(
+        profile: profile,
+        spec: updatedSpec,
+        isNew: false,
+        throwOnError: true,
+      );
+      if (!ref.mounted) return outcome.report;
+
+      final nextSpecs = Map<int, AggregateProfileSpec>.from(currentSpecs)
+        ..[aggregateProfileId] = updatedSpec.copyWith(
+          lastReport: outcome.report,
+        );
+      await _persist(nextSpecs);
+
+      if (outcome.changed) {
+        ref.read(profilesActionProvider.notifier).touchProfile(profile.id);
+        if (ref.read(currentProfileIdProvider) == profile.id) {
           ref
               .read(setupActionProvider.notifier)
               .applyProfileDebounce(silence: true);
@@ -241,6 +352,12 @@ class AggregateProfilesNotifier
   }) {
     return _writes.run(() async {
       final currentSpecs = await ensureLoaded();
+      if (_unsupportedDiskVersion != null) {
+        if (throwOnError) {
+          throw MessageException(unsupportedVersionMessage!);
+        }
+        return AggregateMergeReport(lastError: unsupportedVersionMessage!);
+      }
       final spec = currentSpecs[aggregateProfileId];
       final profile = ref.read(profilesProvider).getProfile(aggregateProfileId);
       if (spec == null || profile == null) {
@@ -330,6 +447,7 @@ class AggregateProfilesNotifier
   Future<void> _handleDeletedSources(Set<int> deletedSourceIds) {
     return _writes.run(() async {
       final current = await ensureLoaded();
+      if (_unsupportedDiskVersion != null) return;
       final nextSpecs = Map<int, AggregateProfileSpec>.from(current);
       final toRebuild = <int>{};
       var dirty = false;
@@ -341,13 +459,13 @@ class AggregateProfilesNotifier
             if (!deletedSourceIds.contains(s.profileId)) s,
         ];
         dirty = true;
-        if (kept.isEmpty) {
+        if (kept.isEmpty && spec.inlineNodes.isEmpty) {
           final prevReport = spec.lastReport ?? const AggregateMergeReport();
           nextSpecs[entry.key] = spec.copyWith(
             sources: const [],
             lastReport: prevReport.copyWith(
               allSourcesMissing: true,
-              lastError: '所有源订阅均已被删除，已保留上一版配置，请编辑补充源订阅',
+              lastError: '所有源订阅与单节点均已被移除，已保留上一版配置，请编辑补充来源',
             ),
           );
         } else {
@@ -378,7 +496,7 @@ class AggregateProfilesNotifier
               missingSources.add(source.profileId);
             }
           }
-          if (entry.value.sources.isNotEmpty) {
+          if (entry.value.hasAnySource) {
             liveAggregates.add(entry.key);
           }
         }
@@ -453,7 +571,7 @@ class AggregateProfilesNotifier
         normalized = preview.document;
       } catch (e) {
         commonPrint.log(
-          'aggregate source preview(${srcProfile.realLabel}) failed: ${compactError(e)}',
+          'aggregate source preview(${source.tag}) failed: ${sanitizeAggregateLogError(e)}',
           logLevel: LogLevel.warning,
         );
       }
@@ -470,6 +588,7 @@ class AggregateProfilesNotifier
 
     final outcome = await compute(_mergeWorker, (
       sources: inputs,
+      inlineNodes: spec.inlineNodes,
       enablePrefix: spec.enablePrefix,
       excludeAdNodes: spec.excludeAdNodes,
     ));
@@ -526,7 +645,9 @@ class AggregateProfilesNotifier
       await targetFile.writeAsStringAtomically(mergedYaml);
       return (report: outcome.report, changed: true);
     } catch (error) {
-      final message = userFacingErrorMessage(error, currentAppLocalizations);
+      final message = sanitizeAggregateLogError(
+        userFacingErrorMessage(error, currentAppLocalizations),
+      );
       final failedReport = outcome.report.copyWith(
         lastError: '预校验未通过（已保留上一版配置）：$message',
       );
