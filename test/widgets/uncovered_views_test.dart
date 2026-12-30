@@ -544,6 +544,7 @@ void main() {
       overrides: [
         scriptsProvider.overrideWith(() => _TestScripts([local, remote])),
         scriptsActionProvider.overrideWith(() => action),
+        lockedScriptIdsProvider.overrideWith(_UnlockedScriptIds.new),
       ],
     );
 
@@ -575,7 +576,7 @@ void main() {
     expect(find.text('URL'), findsOneWidget);
 
     await tester.tap(find.text('Sync'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(action.updated, [remote]);
   });

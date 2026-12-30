@@ -90,7 +90,7 @@ file-lines test/widgets/navigation_dock_test.dart 1444
 file-lines test/widgets/proxies_tab_test.dart 934
 file-lines test/widgets/route_motion_hold_test.dart 646
 file-lines test/widgets/snap_sheet_test.dart 1098
-file-lines test/widgets/uncovered_views_test.dart 1121
+file-lines test/widgets/uncovered_views_test.dart 1122
 file-lines test/widgets/update_dialog_test.dart 974
 fn-lines lib/database/database.dart::Database._migrateToCustomProfiles 133
 fn-lines lib/features/connection/mitm_exchange_detail.dart::_MitmExchangeDetail._buildOverview 125

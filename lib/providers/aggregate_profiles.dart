@@ -504,12 +504,15 @@ class AggregateProfilesNotifier
         final liveAggregates = <int>{};
         for (final entry in specs.entries) {
           if (!existingIds.contains(entry.key)) continue;
+          var remainingSources = 0;
           for (final source in entry.value.sources) {
             if (!existingIds.contains(source.profileId)) {
               missingSources.add(source.profileId);
+            } else {
+              remainingSources++;
             }
           }
-          if (entry.value.hasAnySource) {
+          if (remainingSources > 0 || entry.value.inlineNodes.isNotEmpty) {
             liveAggregates.add(entry.key);
           }
         }

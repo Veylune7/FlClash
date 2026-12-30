@@ -26,7 +26,7 @@ class SpeedTestEntryItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final supported = ref
-        .read(coreHandlerProvider)
+        .watch(coreHandlerProvider)
         .api
         .supportsMethod('probe.speedTest');
     if (!supported) {

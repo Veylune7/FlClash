@@ -18,3 +18,11 @@ class _PendingAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+class _UnlockedScriptIds extends LockedScriptIdsNotifier {
+  @override
+  Set<int> build() => const <int>{};
+
+  @override
+  Future<Set<int>> ensureLoaded() async => const <int>{};
+}
