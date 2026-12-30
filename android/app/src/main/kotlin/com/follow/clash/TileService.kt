@@ -4,12 +4,14 @@ import android.annotation.SuppressLint
 import android.os.Build
 import android.service.quicksettings.Tile
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.toPendingIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class TileService : android.service.quicksettings.TileService() {
@@ -21,7 +23,13 @@ class TileService : android.service.quicksettings.TileService() {
         // Not Main.immediate: the state is published under the run lock, and updateTile calls the system.
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope ->
             scope.launch {
-                ServiceState.tileState.collect(::updateTile)
+                combine(
+                    ServiceState.tileState,
+                    ServiceState.tileProfileName,
+                    ::Pair,
+                ).collect { (tileState, profileName) ->
+                    updateTile(tileState, profileName)
+                }
             }
         }
     }
@@ -40,13 +48,18 @@ class TileService : android.service.quicksettings.TileService() {
         super.onStopListening()
     }
 
-    private fun updateTile(tileState: TileState) {
+    private fun updateTile(tileState: TileState, profileName: String) {
         qsTile?.apply {
             state = when (tileState) {
                 TileState.ACTIVE -> Tile.STATE_ACTIVE
                 TileState.INACTIVE -> Tile.STATE_INACTIVE
                 TileState.UNAVAILABLE -> Tile.STATE_UNAVAILABLE
             }
+            label = tileLabel(
+                tileState,
+                profileName,
+                getString(CommonR.string.app_name),
+            )
             updateTile()
         }
     }

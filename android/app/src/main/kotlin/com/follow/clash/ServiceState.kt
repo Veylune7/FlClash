@@ -20,6 +20,7 @@ object ServiceState {
 
     val runState = machine.runState
     val tileState = machine.tileState
+    val tileProfileName = machine.tileProfileName
 
     val isRunRequested: Boolean
         get() = machine.isRunRequested

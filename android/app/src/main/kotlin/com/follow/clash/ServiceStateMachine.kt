@@ -113,6 +113,9 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     val tileState = mutableTileState.asStateFlow()
 
+    private val mutableTileProfileName = MutableStateFlow(sharedState.currentProfileName)
+    val tileProfileName = mutableTileProfileName.asStateFlow()
+
     val isRunRequested: Boolean
         get() = arbiter.isRunningRequested
 
@@ -491,6 +494,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     }
 
     private fun publishSharedState() {
+        mutableTileProfileName.value = sharedState.currentProfileName
         host.updateNotificationParams(notificationParams(sharedState))
         host.updateMitm(sharedState.mitm)
     }
