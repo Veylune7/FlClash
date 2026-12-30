@@ -46,6 +46,10 @@ jobs:
         shell: bash
         run: bash tool/apply_concord_patches.sh
 
+      - name: Apply prism_ui patches
+        shell: bash
+        run: bash tool/apply_prism_ui_patches.sh
+
       - name: Setup Rust (Concord Windows x64)
         uses: dtolnay/rust-toolchain@1.100.0
         with:

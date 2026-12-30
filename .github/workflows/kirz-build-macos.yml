@@ -75,6 +75,10 @@ jobs:
         shell: bash
         run: bash tool/apply_concord_patches.sh
 
+      - name: Apply prism_ui patches
+        shell: bash
+        run: bash tool/apply_prism_ui_patches.sh
+
       - name: Select Xcode
         shell: bash
         run: |

@@ -101,6 +101,7 @@ jobs:
             "lib/models/single_node_intake.dart"
             "lib/models/speed_test.dart"
             "lib/pages/editor.dart"
+            "lib/pages/home.dart"
             "lib/plugins/shizuku.dart"
             "lib/providers/actions/backup.dart"
             "lib/providers/actions/profiles.dart"
@@ -109,6 +110,7 @@ jobs:
             "lib/providers/aggregate_profiles.dart"
             "lib/providers/providers.dart"
             "lib/providers/script_lock.dart"
+            "lib/ui/scaffold/scaffold.dart"
             "lib/views/config/general.dart"
             "lib/views/config/scripts.dart"
             "lib/views/config/shizuku_keep_alive.dart"
@@ -132,6 +134,8 @@ jobs:
             "lib/views/speed_test/speed_test_sheets.dart"
             "lib/views/tools.dart"
             "patches/concord/0001-probe-speed-test.patch"
+            "patches/prism_ui/0001-pop-transition-performance.patch"
+            "test/common/navigator_test.dart"
             "test/common/script_custom_proxies_test.dart"
             "test/core/api/contract_test.dart"
             "test/features/ip_info_test.dart"
@@ -148,6 +152,7 @@ jobs:
             "test/views/speed_test_page_test.dart"
             "test/widgets/uncovered_views_test.dart"
             "tool/apply_concord_patches.sh"
+            "tool/apply_prism_ui_patches.sh"
           )
 
           create_notification_issue() {
@@ -401,6 +406,21 @@ jobs:
           else
             guard_errors+=("concord submodule unavailable to verify patches/concord/0001-probe-speed-test.patch")
           fi
+          git submodule update --init plugins/prism_ui 2>/dev/null || true
+          if [[ -d plugins/prism_ui/.git || -f plugins/prism_ui/.git ]]; then
+            git -C plugins/prism_ui apply --check ../../patches/prism_ui/0001-pop-transition-performance.patch \
+              || guard_errors+=("patches/prism_ui/0001-pop-transition-performance.patch no longer applies cleanly to prism_ui submodule")
+          else
+            guard_errors+=("prism_ui submodule unavailable to verify patches/prism_ui/0001-pop-transition-performance.patch")
+          fi
+          grep -Fq 'GaugeScaleLabelCache' lib/views/speed_test/speed_test_gauge.dart \
+            || guard_errors+=("lib/views/speed_test/speed_test_gauge.dart missing GaugeScaleLabelCache")
+          grep -Fq '_haltForPop' lib/views/speed_test/speed_test_page.dart \
+            || guard_errors+=("lib/views/speed_test/speed_test_page.dart missing _haltForPop")
+          grep -Fq '_RouteMotionSolidGlass' lib/pages/home.dart \
+            || guard_errors+=("lib/pages/home.dart missing _RouteMotionSolidGlass")
+          grep -Fq 'CardRouteMixin' lib/ui/scaffold/scaffold.dart \
+            || guard_errors+=("lib/ui/scaffold/scaffold.dart missing route-motion glass fallback")
           grep -Fq 'ProxyMultiplierBadge' lib/views/proxies/card.dart \
             || guard_errors+=("lib/views/proxies/card.dart missing ProxyMultiplierBadge rendering")
           grep -Fq 'IpInfoEntry' lib/features/connection/tracker_info_detail.dart \
@@ -487,6 +507,8 @@ jobs:
             lib/views/speed_test/speed_test_page.dart \
             lib/views/speed_test/speed_test_sheets.dart \
             patches/concord/0001-probe-speed-test.patch \
+            patches/prism_ui/0001-pop-transition-performance.patch \
+            test/common/navigator_test.dart \
             test/common/script_custom_proxies_test.dart \
             test/core/api/contract_test.dart \
             test/features/ip_info_test.dart \
@@ -499,7 +521,8 @@ jobs:
             test/views/multiplier_badge_test.dart \
             test/views/proxy_inspect_test.dart \
             test/views/speed_test_page_test.dart \
-            tool/apply_concord_patches.sh; do
+            tool/apply_concord_patches.sh \
+            tool/apply_prism_ui_patches.sh; do
             [[ -f "${req_file}" ]] || guard_errors+=("${req_file} missing")
           done
 

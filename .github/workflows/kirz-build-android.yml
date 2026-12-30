@@ -43,6 +43,10 @@ jobs:
         shell: bash
         run: bash tool/apply_concord_patches.sh
 
+      - name: Apply prism_ui patches
+        shell: bash
+        run: bash tool/apply_prism_ui_patches.sh
+
       - name: Check disk space and build env
         shell: bash
         run: |
@@ -155,6 +159,7 @@ jobs:
           yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.native.build_assets = false' pubspec.yaml
           flutter analyze --no-fatal-infos
           flutter test \
+            test/common/navigator_test.dart \
             test/common/script_custom_proxies_test.dart \
             test/core/api/contract_test.dart \
             test/features/ip_info_test.dart \
