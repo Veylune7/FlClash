@@ -170,6 +170,7 @@ jobs:
             "test/views/speed_test_page_test.dart"
             "test/widgets/uncovered_views_pending_adapter.dart"
             "test/widgets/uncovered_views_test.dart"
+            "test/plugins/code_forge/support.dart"
             "tool/apply_concord_patches.sh"
             "tool/apply_prism_ui_patches.sh"
           )
