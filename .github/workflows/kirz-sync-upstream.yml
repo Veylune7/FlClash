@@ -135,6 +135,7 @@ jobs:
             "lib/views/tools.dart"
             "patches/concord/0001-probe-speed-test.patch"
             "patches/prism_ui/0001-pop-transition-performance.patch"
+            "patches/prism_ui/0002-generate-group-row-positions.patch"
             "test/common/navigator_test.dart"
             "test/common/script_custom_proxies_test.dart"
             "test/core/api/contract_test.dart"
@@ -410,8 +411,10 @@ jobs:
           if [[ -d plugins/prism_ui/.git || -f plugins/prism_ui/.git ]]; then
             git -C plugins/prism_ui apply --check ../../patches/prism_ui/0001-pop-transition-performance.patch \
               || guard_errors+=("patches/prism_ui/0001-pop-transition-performance.patch no longer applies cleanly to prism_ui submodule")
+            git -C plugins/prism_ui apply --check ../../patches/prism_ui/0002-generate-group-row-positions.patch \
+              || guard_errors+=("patches/prism_ui/0002-generate-group-row-positions.patch no longer applies cleanly to prism_ui submodule")
           else
-            guard_errors+=("prism_ui submodule unavailable to verify patches/prism_ui/0001-pop-transition-performance.patch")
+            guard_errors+=("prism_ui submodule unavailable to verify patches/prism_ui/*.patch")
           fi
           grep -Fq 'GaugeScaleLabelCache' lib/views/speed_test/speed_test_gauge.dart \
             || guard_errors+=("lib/views/speed_test/speed_test_gauge.dart missing GaugeScaleLabelCache")
@@ -508,6 +511,7 @@ jobs:
             lib/views/speed_test/speed_test_sheets.dart \
             patches/concord/0001-probe-speed-test.patch \
             patches/prism_ui/0001-pop-transition-performance.patch \
+            patches/prism_ui/0002-generate-group-row-positions.patch \
             test/common/navigator_test.dart \
             test/common/script_custom_proxies_test.dart \
             test/core/api/contract_test.dart \
