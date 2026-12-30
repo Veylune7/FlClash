@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: Checkout target branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           ref: ${{ env.TARGET_BRANCH }}
           fetch-depth: 0
@@ -42,6 +42,7 @@ jobs:
           set -euo pipefail
 
           protected_files=(
+            ".gitattributes"
             ".github/ISSUE_TEMPLATE/bug_report.yml"
             ".github/ISSUE_TEMPLATE/config.yml"
             ".github/ISSUE_TEMPLATE/feature_request.yml"
@@ -152,24 +153,38 @@ jobs:
           create_notification_issue() {
             local title="$1"
             local body="$2"
+            {
+              echo "## ${title}"
+              echo
+              printf '%s\n' "${body}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error title=${title}::Upstream sync requires attention; see Job Summary for full details."
+
+            local has_issues
+            has_issues="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_issues' 2>/dev/null || echo false)"
+            if [[ "${has_issues}" != "true" ]]; then
+              echo "::warning::Repository Issues are disabled; skipped creating GitHub Issue and wrote alert to Job Summary."
+              return 0
+            fi
+
             local existing_number
             existing_number="$(
               gh issue list \
                 --repo "${GITHUB_REPOSITORY}" \
                 --state open \
                 --limit 50 \
-                --json number,title |
-                jq -r --arg t "${title}" 'map(select(.title == $t)) | .[0].number // ""'
+                --json number,title 2>/dev/null |
+                jq -r --arg t "${title}" 'map(select(.title == $t)) | .[0].number // ""' || true
             )"
             if [[ -n "${existing_number}" ]]; then
               gh issue comment "${existing_number}" \
                 --repo "${GITHUB_REPOSITORY}" \
-                --body "${body}"
+                --body "${body}" || echo "::warning::Failed to comment on Issue #${existing_number}; alert recorded in Job Summary."
             else
               gh issue create \
                 --repo "${GITHUB_REPOSITORY}" \
                 --title "${title}" \
-                --body "${body}"
+                --body "${body}" || echo "::warning::Failed to create GitHub Issue; alert recorded in Job Summary."
             fi
           }
 
@@ -263,6 +278,14 @@ jobs:
           fi
 
           guard_errors=()
+          grep -Fq '*.patch text eol=lf' .gitattributes \
+            || guard_errors+=(".gitattributes missing LF rule for *.patch")
+          grep -Fq '*.sh text eol=lf' .gitattributes \
+            || guard_errors+=(".gitattributes missing LF rule for *.sh")
+          grep -Fq 'core.autocrlf false' .github/workflows/kirz-build-windows.yml \
+            || guard_errors+=("kirz-build-windows.yml missing core.autocrlf false")
+          grep -Fq 'has_issues' .github/workflows/kirz-sync-upstream.yml \
+            || guard_errors+=("kirz-sync-upstream.yml missing has_issues check")
           grep -Fq 'Veylune7/FlClash' README.md \
             || guard_errors+=("README.md missing Veylune7/FlClash fork documentation")
           grep -Fq 'Veylune7/FlClash' README_zh_CN.md \
@@ -289,6 +312,8 @@ jobs:
             || guard_errors+=("lib/common/constant.dart missing lockedScriptIdsKey")
           grep -Fq "shizukuKeepAliveEnabledKey = 'shizuku_keep_alive_enabled'" lib/common/constant.dart \
             || guard_errors+=("lib/common/constant.dart missing shizukuKeepAliveEnabledKey")
+          grep -Fq "ipInfoOnlineLookupKey = 'ip_info_online_lookup_enabled'" lib/common/constant.dart \
+            || guard_errors+=("lib/common/constant.dart missing ipInfoOnlineLookupKey")
           grep -Fq "aggregateProfilesFileName = 'aggregate_profiles.json'" lib/common/constant.dart \
             || guard_errors+=("lib/common/constant.dart missing aggregateProfilesFileName")
           grep -Fq 'aggregateProfilesPath' lib/common/path.dart \

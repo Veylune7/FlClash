@@ -34,7 +34,7 @@ jobs:
         run: git config --global url."https://github.com/".insteadOf "git@github.com:"
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           fetch-depth: 1
           submodules: recursive
@@ -57,6 +57,7 @@ jobs:
           fi
 
       - name: Configure Android release signing (strict guard)
+        id: signing
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -76,17 +77,11 @@ jobs:
             -keystore "${keystore_path}" \
             -storepass "${KEYSTORE_PASSWORD}" \
             -alias "${KEY_ALIAS}" >/dev/null
-          {
-            echo "KEYSTORE_PATH=${keystore_path}"
-            echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}"
-            echo "KEY_ALIAS=${KEY_ALIAS}"
-            echo "KEY_PASSWORD=${KEY_PASSWORD}"
-            echo "REQUIRE_RELEASE_SIGNING=true"
-          } >> "${GITHUB_ENV}"
-          echo "Release keystore verified (REQUIRE_RELEASE_SIGNING=true)."
+          echo "keystore_path=${keystore_path}" >> "${GITHUB_OUTPUT}"
+          echo "Release keystore verified (secrets scoped to build step only)."
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: '17'
@@ -97,7 +92,7 @@ jobs:
           targets: aarch64-linux-android
 
       - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
         with:
           key: kirz-android-arm64
           workspaces: |
@@ -106,17 +101,17 @@ jobs:
             plugins/native/rust
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Setup Android NDK
-        uses: nttld/setup-ndk@v1
+        uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
         id: build-ndk
         with:
           ndk-version: ${{ env.NDK_VERSION }}
@@ -124,7 +119,7 @@ jobs:
           link-to-sdk: true
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
@@ -187,6 +182,11 @@ jobs:
         shell: bash
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUIRE_RELEASE_SIGNING: 'true'
         run: |
           set -euo pipefail
           dart tool/package.dart android --arch arm64 --env stable -v
@@ -251,7 +251,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: FlClash-Fork-v${{ steps.artifact.outputs.version }}-android-arm64-v8a-release
           path: release-artifact/**

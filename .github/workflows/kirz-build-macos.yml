@@ -66,7 +66,7 @@ jobs:
         run: git config --global url."https://github.com/".insteadOf "git@github.com:"
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           fetch-depth: 1
           submodules: recursive
@@ -97,7 +97,7 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
         with:
           key: kirz-macos-dual-${{ runner.arch }}
           workspaces: |
@@ -106,14 +106,14 @@ jobs:
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: true
           cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -193,7 +193,7 @@ jobs:
 
       - name: Upload macOS arm64 artifacts
         if: env.TARGET_ARCH_SELECTION == 'all' || env.TARGET_ARCH_SELECTION == 'arm64'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: FlClash-Fork-v${{ steps.meta.outputs.version }}-macos-arm64
           path: release-artifact-arm64/**
@@ -250,7 +250,7 @@ jobs:
 
       - name: Upload macOS amd64 artifacts
         if: env.TARGET_ARCH_SELECTION == 'all' || env.TARGET_ARCH_SELECTION == 'amd64'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: FlClash-Fork-v${{ steps.meta.outputs.version }}-macos-amd64
           path: release-artifact-amd64/**
