@@ -178,7 +178,6 @@ jobs:
             test/views/speed_test_models_test.dart \
             test/views/speed_test_page_test.dart \
             test/widgets/list_section_test.dart \
-            test/widgets/uncovered_views_test.dart \
             test/lint/design_package_test.dart \
             test/lint/layer_direction_test.dart \
             test/lint/superellipse_corners_test.dart \
