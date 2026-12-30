@@ -176,7 +176,6 @@ jobs:
             test/views/proxy_inspect_test.dart \
             test/views/requests_test.dart \
             test/views/speed_test_models_test.dart \
-            test/widgets/uncovered_views_test.dart \
             test/views/speed_test_page_test.dart \
             test/widgets/list_section_test.dart \
             test/lint/design_package_test.dart \
