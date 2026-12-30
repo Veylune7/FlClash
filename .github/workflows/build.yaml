@@ -136,6 +136,10 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Apply Concord kernel patches
+        shell: bash
+        run: bash tool/apply_concord_patches.sh
+
       - &fetch-ca
         name: Fetch CA certificates
         shell: bash
@@ -211,6 +215,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Apply Concord kernel patches
+        shell: bash
+        run: bash tool/apply_concord_patches.sh
 
       - *fetch-ca
 
@@ -350,6 +358,10 @@ jobs:
         working-directory: concord
         run: cargo run -p xtask -- schema --check
 
+      # Apply after fmt/clippy/tests: 0001 still fails those gates on this submodule.
+      - name: Apply Concord kernel patches
+        run: bash tool/apply_concord_patches.sh
+
       - name: Check dependencies
         working-directory: concord
         run: cargo deny check
@@ -463,6 +475,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Apply Concord kernel patches
+        shell: bash
+        run: bash tool/apply_concord_patches.sh
 
       - name: Apply the tag's version
         shell: bash
