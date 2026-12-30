@@ -1,6 +1,5 @@
 /* Licensed under GPL v3. Multiplier parsing adapted from Bettbox. */
 
-import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,11 +12,15 @@ class ProxyMultiplier {
   const ProxyMultiplier(this.value);
 
   static const _epsilon = 1e-6;
+  static const _hiddenDelta = 0.001;
   static const _highThreshold = 10.0;
 
-  bool get isStandard => (value - 1.0).abs() <= _epsilon;
+  bool get isStandard => (value - 1.0).abs() < _hiddenDelta;
 
-  bool get shouldDisplay => !isStandard;
+  bool get isRenderable =>
+      value.isFinite && !value.isNaN && value >= 0 && !isStandard;
+
+  bool get shouldDisplay => isRenderable;
 
   ProxyMultiplierTier get tier {
     if (isStandard) return ProxyMultiplierTier.standard;
@@ -26,14 +29,24 @@ class ProxyMultiplier {
   }
 
   String get label {
+    if (value == 0) return '0x';
     final rounded = value.roundToDouble();
     if ((value - rounded).abs() < _epsilon) {
       return '${rounded.toInt()}x';
     }
-    final trimmed = value
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
+    var digits = 2;
+    var trimmed = _trimFixed(value, digits);
+    if (value > 0 && value < 0.01) {
+      while (trimmed == '0' && digits < 12) {
+        digits += 1;
+        trimmed = _trimFixed(value, digits);
+      }
+    }
     return '${trimmed}x';
+  }
+
+  static String _trimFixed(double value, int digits) {
+    return value.toStringAsFixed(digits).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   @override
@@ -45,26 +58,39 @@ class ProxyMultiplier {
   int get hashCode => (value * 100).round().hashCode;
 }
 
-final _multiplierPatterns = <RegExp>[
-  RegExp(r'倍率\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:[xX×]|倍率?)?(?![A-Za-z0-9])'),
-  RegExp(r'(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(?:[xX×]|倍率?)(?![A-Za-z0-9])'),
-  RegExp(r'(?<![A-Za-z0-9])(?:[xX×])\s*(\d+(?:\.\d+)?)(?![A-Za-z0-9.])'),
-  RegExp(r'[\[\(（【]\s*(\d+\.\d+)\s*[\]\)）】]'),
+final _multiplierPatterns = <({RegExp pattern, double max})>[
+  (
+    pattern: RegExp(
+      r'倍率\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:[xX×]|倍率?)?(?![A-Za-z0-9])',
+    ),
+    max: 999,
+  ),
+  (
+    pattern: RegExp(
+      r'(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(?:[xX×]|倍率?)(?![A-Za-z0-9])',
+    ),
+    max: 999,
+  ),
+  (
+    pattern: RegExp(
+      r'(?<![A-Za-z0-9])(?:[xX×])\s*(\d+(?:\.\d+)?)(?![A-Za-z0-9.])',
+    ),
+    max: 100,
+  ),
+  (pattern: RegExp(r'[\[\(（【]\s*(\d+\.\d+)\s*[\]\)）】]'), max: 100),
 ];
-
-const _maxValidMultiplier = 100.0;
 
 ({ProxyMultiplier multiplier, RegExpMatch match})? _matchMultiplier(
   String name,
 ) {
   if (name.isEmpty) return null;
-  for (final pattern in _multiplierPatterns) {
-    for (final match in pattern.allMatches(name)) {
+  for (final entry in _multiplierPatterns) {
+    for (final match in entry.pattern.allMatches(name)) {
       final raw = match.group(1);
       if (raw == null) continue;
       final parsed = double.tryParse(raw);
       if (parsed == null || parsed.isNaN || parsed.isInfinite) continue;
-      if (parsed > ProxyMultiplier._epsilon && parsed <= _maxValidMultiplier) {
+      if (parsed >= 0 && parsed <= entry.max) {
         return (multiplier: ProxyMultiplier(parsed), match: match);
       }
     }
@@ -143,40 +169,99 @@ final _titles = <String, ({ProxyMultiplier? badge, String title})>{};
   );
 }
 
-typedef ProxyMultiplierColors = ({Color? background, Color foreground});
+typedef ProxyMultiplierColors = ({
+  Color fill,
+  Color border,
+  Color foreground,
+  Color shadow,
+});
 
-const _highBadgePadding = EdgeInsets.symmetric(horizontal: 6, vertical: 3);
-const _highIconSize = 12.0;
-const _highIconGap = 3.0;
+const badgeHeight = 18.0;
+const _badgePadding = EdgeInsets.symmetric(horizontal: 6);
+const _lightFillAlpha = 0.82;
+const _lightBorderAlpha = 0.3;
+const _shadowAlpha = 0.12;
+const _textShadow = Shadow(color: Color(0x1A000000), offset: Offset(0.5, 0.5));
 
-// Both alphas keep 4.5:1 on the card and block surfaces a proxy card takes.
-const _lightRegularAlpha = 0.65;
-const _darkRegularAlpha = 0.6;
+({
+  Color light,
+  Color darkFill,
+  double darkFillAlpha,
+  double darkBorderAlpha,
+  Color darkText,
+})
+_paletteOf(double value) {
+  if (value < 1) {
+    return (
+      light: const Color(0xFF2B8AE2),
+      darkFill: const Color(0xFF2B8AE2),
+      darkFillAlpha: 0.24,
+      darkBorderAlpha: 0.35,
+      darkText: const Color(0xFF7CC4FF),
+    );
+  }
+  if (value <= 3) {
+    return (
+      light: const Color(0xFFEAB823),
+      darkFill: const Color(0xFFF2C430),
+      darkFillAlpha: 0.24,
+      darkBorderAlpha: 0.35,
+      darkText: const Color(0xFFFFE066),
+    );
+  }
+  if (value <= 5) {
+    return (
+      light: const Color(0xFFF29F18),
+      darkFill: const Color(0xFFF5AD27),
+      darkFillAlpha: 0.24,
+      darkBorderAlpha: 0.35,
+      darkText: const Color(0xFFFFC266),
+    );
+  }
+  if (value < 10) {
+    return (
+      light: const Color(0xFFF27B1A),
+      darkFill: const Color(0xFFF5891F),
+      darkFillAlpha: 0.24,
+      darkBorderAlpha: 0.35,
+      darkText: const Color(0xFFFF9A66),
+    );
+  }
+  return (
+    light: const Color(0xFFEF533B),
+    darkFill: const Color(0xFFF15A42),
+    darkFillAlpha: 0.26,
+    darkBorderAlpha: 0.38,
+    darkText: const Color(0xFFFF7A66),
+  );
+}
 
 ProxyMultiplierColors? resolveMultiplierColors(
-  ProxyMultiplierTier tier,
+  ProxyMultiplier multiplier,
   ColorScheme colorScheme,
 ) {
-  final isDark = colorScheme.brightness == Brightness.dark;
-  return switch (tier) {
-    ProxyMultiplierTier.standard => null,
-    ProxyMultiplierTier.regular => (
-      background: null,
-      foreground: colorScheme.onSurface.withValues(
-        alpha: isDark ? _darkRegularAlpha : _lightRegularAlpha,
-      ),
-    ),
-    ProxyMultiplierTier.high => (
-      background: isDark ? const Color(0xFFBD5600) : const Color(0xFFB85408),
-      foreground: Colors.white,
-    ),
-  };
+  if (!multiplier.isRenderable) return null;
+  final palette = _paletteOf(multiplier.value);
+  if (colorScheme.brightness == Brightness.dark) {
+    return (
+      fill: palette.darkFill.withValues(alpha: palette.darkFillAlpha),
+      border: palette.darkFill.withValues(alpha: palette.darkBorderAlpha),
+      foreground: palette.darkText,
+      shadow: palette.darkFill.withValues(alpha: _shadowAlpha),
+    );
+  }
+  return (
+    fill: palette.light.withValues(alpha: _lightFillAlpha),
+    border: const Color(0xFFFFFFFF).withValues(alpha: _lightBorderAlpha),
+    foreground: const Color(0xFFFFFFFF),
+    shadow: palette.light.withValues(alpha: _shadowAlpha),
+  );
 }
 
 class ProxyMultiplierBadge extends StatelessWidget {
   final ProxyMultiplier multiplier;
 
-  /// The height of the title line the badge centers on.
+  /// The height of the title line the badge aligns to the top of.
   final double? height;
 
   const ProxyMultiplierBadge({
@@ -187,58 +272,51 @@ class ProxyMultiplierBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tier = multiplier.tier;
-    final colors = resolveMultiplierColors(tier, context.colorScheme);
+    final colors = resolveMultiplierColors(multiplier, context.colorScheme);
     if (colors == null) {
       return const SizedBox.shrink();
     }
-    final isHigh = tier == ProxyMultiplierTier.high;
     final size = AppTextStyle.caption2.size;
     final style = AppTextStyle.custom(
       context,
       size: size,
       leading: size,
-      weight: isHigh ? FontWeight.w700 : FontWeight.w400,
-    ).copyWith(color: colors.foreground);
-    final label = Text(
-      multiplier.label,
-      maxLines: 1,
-      softWrap: false,
-      semanticsLabel: isHigh
-          ? '高倍率 ${multiplier.label}'
-          : '倍率 ${multiplier.label}',
-      style: style.toTabular,
+      weight: FontWeight.w700,
+    ).copyWith(color: colors.foreground, shadows: const [_textShadow]);
+    final pill = SizedBox(
+      height: badgeHeight,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: colors.fill,
+          shadows: [BoxShadow(color: colors.shadow, blurRadius: 5)],
+          shape: AppShape.full.copyWith(
+            side: BorderSide(color: colors.border, width: 0.5),
+          ),
+        ),
+        child: Padding(
+          padding: _badgePadding,
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              multiplier.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              semanticsLabel: multiplier.tier == ProxyMultiplierTier.high
+                  ? '高倍率 ${multiplier.label}'
+                  : '倍率 ${multiplier.label}',
+              style: style.toTabular,
+            ),
+          ),
+        ),
+      ),
     );
-    final Widget badge = isHigh
-        ? DecoratedBox(
-            decoration: ShapeDecoration(
-              color: colors.background,
-              shape: AppShape.full,
-            ),
-            child: Padding(
-              padding: _highBadgePadding,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: _highIconGap,
-                children: [
-                  GlyphIcon(
-                    AppGlyphs.warning,
-                    size: _highIconSize,
-                    fill: 1,
-                    color: colors.foreground,
-                  ),
-                  label,
-                ],
-              ),
-            ),
-          )
-        : label;
     if (height == null) {
-      return badge;
+      return pill;
     }
     return SizedBox(
       height: height,
-      child: Center(widthFactor: 1, child: badge),
+      child: Align(alignment: Alignment.topCenter, widthFactor: 1, child: pill),
     );
   }
 }
