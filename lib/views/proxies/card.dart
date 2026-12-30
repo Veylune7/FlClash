@@ -165,7 +165,7 @@ class ProxyCard extends ConsumerWidget {
         if (ref.read(coreHandlerProvider).api.supportsMethod('probe.speedTest'))
           PopupMenuItem(
             glyph: AppGlyphs.speed,
-            label: '测速',
+            label: '网速测试',
             onPressed: () => BaseNavigator.push(
               context,
               SpeedTestPage(initialProxy: proxy.name),

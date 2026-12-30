@@ -7,6 +7,23 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
+const speedGaugeStartAngle = math.pi * 0.75;
+const speedGaugeSweepAngle = math.pi * 1.5;
+const speedGaugeCapPad = (math.pi * 2 - speedGaugeSweepAngle) / 2;
+const speedGaugeGradientSeam = speedGaugeStartAngle - speedGaugeCapPad;
+
+SweepGradient buildSpeedGaugeArcGradient({
+  required Color startColor,
+  required Color endColor,
+}) {
+  return SweepGradient(
+    startAngle: speedGaugeCapPad,
+    endAngle: speedGaugeCapPad + speedGaugeSweepAngle,
+    colors: [startColor, endColor],
+    transform: const GradientRotation(speedGaugeGradientSeam),
+  );
+}
+
 class SpeedTestGauge extends StatelessWidget {
   final double size;
   final String phase;
@@ -169,8 +186,8 @@ class _GaugePainter extends CustomPainter {
     required this.showNeedle,
   });
 
-  static const _start = math.pi * 0.75;
-  static const _sweep = math.pi * 1.5;
+  static const _start = speedGaugeStartAngle;
+  static const _sweep = speedGaugeSweepAngle;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -193,10 +210,9 @@ class _GaugePainter extends CustomPainter {
         sweep,
         false,
         stroke
-          ..shader = SweepGradient(
-            endAngle: _sweep,
-            colors: [startColor, color],
-            transform: const GradientRotation(_start),
+          ..shader = buildSpeedGaugeArcGradient(
+            startColor: startColor,
+            endColor: color,
           ).createShader(rect),
       );
       stroke.shader = null;

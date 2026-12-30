@@ -7,64 +7,14 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-class ShizukuKeepAliveEntryItem extends StatefulWidget {
+class ShizukuKeepAliveEntryItem extends StatelessWidget {
   const ShizukuKeepAliveEntryItem({super.key});
 
   @override
-  State<ShizukuKeepAliveEntryItem> createState() =>
-      _ShizukuKeepAliveEntryItemState();
-}
-
-class _ShizukuKeepAliveEntryItemState extends State<ShizukuKeepAliveEntryItem>
-    with WidgetsBindingObserver {
-  ShizukuEnvironment? _env;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    shizuku?.addStatusListener(_handleStatusChanged);
-    unawaited(_refresh());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    shizuku?.removeStatusListener(_handleStatusChanged);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(_refresh());
-    }
-  }
-
-  void _handleStatusChanged(ShizukuEnvironment env) {
-    if (!mounted) return;
-    setState(() => _env = env);
-  }
-
-  Future<void> _refresh() async {
-    final bridge = shizuku;
-    if (bridge == null) return;
-    try {
-      final env = await bridge.getEnvironment();
-      if (!mounted) return;
-      setState(() => _env = env);
-    } catch (e) {
-      commonPrint.log('读取 Shizuku 状态失败: $e', logLevel: LogLevel.warning);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final subtitle = _env?.entrySubtitle ?? 'Shizuku 标准四项保活与系统防杀引导';
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.verified),
       title: const Text('Shizuku 后台保活'),
-      subtitle: Text(subtitle),
       widget: const ShizukuKeepAliveView(),
     );
   }

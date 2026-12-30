@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/models/speed_test.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/views/speed_test/speed_test_gauge.dart';
 import 'package:fl_clash/views/speed_test/speed_test_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,20 +67,27 @@ void main() {
     expect(speedTestDurations, [5, 10, 15, 20]);
     expect(speedTestStreamOptions, [1, 4, 8]);
     expect(
+      SpeedTestFuse.values,
+      [SpeedTestFuse.mb500, SpeedTestFuse.gb1, SpeedTestFuse.gb2],
+    );
+    expect(
       defaultSpeedTestFuseFor(isHighMultiplier: false),
-      SpeedTestFuse.mb200,
+      SpeedTestFuse.mb500,
     );
     expect(
       defaultSpeedTestFuseFor(isHighMultiplier: true),
-      SpeedTestFuse.mb50,
+      SpeedTestFuse.mb500,
     );
+    expect(SpeedTestFuse.parse('mb50'), SpeedTestFuse.mb500);
+    expect(SpeedTestFuse.parse('mb200'), SpeedTestFuse.mb500);
+    expect(SpeedTestFuse.parse('gb2'), SpeedTestFuse.gb2);
     expect(
       formatTransferBytes(billedTrafficBytes(25 * 1024 * 1024, 25)),
       '625 MB',
     );
     expect(
-      formatTransferBytes(billedTrafficBytes(SpeedTestFuse.mb50.bytes, 25)),
-      '1.22 GB',
+      formatTransferBytes(billedTrafficBytes(SpeedTestFuse.mb500.bytes, 25)),
+      '12.21 GB',
     );
 
     expect(speedGaugeFraction(0), 0);
@@ -119,7 +128,7 @@ void main() {
       provider: SpeedTestProvider.speedtest,
       durationSec: 15,
       streams: 8,
-      fuse: SpeedTestFuse.mb500,
+      fuse: SpeedTestFuse.gb2,
       includeUpload: false,
       pinnedServer: SpeedTestServerNode(
         host: 'speed.tokyo.jp:8080',
@@ -132,7 +141,7 @@ void main() {
     expect(roundTrip.provider, SpeedTestProvider.speedtest);
     expect(roundTrip.durationSec, 15);
     expect(roundTrip.streams, 8);
-    expect(roundTrip.fuse, SpeedTestFuse.mb500);
+    expect(roundTrip.fuse, SpeedTestFuse.gb2);
     expect(roundTrip.includeUpload, isFalse);
     expect(roundTrip.pinnedServer?.displayLabel, 'ISP · Tokyo (JP)');
   });
@@ -201,7 +210,7 @@ void main() {
       expect(calls.first.provider, 'cloudflare');
       expect(calls.first.durationMs, 10000);
       expect(calls.first.streams, 4);
-      expect(calls.first.maxBytes, SpeedTestFuse.mb200.bytes);
+      expect(calls.first.maxBytes, SpeedTestFuse.mb500.bytes);
       expect(calls.first.includeUpload, isTrue);
 
       controller.add(
@@ -209,7 +218,7 @@ void main() {
           phase: 'latency',
           progress: 0.5,
           bytes: 0,
-          totalBytes: 200 * 1024 * 1024,
+          totalBytes: 500 * 1024 * 1024,
           elapsedMs: 500,
           latencyMs: 28.0,
           jitterMs: 2.3,
@@ -228,7 +237,7 @@ void main() {
           phase: 'downloading',
           progress: 0.5,
           bytes: 40 * 1024 * 1024,
-          totalBytes: 200 * 1024 * 1024,
+          totalBytes: 500 * 1024 * 1024,
           elapsedMs: 5000,
           latencyMs: 28.0,
           jitterMs: 2.3,
@@ -250,7 +259,7 @@ void main() {
           phase: 'completed',
           progress: 1.0,
           bytes: 120 * 1024 * 1024,
-          totalBytes: 200 * 1024 * 1024,
+          totalBytes: 500 * 1024 * 1024,
           elapsedMs: 10000,
           latencyMs: 28.0,
           jitterMs: 2.3,
@@ -275,7 +284,7 @@ void main() {
   );
 
   testWidgets(
-    'high multiplier node defaults fuse to 50MB, allows cycling to 200MB and confirms',
+    'high multiplier node drops fuse to 500MB, allows cycling to 1GB and confirms',
     (tester) async {
       final maxBytesSent = <int?>[];
       when(
@@ -300,12 +309,12 @@ void main() {
       await pumpPage(tester, const SpeedTestPage(initialProxy: '专线 25x'));
 
       expect(maxBytesSent, isEmpty);
-      expect(find.textContaining('字节保险丝 50 MB'), findsOneWidget);
-      expect(find.textContaining('1.22 GB'), findsOneWidget);
+      expect(find.textContaining('字节保险丝 500 MB'), findsOneWidget);
+      expect(find.textContaining('12.21 GB'), findsOneWidget);
 
-      await tester.tap(find.textContaining('字节保险丝 50 MB'));
+      await tester.tap(find.textContaining('字节保险丝 500 MB'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('字节保险丝 200 MB'), findsOneWidget);
+      expect(find.textContaining('字节保险丝 1 GB'), findsOneWidget);
 
       await tester.tap(find.text('开始测速'));
       await tester.pumpAndSettle();
@@ -314,7 +323,51 @@ void main() {
 
       await tester.tap(find.text('继续测速'));
       await tester.pumpAndSettle();
-      expect(maxBytesSent, [SpeedTestFuse.mb200.bytes]);
+      expect(maxBytesSent, [SpeedTestFuse.gb1.bytes]);
     },
   );
+
+  test('gauge arc gradient keeps round caps away from the 0/2pi seam', () {
+    const startColor = Color(0xFFAA3344);
+    const endColor = Color(0xFFFF4466);
+    final gradient = buildSpeedGaugeArcGradient(
+      startColor: startColor,
+      endColor: endColor,
+    );
+    final rotation = gradient.transform! as GradientRotation;
+    expect(rotation.radians, closeTo(math.pi * 0.5, 1e-9));
+    expect(gradient.startAngle, closeTo(math.pi * 0.25, 1e-9));
+    expect(gradient.endAngle, closeTo(math.pi * 1.75, 1e-9));
+
+    const capProtrusion = 0.2;
+    final startCapLocal =
+        (speedGaugeStartAngle - capProtrusion - rotation.radians) %
+        (math.pi * 2);
+    final endCapLocal =
+        (speedGaugeStartAngle +
+            speedGaugeSweepAngle +
+            capProtrusion -
+            rotation.radians) %
+        (math.pi * 2);
+    expect(startCapLocal, greaterThan(0));
+    expect(startCapLocal, lessThan(gradient.startAngle));
+    expect(endCapLocal, greaterThan(gradient.endAngle));
+    expect(endCapLocal, lessThan(math.pi * 2));
+  });
+
+  testWidgets('SpeedTestEntryItem shows title only without subtitle', (
+    tester,
+  ) async {
+    await pumpPage(tester, const SpeedTestEntryItem());
+    final texts = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(SpeedTestEntryItem),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((t) => t.data)
+        .toList();
+    expect(texts, ['网络测速']);
+  });
 }

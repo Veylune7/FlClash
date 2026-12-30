@@ -204,7 +204,7 @@ final Map<String, _Call> _calls = {
       urls: ['https://speed.cloudflare.com/__down?bytes=26214400'],
       serverHost: 'speed.example.com:8080',
       serverName: 'Example · Tokyo (JP)',
-      maxBytes: 200 * 1024 * 1024,
+      maxBytes: 500 * 1024 * 1024,
       durationMs: 10000,
       connectTimeoutMs: 8000,
       stallTimeoutMs: 5000,
@@ -304,7 +304,7 @@ void main() {
                 expect(params['serverName'], 'Example · Tokyo (JP)');
                 expect(params['durationMs'], 10000);
                 expect(params['streams'], 4);
-                expect(params['maxBytes'], 200 * 1024 * 1024);
+                expect(params['maxBytes'], 500 * 1024 * 1024);
                 expect(params['includeUpload'], isTrue);
               }
               expect(

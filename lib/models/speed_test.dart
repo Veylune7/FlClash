@@ -43,9 +43,9 @@ enum SpeedTestProvider {
 }
 
 enum SpeedTestFuse {
-  mb50(50 * 1024 * 1024, '50 MB'),
-  mb200(200 * 1024 * 1024, '200 MB'),
-  mb500(500 * 1024 * 1024, '500 MB');
+  mb500(500 * 1024 * 1024, '500 MB'),
+  gb1(1024 * 1024 * 1024, '1 GB'),
+  gb2(2 * 1024 * 1024 * 1024, '2 GB');
 
   const SpeedTestFuse(this.bytes, this.label);
 
@@ -56,19 +56,19 @@ enum SpeedTestFuse {
     if (raw is int) {
       return values.firstWhere(
         (item) => item.bytes == raw,
-        orElse: () => SpeedTestFuse.mb200,
+        orElse: () => SpeedTestFuse.mb500,
       );
     }
     final name = raw?.toString() ?? '';
     return values.firstWhere(
       (item) => item.name == name,
-      orElse: () => SpeedTestFuse.mb200,
+      orElse: () => SpeedTestFuse.mb500,
     );
   }
 }
 
 SpeedTestFuse defaultSpeedTestFuseFor({required bool isHighMultiplier}) {
-  return isHighMultiplier ? SpeedTestFuse.mb50 : SpeedTestFuse.mb200;
+  return SpeedTestFuse.mb500;
 }
 
 String? validateCustomSpeedTestUrl(String raw) {
@@ -291,7 +291,7 @@ class SpeedTestSettings {
     this.provider = SpeedTestProvider.cloudflare,
     this.durationSec = 10,
     this.streams = 4,
-    this.fuse = SpeedTestFuse.mb200,
+    this.fuse = SpeedTestFuse.mb500,
     this.includeUpload = true,
     this.pinnedServer,
   });

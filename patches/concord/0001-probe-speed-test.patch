@@ -455,7 +455,7 @@ index 280ada4..37ee48b 100644
 +        /// Optional display label for the pinned server.
 +        #[serde(default, skip_serializing_if = "Option::is_none")]
 +        pub server_name: Option<String>,
-+        /// Byte safety fuse across download and upload (default 200 MiB, max 1 GiB).
++        /// Byte safety fuse across download and upload (default 500 MiB, max 2 GiB).
 +        #[serde(default, skip_serializing_if = "Option::is_none")]
 +        pub max_bytes: Option<u64>,
 +        /// Per-direction transfer duration in milliseconds (5000..=20000, default 10000).
@@ -630,7 +630,7 @@ index 9b6f952..0bd2bf6 100644
 +          ],
 +          "format": "uint64",
 +          "minimum": 0,
-+          "description": "Byte safety fuse across download and upload (default 200 MiB, max 1 GiB)."
++          "description": "Byte safety fuse across download and upload (default 500 MiB, max 2 GiB)."
 +        },
 +        "durationMs": {
 +          "type": [
@@ -934,8 +934,8 @@ index 0000000..68854e4
 +const SPEEDTEST_MAX_SERVERS: usize = 10;
 +const SPEEDTEST_FALLBACKS: usize = 3;
 +
-+const DEFAULT_MAX_BYTES: u64 = 200 * 1024 * 1024;
-+const MAX_SPEED_TEST_BYTES: u64 = 1024 * 1024 * 1024;
++const DEFAULT_MAX_BYTES: u64 = 500 * 1024 * 1024;
++const MAX_SPEED_TEST_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 +const DEFAULT_DURATION: Duration = Duration::from_secs(10);
 +const MAX_TRANSFER_DURATION: Duration = Duration::from_secs(20);
 +const MAX_SPEED_TEST_DURATION: Duration = Duration::from_secs(60);

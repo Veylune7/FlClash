@@ -1,7 +1,14 @@
 import 'package:fl_clash/common/preferences.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/shizuku.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/views/config/shizuku_keep_alive.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/host_scaffold.dart';
+import '../helpers/test_app.dart';
 
 void main() {
   group('ShizukuEnvironment', () {
@@ -289,6 +296,38 @@ void main() {
       expect(await preferences.getShizukuKeepAliveEnabled(), isTrue);
       await preferences.setShizukuKeepAliveEnabled(false);
       expect(await preferences.getShizukuKeepAliveEnabled(), isFalse);
+    });
+
+    testWidgets('ShizukuKeepAliveEntryItem shows title only without subtitle', (
+      tester,
+    ) async {
+      const view = Size(500, 800);
+      tester.view.physicalSize = view;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [
+            viewSizeProvider.overrideWithBuild((_, _) => view),
+            appSettingProvider.overrideWithBuild(
+              (_, _) => const AppSettingProps(),
+            ),
+          ],
+          child: const HostScaffold(body: ShizukuKeepAliveEntryItem()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final texts = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(ShizukuKeepAliveEntryItem),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((t) => t.data)
+          .toList();
+      expect(texts, ['Shizuku 后台保活']);
     });
   });
 }

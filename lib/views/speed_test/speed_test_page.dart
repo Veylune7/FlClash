@@ -33,7 +33,6 @@ class SpeedTestEntryItem extends ConsumerWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.speed),
       title: const Text('网络测速'),
-      subtitle: const Text('Cloudflare / Apple / Speedtest 下载与上传测速'),
       widget: const SpeedTestPage(),
     );
   }
@@ -56,7 +55,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
   );
   late String _proxy = widget.initialProxy;
   SpeedTestSettings _settings = const SpeedTestSettings();
-  SpeedTestFuse _activeFuse = SpeedTestFuse.mb200;
+  SpeedTestFuse _activeFuse = SpeedTestFuse.mb500;
   bool _fuseManuallyOverridden = false;
   List<SpeedTestRecord> _records = const [];
   _RunState _runState = _RunState.idle;
@@ -101,7 +100,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
       _records = data.records;
       if (!_fuseManuallyOverridden) {
         _activeFuse = _isHighMultiplier
-            ? SpeedTestFuse.mb50
+            ? SpeedTestFuse.mb500
             : data.settings.fuse;
       }
     });
@@ -140,7 +139,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
     setState(() {
       _proxy = picked;
       _fuseManuallyOverridden = false;
-      _activeFuse = _isHighMultiplier ? SpeedTestFuse.mb50 : _settings.fuse;
+      _activeFuse = _isHighMultiplier ? SpeedTestFuse.mb500 : _settings.fuse;
       _sample = null;
       _error = null;
       _runState = _RunState.idle;
@@ -578,7 +577,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
         ? (actualBytes > 0
               ? '实耗 ${formatTransferBytes(actualBytes)} · 折算约 ${formatTransferBytes(actualBilled)}（${mult.label}，保险丝上限约 ${formatTransferBytes(capBilled)}）'
               : '${_activeFuse.label} × ${mult.label} 最多约 ${formatTransferBytes(capBilled)}'
-                    '${_isHighMultiplier && _activeFuse == SpeedTestFuse.mb50 ? '（高倍率已自动降档，点此可改回）' : '（点此切换保险丝）'}')
+                    '${_isHighMultiplier && _activeFuse == SpeedTestFuse.mb500 ? '（高倍率已自动降至最低档，点此可调高）' : '（点此切换保险丝）'}')
         : (actualBytes > 0
               ? '已用 ${formatTransferBytes(actualBytes)} / ${_activeFuse.label} · 点此切换保险丝'
               : '单次总上限 ${_activeFuse.label}（下载 + 上传合计）· 点此切换');
