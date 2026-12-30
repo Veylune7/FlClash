@@ -184,4 +184,115 @@ proxies:
 ''';
     expect(aggregateYamlSemanticallyEqual(left, right), isTrue);
   });
+
+  test('treats empty and null yaml fields as unchanged content', () {
+    const left = '''
+proxies:
+  - name: N1 东京
+    type: ss
+    server: jp.example.com
+    port: 8388
+    udp: null
+    plugin: ""
+    plugin-opts: {}
+    alpn: []
+rules:
+  - MATCH,Proxy
+''';
+    const right = '''
+rules:
+  - MATCH,Proxy
+proxies:
+  - port: 8388
+    server: jp.example.com
+    type: ss
+    name: N1 东京
+''';
+    expect(aggregateYamlSemanticallyEqual(left, right), isTrue);
+    expect(
+      aggregateYamlSemanticallyEqual(
+        right,
+        right.replaceFirst('port: 8388', 'port: 8389'),
+      ),
+      isFalse,
+    );
+  });
+
+  test(
+    'lists broken chain nodes by short label for inline and subscription sources',
+    () {
+      const subA = '''
+proxies:
+  - name: "香港 01"
+    type: vless
+    server: hk1.example.com
+    port: 443
+    dialer-proxy: "已删除前置"
+  - name: "香港 02"
+    type: vless
+    server: hk2.example.com
+    port: 443
+''';
+      final outcome = mergeAggregateSources(
+        sources: const [
+          AggregateSourceInput(
+            profileId: 10,
+            label: 'SubA',
+            tag: 'S1',
+            normalizedYaml: subA,
+          ),
+        ],
+        inlineNodes: const [
+          AggregateInlineNodeSource(
+            id: 'inline-landing',
+            tag: 'N1',
+            definition: {
+              'name': '家宽落地',
+              'type': 'socks5',
+              'server': 'res.example.com',
+              'port': 1080,
+            },
+            dialerProxy: 'missing-inline-hop',
+          ),
+        ],
+        enablePrefix: true,
+        excludeAdNodes: false,
+      );
+
+      expect(outcome.report.droppedDialerCount, 2);
+      expect(outcome.report.brokenChainNodes, ['S1', 'N1']);
+      final encoded = outcome.report.toJson();
+      expect(encoded['brokenChainNodes'], ['S1', 'N1']);
+      expect(AggregateMergeReport.fromJson(encoded).brokenChainNodes, [
+        'S1',
+        'N1',
+      ]);
+    },
+  );
+
+  test(
+    'keeps a higher-version aggregate card when a profile entry fails to parse',
+    () {
+      const raw = '''
+{"version":3,"profiles":[{"profileId":"42","sources":[{"profileId":1,"tag":"S1"}],"futureRecipe":{"keep":true}}]}
+''';
+      final item = (json.decode(raw) as Map)['profiles'] as List;
+      expect(AggregateProfileSpec.fromJson(item.single), isNull);
+
+      final decoded = decodeAggregateSpecsJsonWithVersion(raw);
+      expect(decoded.unsupportedVersion, isTrue);
+      expect(decoded.specs.containsKey(42), isTrue);
+      expect(decoded.specs[42]!.preservedRaw, isNotNull);
+      expect(decoded.specs[42]!.preservedRaw!['futureRecipe'], {'keep': true});
+
+      final encoded = encodeAggregateSpecsJson(decoded.specs);
+      expect(encoded, contains('"futureRecipe"'));
+      expect(encoded, contains('"keep":true'));
+      expect(encoded, contains('"profileId":"42"'));
+
+      const current =
+          '{"version":2,"profiles":[{"profileId":"42","sources":[{"profileId":1,"tag":"S1"}]}]}';
+      expect(decodeAggregateSpecsJsonWithVersion(current).specs, isEmpty);
+    },
+  );
 }

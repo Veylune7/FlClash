@@ -122,6 +122,7 @@ AggregateMergeOutcome? _refuseDialerLoops({
   required Map<int, int> perSourceCounts,
   required int inlineNodeCount,
   required int droppedDialerCount,
+  required List<String> brokenChainNodes,
   required int skippedProxyProviders,
   required List<String> privateDnsSources,
   required List<String> hostsSources,
@@ -151,6 +152,7 @@ AggregateMergeOutcome? _refuseDialerLoops({
       perSourceCounts: Map<int, int>.unmodifiable(perSourceCounts),
       inlineNodeCount: inlineNodeCount,
       droppedDialerCount: droppedDialerCount,
+      brokenChainNodes: List<String>.unmodifiable(brokenChainNodes),
       skippedProxyProviders: skippedProxyProviders,
       privateDnsSources: List<String>.unmodifiable(privateDnsSources),
       hostsSources: List<String>.unmodifiable(hostsSources),
@@ -331,14 +333,20 @@ int _stageInlineNodes({
   return inlineNodeCount;
 }
 
-({Map<String, String> resolved, int droppedDialerCount})
+({
+  Map<String, String> resolved,
+  int droppedDialerCount,
+  List<String> brokenChainNodes,
+})
 _resolvePendingDialers({
   required List<_PendingDialer> rawPendingDialers,
   required Map<String, String> inlineRenameById,
   required Map<String, String> inlineRenameByRaw,
+  required Map<String, String> tagByFinalName,
   required Set<String> usedNames,
 }) {
   final resolvedDialers = <String, String>{};
+  final brokenChainNodes = <String>[];
   var droppedDialerCount = 0;
   for (final pending in rawPendingDialers) {
     final normalizedTarget = _normalizeProxyName(pending.rawTarget);
@@ -357,9 +365,18 @@ _resolvePendingDialers({
       resolvedDialers[pending.finalName] = resolved;
     } else {
       droppedDialerCount++;
+      final label = (tagByFinalName[pending.finalName] ?? pending.finalName)
+          .trim();
+      if (label.isNotEmpty && !brokenChainNodes.contains(label)) {
+        brokenChainNodes.add(label);
+      }
     }
   }
-  return (resolved: resolvedDialers, droppedDialerCount: droppedDialerCount);
+  return (
+    resolved: resolvedDialers,
+    droppedDialerCount: droppedDialerCount,
+    brokenChainNodes: brokenChainNodes,
+  );
 }
 
 AggregateMergeOutcome mergeAggregateSources({
@@ -417,6 +434,7 @@ AggregateMergeOutcome mergeAggregateSources({
     rawPendingDialers: rawPendingDialers,
     inlineRenameById: inlineRenameById,
     inlineRenameByRaw: inlineRenameByRaw,
+    tagByFinalName: tagByFinalName,
     usedNames: usedNames,
   );
 
@@ -427,6 +445,7 @@ AggregateMergeOutcome mergeAggregateSources({
     perSourceCounts: perSourceCounts,
     inlineNodeCount: inlineNodeCount,
     droppedDialerCount: dialers.droppedDialerCount,
+    brokenChainNodes: dialers.brokenChainNodes,
     skippedProxyProviders: skippedProxyProviders,
     privateDnsSources: privateDnsSources,
     hostsSources: hostsSources,
@@ -443,6 +462,7 @@ AggregateMergeOutcome mergeAggregateSources({
     perSourceCounts: perSourceCounts,
     inlineNodeCount: inlineNodeCount,
     droppedDialerCount: dialers.droppedDialerCount,
+    brokenChainNodes: dialers.brokenChainNodes,
     skippedProxyProviders: skippedProxyProviders,
     privateDnsSources: privateDnsSources,
     hostsSources: hostsSources,
@@ -459,6 +479,7 @@ AggregateMergeOutcome _finishAggregateMerge({
   required Map<int, int> perSourceCounts,
   required int inlineNodeCount,
   required int droppedDialerCount,
+  required List<String> brokenChainNodes,
   required int skippedProxyProviders,
   required List<String> privateDnsSources,
   required List<String> hostsSources,
@@ -474,6 +495,7 @@ AggregateMergeOutcome _finishAggregateMerge({
     perSourceCounts: Map<int, int>.unmodifiable(perSourceCounts),
     inlineNodeCount: inlineNodeCount,
     droppedDialerCount: droppedDialerCount,
+    brokenChainNodes: List<String>.unmodifiable(brokenChainNodes),
     skippedProxyProviders: skippedProxyProviders,
     privateDnsSources: List<String>.unmodifiable(privateDnsSources),
     hostsSources: List<String>.unmodifiable(hostsSources),
@@ -548,17 +570,29 @@ AggregateSpecsDecodeResult decodeAggregateSpecsJsonWithVersion(String raw) {
         unsupportedVersion: version > aggregateSpecsSchemaVersion,
       );
     }
+    final unsupported = version > aggregateSpecsSchemaVersion;
     final result = <int, AggregateProfileSpec>{};
     for (final item in list) {
-      final spec = AggregateProfileSpec.fromJson(item);
+      AggregateProfileSpec? spec;
+      try {
+        spec = AggregateProfileSpec.fromJson(item);
+      } catch (_) {
+        spec = null;
+      }
       if (spec != null) {
         result[spec.profileId] = spec;
+        continue;
+      }
+      if (!unsupported) continue;
+      final preserved = _preserveUnparsedAggregateSpec(item);
+      if (preserved != null) {
+        result.putIfAbsent(preserved.profileId, () => preserved);
       }
     }
     return AggregateSpecsDecodeResult(
       specs: result,
       version: version,
-      unsupportedVersion: version > aggregateSpecsSchemaVersion,
+      unsupportedVersion: unsupported,
     );
   } catch (_) {
     return const AggregateSpecsDecodeResult(
@@ -571,15 +605,51 @@ AggregateSpecsDecodeResult decodeAggregateSpecsJsonWithVersion(String raw) {
 Map<int, AggregateProfileSpec> decodeAggregateSpecsJson(String raw) =>
     decodeAggregateSpecsJsonWithVersion(raw).specs;
 
+int? _recoverAggregateProfileId(Object? raw) {
+  if (raw is int) return raw;
+  if (raw is num) {
+    final id = raw.toInt();
+    return raw == id ? id : null;
+  }
+  if (raw is String) return int.tryParse(raw.trim());
+  return null;
+}
+
+AggregateProfileSpec? _preserveUnparsedAggregateSpec(Object? raw) {
+  if (raw is! Map) return null;
+  final profileId = _recoverAggregateProfileId(raw['profileId']);
+  if (profileId == null) return null;
+  return AggregateProfileSpec._preservedUnparsed(
+    profileId: profileId,
+    raw: raw,
+  );
+}
+
 Object? _canonicalYamlValue(Object? value) {
+  if (value == null) return null;
+  if (value is String) {
+    return value.trim().isEmpty ? null : value;
+  }
   if (value is Map) {
     final keys = [for (final key in value.keys) '$key']..sort();
-    return <String, Object?>{
-      for (final key in keys) key: _canonicalYamlValue(value[key]),
-    };
+    final out = <String, Object?>{};
+    for (final key in keys) {
+      final cleaned = _canonicalYamlValue(value[key]);
+      if (cleaned != null) {
+        out[key] = cleaned;
+      }
+    }
+    return out.isEmpty ? null : out;
   }
   if (value is List) {
-    return [for (final item in value) _canonicalYamlValue(item)];
+    final out = <Object?>[];
+    for (final item in value) {
+      final cleaned = _canonicalYamlValue(item);
+      if (cleaned != null) {
+        out.add(cleaned);
+      }
+    }
+    return out.isEmpty ? null : out;
   }
   return value;
 }

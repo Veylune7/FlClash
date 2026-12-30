@@ -10,6 +10,7 @@ import 'package:fl_clash/models/custom_profile_template.dart';
 import 'package:flutter/foundation.dart';
 
 part 'aggregate_profile_merge.dart';
+part 'aggregate_profile_report.dart';
 
 const aggregateSpecsSchemaVersion = 2;
 
@@ -262,165 +263,6 @@ class AggregateDialerCandidate {
 }
 
 @immutable
-class AggregateMergeReport {
-  final int totalProxies;
-  final Map<int, int> perSourceCounts;
-  final int inlineNodeCount;
-  final int droppedDialerCount;
-  final int skippedProxyProviders;
-  final List<String> privateDnsSources;
-  final List<String> hostsSources;
-  final List<String> failedSources;
-  final bool allSourcesMissing;
-  final String lastError;
-  final DateTime? mergedAt;
-
-  const AggregateMergeReport({
-    this.totalProxies = 0,
-    this.perSourceCounts = const {},
-    this.inlineNodeCount = 0,
-    this.droppedDialerCount = 0,
-    this.skippedProxyProviders = 0,
-    this.privateDnsSources = const [],
-    this.hostsSources = const [],
-    this.failedSources = const [],
-    this.allSourcesMissing = false,
-    this.lastError = '',
-    this.mergedAt,
-  });
-
-  bool get hasWarnings =>
-      allSourcesMissing ||
-      lastError.isNotEmpty ||
-      droppedDialerCount > 0 ||
-      skippedProxyProviders > 0 ||
-      privateDnsSources.isNotEmpty ||
-      hostsSources.isNotEmpty ||
-      failedSources.isNotEmpty;
-
-  AggregateMergeReport copyWith({
-    int? totalProxies,
-    Map<int, int>? perSourceCounts,
-    int? inlineNodeCount,
-    int? droppedDialerCount,
-    int? skippedProxyProviders,
-    List<String>? privateDnsSources,
-    List<String>? hostsSources,
-    List<String>? failedSources,
-    bool? allSourcesMissing,
-    String? lastError,
-    DateTime? mergedAt,
-  }) => AggregateMergeReport(
-    totalProxies: totalProxies ?? this.totalProxies,
-    perSourceCounts: perSourceCounts ?? this.perSourceCounts,
-    inlineNodeCount: inlineNodeCount ?? this.inlineNodeCount,
-    droppedDialerCount: droppedDialerCount ?? this.droppedDialerCount,
-    skippedProxyProviders: skippedProxyProviders ?? this.skippedProxyProviders,
-    privateDnsSources: privateDnsSources ?? this.privateDnsSources,
-    hostsSources: hostsSources ?? this.hostsSources,
-    failedSources: failedSources ?? this.failedSources,
-    allSourcesMissing: allSourcesMissing ?? this.allSourcesMissing,
-    lastError: lastError ?? this.lastError,
-    mergedAt: mergedAt ?? this.mergedAt,
-  );
-
-  Map<String, Object?> toJson() {
-    final sortedSourceIds = perSourceCounts.keys.toList()..sort();
-    return {
-      'totalProxies': totalProxies,
-      'perSourceCounts': {
-        for (final key in sortedSourceIds) '$key': perSourceCounts[key],
-      },
-      'inlineNodeCount': inlineNodeCount,
-      'droppedDialerCount': droppedDialerCount,
-      'skippedProxyProviders': skippedProxyProviders,
-      'privateDnsSources': privateDnsSources,
-      'hostsSources': hostsSources,
-      'failedSources': failedSources,
-      'allSourcesMissing': allSourcesMissing,
-      'lastError': lastError,
-      if (mergedAt != null) 'mergedAt': mergedAt!.toIso8601String(),
-    };
-  }
-
-  factory AggregateMergeReport.fromJson(Map<Object?, Object?> map) {
-    final counts = <int, int>{};
-    if (map['perSourceCounts'] case final Map rawCounts) {
-      for (final entry in rawCounts.entries) {
-        final id = int.tryParse('${entry.key}');
-        final count = entry.value;
-        if (id != null && count is num) {
-          counts[id] = count.toInt();
-        }
-      }
-    }
-    List<String> strList(Object? raw) => [
-      if (raw is List)
-        for (final item in raw)
-          if (item is String && item.isNotEmpty) item,
-    ];
-    final rawDate = map['mergedAt'];
-    return AggregateMergeReport(
-      totalProxies: (map['totalProxies'] as num?)?.toInt() ?? 0,
-      perSourceCounts: counts,
-      inlineNodeCount: (map['inlineNodeCount'] as num?)?.toInt() ?? 0,
-      droppedDialerCount: (map['droppedDialerCount'] as num?)?.toInt() ?? 0,
-      skippedProxyProviders:
-          (map['skippedProxyProviders'] as num?)?.toInt() ?? 0,
-      privateDnsSources: strList(map['privateDnsSources']),
-      hostsSources: strList(map['hostsSources']),
-      failedSources: strList(map['failedSources']),
-      allSourcesMissing: map['allSourcesMissing'] == true,
-      lastError: map['lastError'] is String ? map['lastError']! as String : '',
-      mergedAt: rawDate is String ? DateTime.tryParse(rawDate) : null,
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AggregateMergeReport &&
-          other.totalProxies == totalProxies &&
-          const MapEquality<int, int>().equals(
-            other.perSourceCounts,
-            perSourceCounts,
-          ) &&
-          other.inlineNodeCount == inlineNodeCount &&
-          other.droppedDialerCount == droppedDialerCount &&
-          other.skippedProxyProviders == skippedProxyProviders &&
-          const ListEquality<String>().equals(
-            other.privateDnsSources,
-            privateDnsSources,
-          ) &&
-          const ListEquality<String>().equals(
-            other.hostsSources,
-            hostsSources,
-          ) &&
-          const ListEquality<String>().equals(
-            other.failedSources,
-            failedSources,
-          ) &&
-          other.allSourcesMissing == allSourcesMissing &&
-          other.lastError == lastError &&
-          other.mergedAt == mergedAt;
-
-  @override
-  int get hashCode => Object.hash(
-    totalProxies,
-    const MapEquality<int, int>().hash(perSourceCounts),
-    inlineNodeCount,
-    droppedDialerCount,
-    skippedProxyProviders,
-    const ListEquality<String>().hash(privateDnsSources),
-    const ListEquality<String>().hash(hostsSources),
-    const ListEquality<String>().hash(failedSources),
-    allSourcesMissing,
-    lastError,
-    mergedAt,
-  );
-}
-
-@immutable
 class AggregateProfileSpec {
   final int profileId;
   final List<AggregateSource> sources;
@@ -428,6 +270,7 @@ class AggregateProfileSpec {
   final bool enablePrefix;
   final bool excludeAdNodes;
   final AggregateMergeReport? lastReport;
+  final Map<String, Object?>? preservedRaw;
 
   const AggregateProfileSpec({
     required this.profileId,
@@ -436,7 +279,19 @@ class AggregateProfileSpec {
     this.enablePrefix = true,
     this.excludeAdNodes = false,
     this.lastReport,
+    this.preservedRaw,
   });
+
+  factory AggregateProfileSpec._preservedUnparsed({
+    required int profileId,
+    required Map<dynamic, dynamic> raw,
+  }) => AggregateProfileSpec(
+    profileId: profileId,
+    sources: const [],
+    preservedRaw: {
+      for (final entry in raw.entries) '${entry.key}': entry.value,
+    },
+  );
 
   Set<int> get sourceIds => {for (final s in sources) s.profileId};
 
@@ -457,6 +312,7 @@ class AggregateProfileSpec {
     bool? excludeAdNodes,
     AggregateMergeReport? lastReport,
     bool clearReport = false,
+    Map<String, Object?>? preservedRaw,
   }) => AggregateProfileSpec(
     profileId: profileId ?? this.profileId,
     sources: sources ?? this.sources,
@@ -464,17 +320,24 @@ class AggregateProfileSpec {
     enablePrefix: enablePrefix ?? this.enablePrefix,
     excludeAdNodes: excludeAdNodes ?? this.excludeAdNodes,
     lastReport: clearReport ? null : (lastReport ?? this.lastReport),
+    preservedRaw: preservedRaw ?? this.preservedRaw,
   );
 
-  Map<String, Object?> toJson() => {
-    'profileId': profileId,
-    'sources': [for (final s in sources) s.toJson()],
-    if (inlineNodes.isNotEmpty)
-      'inlineNodes': [for (final n in inlineNodes) n.toJson()],
-    'enablePrefix': enablePrefix,
-    'excludeAdNodes': excludeAdNodes,
-    if (lastReport != null) 'lastReport': lastReport!.toJson(),
-  };
+  Map<String, Object?> toJson() {
+    final raw = preservedRaw;
+    if (raw != null) {
+      return Map<String, Object?>.from(raw);
+    }
+    return {
+      'profileId': profileId,
+      'sources': [for (final s in sources) s.toJson()],
+      if (inlineNodes.isNotEmpty)
+        'inlineNodes': [for (final n in inlineNodes) n.toJson()],
+      'enablePrefix': enablePrefix,
+      'excludeAdNodes': excludeAdNodes,
+      if (lastReport != null) 'lastReport': lastReport!.toJson(),
+    };
+  }
 
   static AggregateProfileSpec? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -543,7 +406,11 @@ class AggregateProfileSpec {
           ) &&
           other.enablePrefix == enablePrefix &&
           other.excludeAdNodes == excludeAdNodes &&
-          other.lastReport == lastReport;
+          other.lastReport == lastReport &&
+          const DeepCollectionEquality().equals(
+            other.preservedRaw,
+            preservedRaw,
+          );
 
   @override
   int get hashCode => Object.hash(
@@ -553,6 +420,7 @@ class AggregateProfileSpec {
     enablePrefix,
     excludeAdNodes,
     lastReport,
+    const DeepCollectionEquality().hash(preservedRaw),
   );
 }
 
