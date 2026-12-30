@@ -416,6 +416,7 @@ class AggregateProfilesNotifier
       unawaited(
         _writes.run(() async {
           final current = await ensureLoaded();
+          if (_unsupportedDiskVersion != null) return;
           final updated = Map<int, AggregateProfileSpec>.from(current);
           var removed = false;
           for (final id in deletedAggregateIds) {

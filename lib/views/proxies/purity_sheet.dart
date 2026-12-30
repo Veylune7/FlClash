@@ -176,7 +176,7 @@ class _ProxyPuritySheetState extends ConsumerState<ProxyPuritySheet> {
             ProxyInspectRow(
               title: appLocalizations.outboundIp,
               value: shown,
-              onPressed: ip == null ? null : () => dialogs.copy(ip),
+              onPressed: ip == null || hideIp ? null : () => dialogs.copy(ip),
             ),
             if (!_loading && sourceSummary.isNotEmpty)
               ProxyInspectRow(

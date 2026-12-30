@@ -155,7 +155,11 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     final allFailures = [...failures, ...runtimeFailures];
     dialogs.showFailures(allFailures);
     if (!mounted) return;
-    if (lockedSkipped > 0) {
+    if (lockedSkipped > 0 && preservedCount > 0) {
+      dialogs.showBanner(
+        '已跳过 $lockedSkipped 个已锁定脚本（如需更新请长按该脚本单独同步）；已更新脚本，并保留本地 customProxyConfigs 配置',
+      );
+    } else if (lockedSkipped > 0) {
       dialogs.showBanner('已跳过 $lockedSkipped 个已锁定脚本（如需更新请长按该脚本单独同步）');
     } else if (preservedCount > 0) {
       dialogs.showBanner(

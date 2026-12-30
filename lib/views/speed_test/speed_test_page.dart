@@ -152,7 +152,7 @@ abstract class _SpeedTestPageHost extends ConsumerState<SpeedTestPage>
     final exists = groups.any(
       (g) => g.name == _proxy || g.all.any((p) => p.name == _proxy),
     );
-    return exists ? _proxy : _proxy;
+    return exists ? _proxy : '';
   }
 
   Future<void> _pickOutbound() async {

@@ -158,7 +158,7 @@ mixin _SingleNodeIntakeSave on _SingleNodeIntakeHost {
     if (!mounted) return;
     if (rejected[0] case final issue?) {
       setState(() {
-        _error = '内核校验未通过：$issue';
+        _error = '内核校验未通过：${sanitizeAggregateLogError(issue)}';
       });
       return;
     }

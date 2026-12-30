@@ -305,11 +305,12 @@ class GeneralView extends ConsumerWidget {
           update: (state, value) =>
               state.copyWith(showNotificationStopAction: value),
         ),
-        ListItem.open(
-          title: const Text('Shizuku 后台保活'),
-          subtitle: const Text('标准四项保活、授权状态回读与防杀引导'),
-          widget: const ShizukuKeepAliveView(),
-        ),
+        if (system.isAndroid)
+          ListItem.open(
+            title: const Text('Shizuku 后台保活'),
+            subtitle: const Text('标准四项保活、授权状态回读与防杀引导'),
+            widget: const ShizukuKeepAliveView(),
+          ),
       ],
     ];
   }

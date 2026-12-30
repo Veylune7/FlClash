@@ -41,7 +41,10 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
     if (_loaded) {
       return state;
     }
-    return _loadFuture ??= _load();
+    return _loadFuture ??= _load().catchError((Object e) {
+      _loadFuture = null;
+      throw e;
+    });
   }
 
   Future<Set<int>> currentLockedIds() => _writes.run(ensureLoaded);
@@ -78,8 +81,8 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
         next.remove(scriptId);
       }
       final unmodifiable = Set<int>.unmodifiable(next);
-      state = unmodifiable;
       await preferences.saveLockedScriptIds(unmodifiable);
+      state = unmodifiable;
     });
   }
 
@@ -98,8 +101,8 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
         next.remove(scriptId);
       }
       final unmodifiable = Set<int>.unmodifiable(next);
-      state = unmodifiable;
       await preferences.saveLockedScriptIds(unmodifiable);
+      state = unmodifiable;
     });
     return nextLocked;
   }
@@ -113,8 +116,8 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
         return;
       }
       final unmodifiable = Set<int>.unmodifiable(ids);
-      state = unmodifiable;
       await preferences.saveLockedScriptIds(unmodifiable);
+      state = unmodifiable;
     });
   }
 }
