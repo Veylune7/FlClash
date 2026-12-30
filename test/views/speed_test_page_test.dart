@@ -501,7 +501,7 @@ void main() {
   );
 
   testWidgets(
-    'Speedtest server row in settings blends into section without card fill or truncation',
+    'Speedtest settings rows get full rounded startAndEnd cards with aligned segments and last footer',
     (tester) async {
       tester.view.physicalSize = _view;
       tester.view.devicePixelRatio = 1;
@@ -553,20 +553,16 @@ void main() {
         find.text('Example Fiber Backbone · Tokyo Metropolitan (JP)'),
         findsOneWidget,
       );
-      expect(
-        find.ancestor(
-          of: titleFinder,
-          matching: find.byType(DecorationListItem),
-        ),
-        findsNothing,
-      );
-      final pressSurface = tester.widget<PressSurface>(
+      final serverPos = tester.widget<ItemPositionProvider>(
         find
-            .ancestor(of: titleFinder, matching: find.byType(PressSurface))
+            .ancestor(
+              of: titleFinder,
+              matching: find.byType(ItemPositionProvider),
+            )
             .first,
       );
-      expect(pressSurface.fill, Colors.transparent);
-      expect(pressSurface.side, BorderSide.none);
+      expect(serverPos.position, ItemPosition.startAndEnd);
+
       final subtitleWidget = tester.widget<EmojiText>(
         find.ancestor(
           of: find.text('Example Fiber Backbone · Tokyo Metropolitan (JP)'),
@@ -577,24 +573,68 @@ void main() {
 
       final uploadTitleFinder = find.text('同时测试上传速度');
       expect(uploadTitleFinder, findsOneWidget);
-      expect(
-        find.ancestor(
-          of: uploadTitleFinder,
-          matching: find.byType(DecorationListItem),
-        ),
-        findsNothing,
-      );
-      final uploadSurface = tester.widget<PressSurface>(
+      final uploadPos = tester.widget<ItemPositionProvider>(
         find
-            .ancestor(of: uploadTitleFinder, matching: find.byType(PressSurface))
+            .ancestor(
+              of: uploadTitleFinder,
+              matching: find.byType(ItemPositionProvider),
+            )
             .first,
       );
-      expect(uploadSurface.fill, Colors.transparent);
-      expect(uploadSurface.side, BorderSide.none);
+      expect(uploadPos.position, ItemPosition.startAndEnd);
+
+      final segmentRect = tester.getRect(
+        find.byType(SegmentedControl<SpeedTestProvider>),
+      );
+      final serverCardRect = tester.getRect(
+        find
+            .ancestor(of: titleFinder, matching: find.byType(DecorationListItem))
+            .first,
+      );
+      expect(segmentRect.left, closeTo(serverCardRect.left, 1.0));
+      expect(segmentRect.right, closeTo(serverCardRect.right, 1.0));
+
+      final footerWidget = tester.widget<ListFooter>(find.byType(ListFooter));
+      expect(footerWidget.last, isTrue);
+
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-      await tester.tap(uploadTitleFinder);
+      await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     },
   );
+
+  testWidgets('generateGroup assigns ItemPosition only to contiguous row runs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      TestApp(
+        child: HostScaffold(
+          body: generateGroup([
+            const Padding(padding: EdgeInsets.all(4), child: Text('seg')),
+            const ListItem(title: Text('solo')),
+            const Padding(padding: EdgeInsets.all(4), child: Text('buttons')),
+            const ListItem(title: Text('first')),
+            const ListItem(title: Text('second')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    ItemPosition positionOf(String text) => tester
+        .widget<ItemPositionProvider>(
+          find
+              .ancestor(
+                of: find.text(text),
+                matching: find.byType(ItemPositionProvider),
+              )
+              .first,
+        )
+        .position;
+
+    expect(positionOf('solo'), ItemPosition.startAndEnd);
+    expect(positionOf('first'), ItemPosition.start);
+    expect(positionOf('second'), ItemPosition.end);
+  });
 }

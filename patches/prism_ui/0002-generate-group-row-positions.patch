@@ -1,0 +1,76 @@
+diff --git a/lib/list.dart b/lib/list.dart
+index 13a86b3..45e78c1 100644
+--- a/lib/list.dart
++++ b/lib/list.dart
+@@ -1,6 +1,5 @@
+ import 'dart:math' as math;
+ 
+-import 'package:collection/collection.dart';
+ import 'package:flutter/rendering.dart';
+ import 'package:flutter/scheduler.dart';
+ import 'package:flutter/widgets.dart';
+@@ -20,6 +19,7 @@ import 'package:prism_ui/measure.dart';
+ import 'package:prism_ui/metrics.dart';
+ import 'package:prism_ui/models.dart';
+ import 'package:prism_ui/popup.dart';
++import 'package:prism_ui/segmented_control.dart';
+ import 'package:prism_ui/shape.dart';
+ import 'package:prism_ui/theme_data.dart';
+ 
+@@ -351,18 +351,48 @@ class ListSectionGap extends StatelessWidget {
+   }
+ }
+ 
++bool _isNonGroupedSectionChild(Widget item) =>
++    item is Padding ||
++    item is Column ||
++    item is Row ||
++    item is Wrap ||
++    item is SizedBox ||
++    item is Align ||
++    item is Center ||
++    item is SegmentedControl ||
++    item is Divider ||
++    item is Text ||
++    item is Card;
++
+ /// A section's rows alone, for a group under a header its caller lays out.
+ Widget generateGroup(Iterable<Widget> items) {
++  final list = items.toList(growable: false);
++  final children = <Widget>[];
++  var index = 0;
++  while (index < list.length) {
++    if (_isNonGroupedSectionChild(list[index])) {
++      children.add(list[index]);
++      index++;
++      continue;
++    }
++    var end = index + 1;
++    while (end < list.length && !_isNonGroupedSectionChild(list[end])) {
++      end++;
++    }
++    final runLength = end - index;
++    for (var offset = 0; offset < runLength; offset++) {
++      children.add(
++        ItemPositionProvider(
++          position: ItemPosition.get(offset, runLength),
++          child: list[index + offset],
++        ),
++      );
++    }
++    index = end;
++  }
+   return Column(
+     crossAxisAlignment: CrossAxisAlignment.stretch,
+-    children: [
+-      ...items.mapIndexed<Widget>(
+-        (index, item) => ItemPositionProvider(
+-          position: ItemPosition.get(index, items.length),
+-          child: item,
+-        ),
+-      ),
+-    ],
++    children: children,
+   );
+ }
+ 

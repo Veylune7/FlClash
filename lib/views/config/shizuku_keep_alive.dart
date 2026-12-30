@@ -336,7 +336,7 @@ class _ShizukuKeepAliveViewState extends State<ShizukuKeepAliveView>
           onChanged: _busy ? null : (value) => unawaited(_handleToggleEnabled(value)),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.only(top: 12),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,

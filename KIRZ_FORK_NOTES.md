@@ -136,7 +136,7 @@
 - **`.github/workflows/kirz-sync-upstream.yml`**：
   - 每周一 UTC 01:17（北京时间 09:17）定时 + `workflow_dispatch` 触发；
   - 标准三方合并 `concord-net/FlClash@main` 到 `kirz`（严禁 `-X theirs`）；
-  - 内置 111 个文件保护清单（`protected_files`，含 `.gitattributes`、`patches/prism_ui/`、`tool/apply_prism_ui_patches.sh` 等）与合并后不变量守卫（`guard_errors`，含 `concord` 与 `plugins/prism_ui` 子模块补丁可应用性检查，以及 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 新增键/getter 校验），冲突、守卫失败或推送被拒时写入 `GITHUB_STEP_SUMMARY` 并在仓库启用 Issues（`has_issues=true`）时创建/更新 Issue。
+  - 内置 112 个文件保护清单（`protected_files`，含 `.gitattributes`、`patches/prism_ui/`、`tool/apply_prism_ui_patches.sh` 等）与合并后不变量守卫（`guard_errors`，含 `concord` 与 `plugins/prism_ui` 子模块补丁可应用性检查，以及 `arb/intl_*.arb` 与 `lib/l10n/*.dart` 新增键/getter 校验），冲突、守卫失败或推送被拒时写入 `GITHUB_STEP_SUMMARY` 并在仓库启用 Issues（`has_issues=true`）时创建/更新 Issue。
   - 所有 4 个 `kirz-*.yml` 工作流均已将第三方 Action 锁定至 40 位 commit SHA，Android 签名密码仅注入构建 APK 单步 `env:` 不写入 `GITHUB_ENV`，Windows 检出前强制 `core.autocrlf=false` 并配合 `.gitattributes` 与 `apply_concord_patches.sh` 统一 LF。
 
 ---
@@ -170,11 +170,12 @@
 - **G3 导出 YAML 中的本地提供者说明**：当自定义配置引用远程 URL 订阅与远程规则集时，导出的 YAML 完整包含 `type: http` 与原始 `url` 可直接跨设备导入；若引用了纯本地文件订阅或本地规则集，则以相对路径 `./providers/...` / `./ruleset/...` 占位，跨设备导入时需手动补齐对应本地文件或改为远程订阅。
 - **上游测试默认值提示**：若将来在公开仓库运行上游全量 `build.yaml`，其中 3 个测试文件（`test/models/config_test.dart`、`test/widgets/update_dialog_test.dart`、`test/widgets/uncovered_views_test.dart`）原断言默认 `autoCheckUpdate == true`，本阶段为最小化上游冲突面未改动上游测试文件，已由专属 `kirz-build-android.yml` 运行相关单测。
 - **未触碰区域**：零改动 Drift 数据库 schema（v27）；`concord` 与 `plugins/prism_ui` 子模块 gitlink 均指向各自官方仓库，内核与 UI 框架扩展统一以父仓补丁形式托管于 `patches/concord/` 与 `patches/prism_ui/`。
-- **`prism_ui` 子模块补丁维护说明（返回转场流畅度优化）**：
-  - 补丁文件：[patches/prism_ui/0001-pop-transition-performance.patch](patches/prism_ui/0001-pop-transition-performance.patch)，应用脚本：[tool/apply_prism_ui_patches.sh](tool/apply_prism_ui_patches.sh)（CRLF 自动归一化、幂等）。
-  - 改动范围（2 个 `prism_ui` 文件）：
+- **`prism_ui` 子模块补丁维护说明（转场流畅度 + 分组圆角根治）**：
+  - 补丁文件：[patches/prism_ui/0001-pop-transition-performance.patch](patches/prism_ui/0001-pop-transition-performance.patch)、[patches/prism_ui/0002-generate-group-row-positions.patch](patches/prism_ui/0002-generate-group-row-positions.patch)，应用脚本：[tool/apply_prism_ui_patches.sh](tool/apply_prism_ui_patches.sh)（CRLF 自动归一化、幂等）。
+  - 改动范围（3 个 `prism_ui` 文件）：
     1. `lib/page_transition.dart`：`_updateMotionSnapshot()` 在 `secondary.status == AnimationStatus.reverse && animation.isCompleted && !_touched` 时同样启用底层页快照，返回动画结束或用户触摸底层页后立即恢复实时绘制，避免返回代理页时每帧重绘全部卡片。
     2. `lib/foot_bar.dart`：`FloatingFootBar` 监听 `CardRouteMixin.barItems`，路由动画期间将液态玻璃降级为实心浮层背景，动画结束自动恢复；主仓 [lib/ui/scaffold/scaffold.dart](lib/ui/scaffold/scaffold.dart) 与 [lib/pages/home.dart](lib/pages/home.dart) 对顶栏与底部 `NavigationDock` 采用同机制降级。
+    3. `lib/list.dart`：`generateGroup()` 改为只按连续列表行区间分配 `ItemPosition`，跳过 `Padding`/`Column`/`Wrap`/`SegmentedControl` 等非列表行容器，根治测速设置页、Shizuku 页及单节点导入页中卡片「半边方角+多余底部分隔线」问题。
   - 配合测速页优化：[speed_test_page.dart](lib/views/speed_test/speed_test_page.dart) 在路由进入 `AnimationStatus.reverse` 首帧立即取消测速流订阅并停止仪表盘 ticker（无多余 `setState`）；[speed_test_gauge.dart](lib/views/speed_test/speed_test_gauge.dart) 用 `RepaintBoundary` 隔离重绘并用 `GaugeScaleLabelCache` 缓存 9 个刻度的常亮/已过两套 `TextPainter`（零逐帧布局与泄漏）。
   - 三平台 CI 构建 workflow 在 `apply_concord_patches.sh` 后自动执行 `bash tool/apply_prism_ui_patches.sh`；每周 `kirz-sync-upstream.yml` 自动校验补丁可应用性。
 - **Concord 内核补丁维护说明（`probe.speedTest` + `probe.speedTestServers`）**：

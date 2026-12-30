@@ -403,7 +403,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
 
   Widget _buildQuickImportRow() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -447,7 +447,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
           children: [
             _buildQuickImportRow(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              padding: const EdgeInsets.only(bottom: 12),
               child: TextField(
                 controller: _sourceController,
                 minLines: 3,
@@ -461,7 +461,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: EdgeInsets.only(bottom: parsedProxy != null ? 12 : 4),
               child: Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: FilledButton(
@@ -503,8 +503,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       items: [
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: segmentedControlOverhangY + 4,
+            vertical: segmentedControlOverhangY + 2,
           ),
           child: SegmentedControl<SingleNodeRole>(
             segments: const [
@@ -535,6 +534,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
       return generateSection(
         title: '生效配置',
         footer: '当前尚无自定义配置，保存后节点将存入本地节点库，创建自定义配置后可随时加入策略组。',
+        last: true,
         items: const [
           ListItem(title: Text('目标自定义配置'), subtitle: Text('仅存入节点库')),
         ],
@@ -629,6 +629,7 @@ class _SingleNodeIntakeViewState extends ConsumerState<SingleNodeIntakeView> {
             footer: groups.isEmpty
                 ? '该自定义配置尚未创建策略组，可先保存入库，稍后再到策略组中添加。'
                 : '勾选后保存会自动将节点追加到所选策略组，并绑定前置代理。',
+            last: true,
             items: [
               for (final group in groups)
                 ListItem.checkbox(

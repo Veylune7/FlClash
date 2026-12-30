@@ -219,16 +219,21 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
     required ValueChanged<T> onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          Text(
-            title,
-            style: AppTextStyle.footnote
-                .of(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: context.listInsets.leading,
+            ),
+            child: Text(
+              title,
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
           ),
           SegmentedControl<T>(
             segments: segments,
@@ -236,53 +241,6 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
             onChanged: onChanged,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSpeedtestServerRow(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    final serverText =
-        _settings.pinnedServer?.displayLabel ?? '自动选择（经所选出口并发测延）';
-    return PressSurface(
-      fill: Colors.transparent,
-      shape: AppShape.md,
-      onPressed: () => unawaited(_pickServer()),
-      child: ListRow(
-        leading: const GlyphIcon(AppGlyphs.dns),
-        useItemIcon: true,
-        title: const Text('Speedtest 服务器'),
-        subtitle: EmojiText(serverText),
-        trailing: GlyphIcon(
-          AppGlyphs.chevronForward,
-          color: colorScheme.onSurfaceVariant,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        minHeight: context.listRowHeight,
-      ),
-    );
-  }
-
-  Widget _buildUploadToggleRow(BuildContext context) {
-    return PressSurface(
-      fill: Colors.transparent,
-      shape: AppShape.md,
-      onPressed: () => setState(
-        () => _settings = _settings.copyWith(
-          includeUpload: !_settings.includeUpload,
-        ),
-      ),
-      child: ListRow(
-        title: const Text('同时测试上传速度'),
-        subtitle: const Text('下载完成后自动继续流式上传测速'),
-        trailing: Switch(
-          value: _settings.includeUpload,
-          onChanged: (value) => setState(
-            () => _settings = _settings.copyWith(includeUpload: value),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        minHeight: context.listRowHeight,
       ),
     );
   }
@@ -314,12 +272,22 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
                 ),
               ),
               if (_settings.provider == SpeedTestProvider.speedtest)
-                _buildSpeedtestServerRow(context),
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.dns),
+                  title: const Text('Speedtest 服务器'),
+                  subtitle: EmojiText(
+                    _settings.pinnedServer?.displayLabel ??
+                        '自动选择（经所选出口并发测延）',
+                  ),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onTap: () => unawaited(_pickServer()),
+                ),
             ],
           ),
           generateSection(
             title: '测速参数',
             footer: '单方向时长覆盖下载与上传；字节保险丝为本次测速总流量硬上限（下载 + 上传合计）。',
+            last: true,
             items: [
               _segmentBlock<int>(
                 title: '单方向测速时长',
@@ -351,7 +319,14 @@ class _SpeedTestSettingsSheetState extends State<_SpeedTestSettingsSheet> {
                 onChanged: (value) =>
                     setState(() => _settings = _settings.copyWith(fuse: value)),
               ),
-              _buildUploadToggleRow(context),
+              ListItem.toggle(
+                title: const Text('同时测试上传速度'),
+                subtitle: const Text('下载完成后自动继续流式上传测速'),
+                value: _settings.includeUpload,
+                onChanged: (value) => setState(
+                  () => _settings = _settings.copyWith(includeUpload: value),
+                ),
+              ),
             ],
           ),
         ],
