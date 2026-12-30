@@ -169,7 +169,10 @@ class KeepAliveUserService : IKeepAliveService.Stub {
             ?.groupValues
             ?.getOrNull(1)
             ?.lowercase()
-        val verified = if (modeValue != null) {
+        val rawLower = raw.lowercase()
+        val verified = if (rawLower.contains("default mode: allow") || rawLower.contains("no operations")) {
+            true
+        } else if (modeValue != null) {
             modeValue == "allow"
         } else {
             Regex("""\ballow\b""").containsMatchIn(lower) &&
