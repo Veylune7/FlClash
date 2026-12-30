@@ -155,13 +155,26 @@ class KeepAliveUserService : IKeepAliveService.Stub {
                 error = mergeErrors(applyError, res.errorSummary()),
             )
         }
-        val raw = res.output.lineSequence()
+        val lines = res.output.lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .joinToString(" | ")
-        val lower = raw.lowercase()
-        val verified = Regex("""\ballow\b""").containsMatchIn(lower) &&
-            !Regex("""\b(ignore|deny|errored|foreground)\b""").containsMatchIn(lower)
+            .toList()
+        val raw = lines.joinToString(" | ")
+        val targetLine = lines.firstOrNull { line ->
+            line.contains(opName, ignoreCase = true)
+        } ?: lines.firstOrNull() ?: ""
+        val lower = targetLine.lowercase()
+        val modeValue = Regex("""$opName\s*:\s*([a-z]+)""", RegexOption.IGNORE_CASE)
+            .find(targetLine)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.lowercase()
+        val verified = if (modeValue != null) {
+            modeValue == "allow"
+        } else {
+            Regex("""\ballow\b""").containsMatchIn(lower) &&
+                !Regex("""\b(ignore|deny|errored|foreground)\b""").containsMatchIn(lower)
+        }
         val display = when {
             verified -> "allow"
             Regex("""\bignore\b""").containsMatchIn(lower) -> "ignore"

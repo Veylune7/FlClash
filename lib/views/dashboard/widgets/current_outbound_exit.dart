@@ -337,6 +337,8 @@ class _CountryBadgeState extends State<_CountryBadge>
       case AwaitedFlag():
         if (_change is! _Turning) {
           _change = null;
+          _shown = null;
+          _drawn = false;
         }
       case UnknownFlag():
         _swap.reset();

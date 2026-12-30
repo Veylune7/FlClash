@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/features/ip_quality/ip_quality_text.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ip_info_lookup.dart';
 
@@ -142,14 +145,14 @@ class _IpInfoSheetState extends State<IpInfoSheet> {
     });
   }
 
-  Widget _field(String title, String? value) {
+  Widget _field(String title, String? value, {bool allowCopy = true}) {
     final l10n = context.appLocalizations;
     return DecorationListItem(
       title: Text(title),
       subtitle: Text(
         value ?? (_loading ? l10n.loading : l10n.ipInfoUnavailable),
       ),
-      onPressed: value == null ? null : () => dialogs.copy(value),
+      onPressed: value == null || !allowCopy ? null : () => dialogs.copy(value),
     );
   }
 
@@ -167,47 +170,59 @@ class _IpInfoSheetState extends State<IpInfoSheet> {
         : failed
         ? l10n.ipInfoFailed
         : l10n.detectionTip;
-    return Scaffold(
-      title: l10n.ipInfoTitle,
-      iconActions: [
-        IconButtonData(
-          glyph: AppGlyphs.copy,
-          tooltip: l10n.ipInfoCopyEndpoint,
-          onPressed: () => dialogs.copy(widget.endpoint),
-        ),
-        if (failed)
-          IconButtonData(
-            glyph: AppGlyphs.refresh,
-            tooltip: l10n.retry,
-            onPressed: _retry,
-          ),
-      ],
-      body: ListTextScope(
-        scale: ListTextScale.compact,
-        child: SectionsView(
-          shrinkWrap: true,
-          children: [
-            generateSection(
-              footer: note,
-              last: true,
-              items: [
-                if (_public)
-                  ListItem.toggle(
-                    title: const Text('在线查询 IP 详情'),
-                    subtitle: const Text('默认关闭，开启后向第三方查询城市与运营商'),
-                    value: _onlineEnabled,
-                    onChanged: (value) => unawaited(_toggleOnlineLookup(value)),
-                  ),
-                _field(l10n.ipAddress, widget.ip),
-                _field(l10n.ipInfoRegion, details.region),
-                _field(l10n.ipInfoCity, details.city),
-                _field(l10n.ipAsn, details.asn),
-                _field(l10n.ipInfoIsp, details.isp),
+    return Consumer(
+      builder: (context, ref, _) {
+        final hideIp =
+            _public &&
+            ref.watch(appSettingProvider.select((state) => state.hideIp));
+        return Scaffold(
+          title: l10n.ipInfoTitle,
+          iconActions: [
+            IconButtonData(
+              glyph: AppGlyphs.copy,
+              tooltip: l10n.ipInfoCopyEndpoint,
+              onPressed: hideIp ? null : () => dialogs.copy(widget.endpoint),
+            ),
+            if (failed)
+              IconButtonData(
+                glyph: AppGlyphs.refresh,
+                tooltip: l10n.retry,
+                onPressed: _retry,
+              ),
+          ],
+          body: ListTextScope(
+            scale: ListTextScale.compact,
+            child: SectionsView(
+              shrinkWrap: true,
+              children: [
+                generateSection(
+                  footer: note,
+                  last: true,
+                  items: [
+                    if (_public)
+                      ListItem.toggle(
+                        title: const Text('在线查询 IP 详情'),
+                        subtitle: const Text('默认关闭，开启后向第三方查询城市与运营商'),
+                        value: _onlineEnabled,
+                        onChanged: (value) =>
+                            unawaited(_toggleOnlineLookup(value)),
+                      ),
+                    _field(
+                      l10n.ipAddress,
+                      hideIp ? IpQualityText.mask : widget.ip,
+                      allowCopy: !hideIp,
+                    ),
+                    _field(l10n.ipInfoRegion, details.region),
+                    _field(l10n.ipInfoCity, details.city),
+                    _field(l10n.ipAsn, details.asn),
+                    _field(l10n.ipInfoIsp, details.isp),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

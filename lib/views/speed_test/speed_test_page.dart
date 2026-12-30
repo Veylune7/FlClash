@@ -79,7 +79,10 @@ abstract class _SpeedTestPageHost extends ConsumerState<SpeedTestPage>
   bool get _isHighMultiplier => _multiplier?.tier == ProxyMultiplierTier.high;
 
   void _handleRouteStatus(AnimationStatus status) {
-    if (status == AnimationStatus.reverse) {
+    if (status == AnimationStatus.reverse &&
+        !(_route?.navigator?.userGestureInProgress ?? false)) {
+      _haltForPop();
+    } else if (status == AnimationStatus.dismissed) {
       _haltForPop();
     } else if (status == AnimationStatus.completed && _haltedOnPop) {
       _haltedOnPop = false;
