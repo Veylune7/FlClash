@@ -29,6 +29,12 @@ List<String> get _libraryCandidates => [
   '.dart_tool/lib/$_libraryFile',
 ];
 
+bool get hasEditorNativeLibrary =>
+    isRustLibInitialized ||
+    Platform.environment['FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR'] !=
+        null ||
+    _libraryCandidates.any((path) => File(path).existsSync());
+
 Future<void>? _nativeInit;
 
 Future<void> initEditorNative() {
