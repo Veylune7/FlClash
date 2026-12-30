@@ -336,8 +336,24 @@ jobs:
             || guard_errors+=("lib/manager/app_manager.dart missing aggregateProfilesProvider listeners")
           grep -Fq 'AggregateProfileView' lib/views/profiles/add.dart \
             || guard_errors+=("lib/views/profiles/add.dart missing AggregateProfileView entry")
+          grep -Fq 'SingleNodeIntakeView' lib/views/profiles/add.dart \
+            || guard_errors+=("lib/views/profiles/add.dart missing SingleNodeIntakeView entry")
           grep -Fq 'AggregateProfileView' lib/views/profiles/profiles.dart \
             || guard_errors+=("lib/views/profiles/profiles.dart missing AggregateProfileView entry")
+          grep -Fq 'AggregateInlineNodeSource' lib/models/aggregate_profile.dart \
+            || guard_errors+=("lib/models/aggregate_profile.dart missing AggregateInlineNodeSource")
+          grep -Fq 'aggregateSpecsSchemaVersion = 2' lib/models/aggregate_profile.dart \
+            || guard_errors+=("lib/models/aggregate_profile.dart missing aggregateSpecsSchemaVersion = 2")
+          grep -Fq 'canonicalizeProxyDefinition' lib/models/aggregate_profile.dart \
+            || guard_errors+=("lib/models/aggregate_profile.dart missing canonicalizeProxyDefinition")
+          grep -Fq 'sanitizeAggregateLogError' lib/models/aggregate_profile.dart \
+            || guard_errors+=("lib/models/aggregate_profile.dart missing sanitizeAggregateLogError")
+          grep -Fq 'decodeAggregateSpecsJsonWithVersion' lib/providers/aggregate_profiles.dart \
+            || guard_errors+=("lib/providers/aggregate_profiles.dart missing decodeAggregateSpecsJsonWithVersion")
+          grep -Fq 'addInlineNodeToAggregate' lib/providers/aggregate_profiles.dart \
+            || guard_errors+=("lib/providers/aggregate_profiles.dart missing addInlineNodeToAggregate")
+          grep -Fq 'initialAggregateProfileId' lib/views/profiles/custom/single_node_intake.dart \
+            || guard_errors+=("lib/views/profiles/custom/single_node_intake.dart missing initialAggregateProfileId")
           grep -Fq '@Default(false) bool autoCheckUpdate' lib/models/config.dart \
             || guard_errors+=("lib/models/config.dart missing default autoCheckUpdate=false")
           grep -Fq "autoCheckUpdate: json['autoCheckUpdate'] as bool? ?? false" lib/models/generated/config.g.dart \
