@@ -104,18 +104,20 @@ class _HomeShell extends ConsumerWidget {
                     visible: showBar && floating,
                     child: BarItemPresence.held(
                       child: _NavigationPadding(
-                        child: NavigationDock(
-                          destinations: [
-                            for (final item in navigationItems)
-                              NavigationDockDestination(
-                                glyph: item.glyph,
-                                label: item.label.label,
-                              ),
-                          ],
-                          selectedIndex: state.currentIndex,
-                          onSelected: (index) {
-                            _handleToPage(navigationItems[index].label, ref);
-                          },
+                        child: _RouteMotionSolidGlass(
+                          child: NavigationDock(
+                            destinations: [
+                              for (final item in navigationItems)
+                                NavigationDockDestination(
+                                  glyph: item.glyph,
+                                  label: item.label.label,
+                                ),
+                            ],
+                            selectedIndex: state.currentIndex,
+                            onSelected: (index) {
+                              _handleToPage(navigationItems[index].label, ref);
+                            },
+                          ),
                         ),
                       ),
                     ),
@@ -609,6 +611,34 @@ class HomeBackScopeContainer extends ConsumerWidget {
         }
         return false;
       },
+      child: child,
+    );
+  }
+}
+
+class _RouteMotionSolidGlass extends StatelessWidget {
+  final Widget child;
+
+  const _RouteMotionSolidGlass({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final outerGlass = LiquidGlassScope.of(context);
+    final barItems = switch (ModalRoute.of(context)) {
+      final CardRouteMixin<Object?> route => route.barItems,
+      _ => null,
+    };
+    if (!outerGlass || barItems == null) {
+      return child;
+    }
+    final quality = LiquidGlassScope.qualityOf(context);
+    return ValueListenableBuilder<BarItemsMotion>(
+      valueListenable: barItems,
+      builder: (_, motion, child) => LiquidGlassScope(
+        enabled: !motion.moving,
+        quality: quality,
+        child: child!,
+      ),
       child: child,
     );
   }

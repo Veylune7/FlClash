@@ -9,6 +9,7 @@ import 'package:fl_clash/models/speed_test.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/speed_test/speed_test_gauge.dart';
 import 'package:fl_clash/views/speed_test/speed_test_page.dart';
+import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -378,4 +379,123 @@ void main() {
         .toList();
     expect(texts, ['网络测速']);
   });
+
+  test('GaugeScaleLabelCache lays out once and reuses painters across frames', () {
+    final cache = GaugeScaleLabelCache();
+    addTearDown(cache.dispose);
+    const style = TextStyle(fontSize: 10, color: Color(0xFF888888));
+    const passed = Color(0xFF111111);
+    const scaler = TextScaler.noScaling;
+
+    cache.ensure(style: style, passedColor: passed, textScaler: scaler);
+    expect(cache.buildCount, 1);
+    expect(cache.normal, hasLength(speedTestGaugeMarks.length));
+    expect(cache.passed, hasLength(speedTestGaugeMarks.length));
+    final firstNormal = cache.normal.first;
+
+    cache.ensure(style: style, passedColor: passed, textScaler: scaler);
+    expect(cache.buildCount, 1);
+    expect(cache.normal.first, same(firstNormal));
+
+    cache.ensure(
+      style: style,
+      passedColor: const Color(0xFF222222),
+      textScaler: scaler,
+    );
+    expect(cache.buildCount, 2);
+  });
+
+  testWidgets(
+    'popping SpeedTestPage cancels active subscription immediately on pop start and wraps gauge in RepaintBoundary',
+    (tester) async {
+      var cancelledCount = 0;
+      final controller = StreamController<SpeedTestEvent>(
+        onCancel: () => cancelledCount++,
+      );
+      addTearDown(() async {
+        if (!controller.isClosed) {
+          await controller.close();
+        }
+      });
+
+      when(
+        () => mocks.api.speedTest(
+          any(),
+          provider: any(named: 'provider'),
+          urls: any(named: 'urls'),
+          serverHost: any(named: 'serverHost'),
+          serverName: any(named: 'serverName'),
+          maxBytes: any(named: 'maxBytes'),
+          durationMs: any(named: 'durationMs'),
+          connectTimeoutMs: any(named: 'connectTimeoutMs'),
+          stallTimeoutMs: any(named: 'stallTimeoutMs'),
+          streams: any(named: 'streams'),
+          includeUpload: any(named: 'includeUpload'),
+        ),
+      ).thenAnswer((_) => controller.stream);
+
+      tester.view.physicalSize = _view;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      late BuildContext rootContext;
+      await tester.pumpWidget(
+        TestApp(
+          liquidGlass: LiquidGlassQuality.standard,
+          overrides: [
+            viewSizeProvider.overrideWithBuild((_, _) => _view),
+            appSettingProvider.overrideWithBuild(
+              (_, _) => const AppSettingProps(),
+            ),
+            groupsProvider.overrideWithBuild((_, _) => const <Group>[]),
+            coreHandlerProvider.overrideWithValue(mocks.controller),
+          ],
+          child: Builder(
+            builder: (context) {
+              rootContext = context;
+              return const Scaffold(title: '代理', body: SizedBox.shrink());
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      unawaited(
+        Navigator.of(rootContext).push<void>(
+          CardPageRoute<void>(
+            builder: (_) => const SpeedTestPage(initialProxy: 'Tokyo-01'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(SpeedTestGauge),
+          matching: find.byType(RepaintBoundary),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('开始测速'));
+      await tester.pump();
+      expect(cancelledCount, 0);
+
+      Navigator.of(tester.element(find.byType(SpeedTestPage))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(cancelledCount, 1);
+
+      final barButtonGlass = TonalButtonTheme.glassOf(
+        tester.element(find.text('代理')),
+      );
+      expect(barButtonGlass, isFalse);
+
+      await tester.pumpAndSettle();
+      expect(
+        TonalButtonTheme.glassOf(tester.element(find.text('代理'))),
+        isTrue,
+      );
+    },
+  );
 }

@@ -1,0 +1,82 @@
+diff --git a/lib/foot_bar.dart b/lib/foot_bar.dart
+index 9f07655..3d5f241 100644
+--- a/lib/foot_bar.dart
++++ b/lib/foot_bar.dart
+@@ -3,6 +3,7 @@ import 'package:prism_ui/bar_item_presence.dart';
+ import 'package:prism_ui/context.dart';
+ import 'package:prism_ui/inherited.dart';
+ import 'package:prism_ui/liquid_glass.dart';
++import 'package:prism_ui/page_transition.dart';
+ import 'package:prism_ui/navigation_dock.dart';
+ import 'package:prism_ui/shape.dart';
+ import 'package:prism_ui/surface.dart';
+@@ -31,6 +32,27 @@ class FloatingFootBar extends StatelessWidget {
+         child: bar,
+       ),
+     );
++    final outerGlass = LiquidGlassScope.of(context);
++    final barItems = switch (ModalRoute.of(context)) {
++      final CardRouteMixin<Object?> route => route.barItems,
++      _ => null,
++    };
++    Widget surfaceOf(bool glass) {
++      return glass
++          ? LiquidGlass(
++              style: LiquidGlassStyle.pill(colorScheme),
++              child: content,
++            )
++          : DecoratedBox(
++              decoration: ShapeDecoration(
++                color: level.colorOf(colorScheme),
++                shape: AppShape.full,
++                shadows: dockShadows(colorScheme),
++              ),
++              child: content,
++            );
++    }
++
+     return Stack(
+       fit: StackFit.expand,
+       children: [
+@@ -53,19 +75,12 @@ class FloatingFootBar extends StatelessWidget {
+                   _margin,
+                   _margin + context.bottomInset,
+                 ),
+-                child: LiquidGlassScope.of(context)
+-                    ? LiquidGlass(
+-                        style: LiquidGlassStyle.pill(colorScheme),
+-                        child: content,
+-                      )
+-                    : DecoratedBox(
+-                        decoration: ShapeDecoration(
+-                          color: level.colorOf(colorScheme),
+-                          shape: AppShape.full,
+-                          shadows: dockShadows(colorScheme),
+-                        ),
+-                        child: content,
+-                      ),
++                child: outerGlass && barItems != null
++                    ? ValueListenableBuilder<BarItemsMotion>(
++                        valueListenable: barItems,
++                        builder: (_, motion, _) => surfaceOf(!motion.moving),
++                      )
++                    : surfaceOf(outerGlass),
+               ),
+             ),
+           ),
+diff --git a/lib/page_transition.dart b/lib/page_transition.dart
+index 1e7db16..f209c41 100644
+--- a/lib/page_transition.dart
++++ b/lib/page_transition.dart
+@@ -236,7 +236,10 @@ mixin CardRouteMixin<T> on ModalRoute<T> {
+             false) ||
+         (_coveredByZoom.value
+             ? animation.isCompleted && secondary.isAnimating && !_touched
+-            : (secondary.status == AnimationStatus.forward && !dragged) ||
++            : ((secondary.status == AnimationStatus.forward && !dragged) ||
++                      (secondary.status == AnimationStatus.reverse &&
++                          animation.isCompleted &&
++                          !_touched)) ||
+                   (!recedesCovered &&
+                       ((animation.status.isAnimating &&
+                               (animation.status == AnimationStatus.reverse ||

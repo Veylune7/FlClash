@@ -24,7 +24,81 @@ SweepGradient buildSpeedGaugeArcGradient({
   );
 }
 
-class SpeedTestGauge extends StatelessWidget {
+class GaugeScaleLabelCache {
+  List<TextPainter> _normal = const [];
+  List<TextPainter> _passed = const [];
+  TextStyle? _style;
+  Color? _passedColor;
+  TextScaler? _textScaler;
+  int _buildCount = 0;
+
+  int get buildCount => _buildCount;
+
+  List<TextPainter> get normal => _normal;
+
+  List<TextPainter> get passed => _passed;
+
+  void ensure({
+    required TextStyle style,
+    required Color passedColor,
+    required TextScaler textScaler,
+  }) {
+    if (_style == style &&
+        _passedColor == passedColor &&
+        _textScaler == textScaler &&
+        _normal.length == speedTestGaugeMarks.length &&
+        _passed.length == speedTestGaugeMarks.length) {
+      return;
+    }
+    _disposePainters();
+    _style = style;
+    _passedColor = passedColor;
+    _textScaler = textScaler;
+    _buildCount++;
+    final passedStyle = style.copyWith(color: passedColor);
+    final last = speedTestGaugeMarks.length - 1;
+    _normal = List<TextPainter>.generate(speedTestGaugeMarks.length, (i) {
+      final label = i == last
+          ? '1G+'
+          : speedTestGaugeMarks[i].toStringAsFixed(0);
+      return TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout();
+    }, growable: false);
+    _passed = List<TextPainter>.generate(speedTestGaugeMarks.length, (i) {
+      final label = i == last
+          ? '1G+'
+          : speedTestGaugeMarks[i].toStringAsFixed(0);
+      return TextPainter(
+        text: TextSpan(text: label, style: passedStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout();
+    }, growable: false);
+  }
+
+  void _disposePainters() {
+    for (final painter in _normal) {
+      painter.dispose();
+    }
+    for (final painter in _passed) {
+      painter.dispose();
+    }
+    _normal = const [];
+    _passed = const [];
+  }
+
+  void dispose() {
+    _disposePainters();
+    _style = null;
+    _passedColor = null;
+    _textScaler = null;
+  }
+}
+
+class SpeedTestGauge extends StatefulWidget {
   final double size;
   final String phase;
   final double valueMbps;
@@ -47,7 +121,26 @@ class SpeedTestGauge extends StatelessWidget {
   });
 
   @override
+  State<SpeedTestGauge> createState() => _SpeedTestGaugeState();
+}
+
+class _SpeedTestGaugeState extends State<SpeedTestGauge> {
+  final _labelCache = GaugeScaleLabelCache();
+
+  @override
+  void dispose() {
+    _labelCache.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final size = widget.size;
+    final phase = widget.phase;
+    final valueMbps = widget.valueMbps;
+    final statusLabel = widget.statusLabel;
+    final showValue = widget.showValue;
+    final streams = widget.streams;
     final colorScheme = context.colorScheme;
     final isUpload = phase == 'uploading';
     final accent = isUpload ? colorScheme.tertiary : colorScheme.primary;
@@ -64,6 +157,12 @@ class SpeedTestGauge extends StatelessWidget {
       leading: (size / 20).clamp(10.0, 14.0),
       weight: FontWeight.w600,
     ).copyWith(color: colorScheme.outline.withValues(alpha: 0.78));
+    final textScaler = MediaQuery.textScalerOf(context);
+    _labelCache.ensure(
+      style: markStyle,
+      passedColor: colorScheme.onSurface,
+      textScaler: textScaler,
+    );
     final numberStyle = AppTextStyle.custom(
       context,
       size: (size / 6.8).clamp(28.0, 44.0),
@@ -71,93 +170,96 @@ class SpeedTestGauge extends StatelessWidget {
       weight: FontWeight.w300,
     ).copyWith(color: colorScheme.onSurface, letterSpacing: -0.6).toTabular;
 
-    return SizedBox(
-      width: size,
-      height: size * 0.90,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: showValue ? speedGaugeFraction(valueMbps) : 0.0),
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
-        builder: (context, fraction, _) {
-          return AnimatedBuilder(
-            animation: spinner,
-            builder: (context, _) {
-              return CustomPaint(
-                painter: _GaugePainter(
-                  fraction: fraction,
-                  color: accent,
-                  startColor: startColor,
-                  trackColor: colorScheme.surfaceContainerHighest,
-                  needleColor: colorScheme.onSurface,
-                  labelStyle: markStyle,
-                  passedLabelColor: colorScheme.onSurface,
-                  spin: spinner.isAnimating
-                      ? Curves.easeInOut.transform(spinner.value)
-                      : null,
-                  showNeedle: showValue,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.only(top: size * 0.54),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        statusLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.caption1
-                            .of(context)
-                            .copyWith(color: colorScheme.onSurfaceVariant),
-                      ),
-                      Text(
-                        showValue ? formatSpeedValue(valueMbps) : '—',
-                        maxLines: 1,
-                        style: numberStyle,
-                      ),
-                      const SizedBox(height: 2),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onCycleStreams,
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(
-                            color: accent.withValues(alpha: 0.12),
-                            shape: AppShape.full,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size * 0.90,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: showValue ? speedGaugeFraction(valueMbps) : 0.0),
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+          builder: (context, fraction, _) {
+            return AnimatedBuilder(
+              animation: widget.spinner,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _GaugePainter(
+                    fraction: fraction,
+                    color: accent,
+                    startColor: startColor,
+                    trackColor: colorScheme.surfaceContainerHighest,
+                    needleColor: colorScheme.onSurface,
+                    normalLabels: _labelCache.normal,
+                    passedLabels: _labelCache.passed,
+                    labelBuildCount: _labelCache.buildCount,
+                    spin: widget.spinner.isAnimating
+                        ? Curves.easeInOut.transform(widget.spinner.value)
+                        : null,
+                    showNeedle: showValue,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.only(top: size * 0.54),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          statusLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.caption1
+                              .of(context)
+                              .copyWith(color: colorScheme.onSurfaceVariant),
+                        ),
+                        Text(
+                          showValue ? formatSpeedValue(valueMbps) : '—',
+                          maxLines: 1,
+                          style: numberStyle,
+                        ),
+                        const SizedBox(height: 2),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onCycleStreams,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: accent.withValues(alpha: 0.12),
+                              shape: AppShape.full,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 5,
-                              children: [
-                                GlyphIcon(
-                                  isUpload
-                                      ? AppGlyphs.arrowUp
-                                      : AppGlyphs.arrowDown,
-                                  size: 13,
-                                  color: accent,
-                                ),
-                                Text(
-                                  '${formatSpeedUnit(valueMbps)} · $streams 连接',
-                                  style: AppTextStyle.caption1
-                                      .of(context, emphasized: true)
-                                      .copyWith(color: accent)
-                                      .toTabular,
-                                ),
-                              ],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 5,
+                                children: [
+                                  GlyphIcon(
+                                    isUpload
+                                        ? AppGlyphs.arrowUp
+                                        : AppGlyphs.arrowDown,
+                                    size: 13,
+                                    color: accent,
+                                  ),
+                                  Text(
+                                    '${formatSpeedUnit(valueMbps)} · $streams 连接',
+                                    style: AppTextStyle.caption1
+                                        .of(context, emphasized: true)
+                                        .copyWith(color: accent)
+                                        .toTabular,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -169,8 +271,9 @@ class _GaugePainter extends CustomPainter {
   final Color startColor;
   final Color trackColor;
   final Color needleColor;
-  final TextStyle labelStyle;
-  final Color passedLabelColor;
+  final List<TextPainter> normalLabels;
+  final List<TextPainter> passedLabels;
+  final int labelBuildCount;
   final double? spin;
   final bool showNeedle;
 
@@ -180,8 +283,9 @@ class _GaugePainter extends CustomPainter {
     required this.startColor,
     required this.trackColor,
     required this.needleColor,
-    required this.labelStyle,
-    required this.passedLabelColor,
+    required this.normalLabels,
+    required this.passedLabels,
+    required this.labelBuildCount,
     required this.spin,
     required this.showNeedle,
   });
@@ -234,17 +338,9 @@ class _GaugePainter extends CustomPainter {
     for (var i = 0; i < speedTestGaugeMarks.length; i++) {
       final position = i / segments;
       final angle = _start + _sweep * position;
-      final mark = speedTestGaugeMarks[i];
-      final text = i == segments ? '1G+' : mark.toStringAsFixed(0);
-      final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: position <= fraction + 0.001
-              ? labelStyle.copyWith(color: passedLabelColor)
-              : labelStyle,
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final painter = position <= fraction + 0.001
+          ? passedLabels[i]
+          : normalLabels[i];
       final labelCenter =
           center + Offset(math.cos(angle), math.sin(angle)) * labelRadius;
       painter.paint(
@@ -291,10 +387,9 @@ class _GaugePainter extends CustomPainter {
       oldDelegate.startColor != startColor ||
       oldDelegate.trackColor != trackColor ||
       oldDelegate.needleColor != needleColor ||
-      oldDelegate.passedLabelColor != passedLabelColor ||
+      oldDelegate.labelBuildCount != labelBuildCount ||
       oldDelegate.spin != spin ||
-      oldDelegate.showNeedle != showNeedle ||
-      oldDelegate.labelStyle != labelStyle;
+      oldDelegate.showNeedle != showNeedle;
 }
 
 class SpeedTestPhaseSteps extends StatelessWidget {

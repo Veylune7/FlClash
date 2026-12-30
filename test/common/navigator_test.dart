@@ -131,6 +131,9 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 60));
           expect(snapshots('pushed page'), isTrue);
+          expect(snapshots('open'), isTrue);
+
+          await tester.pumpAndSettle();
           expect(snapshots('open'), isFalse);
         },
       );

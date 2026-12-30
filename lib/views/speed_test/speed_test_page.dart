@@ -66,6 +66,9 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
   List<(double, double)> _uploadPoints = const [];
   int _generation = 0;
   StreamSubscription<SpeedTestEvent>? _subscription;
+  ModalRoute<Object?>? _route;
+  Animation<double>? _routeAnimation;
+  bool _haltedOnPop = false;
 
   ProxyMultiplier? get _multiplier =>
       _proxy.isEmpty || _proxy == 'DIRECT' ? null : parseProxyMultiplier(_proxy);
@@ -80,7 +83,48 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (identical(route, _route)) {
+      return;
+    }
+    _routeAnimation?.removeStatusListener(_handleRouteStatus);
+    _route = route;
+    _routeAnimation = route?.animation?..addStatusListener(_handleRouteStatus);
+  }
+
+  void _handleRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse) {
+      _haltForPop();
+    } else if (status == AnimationStatus.completed && _haltedOnPop) {
+      _haltedOnPop = false;
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  void _haltForPop() {
+    if (_subscription == null &&
+        !_spinner.isAnimating &&
+        _runState != _RunState.running) {
+      return;
+    }
+    _generation++;
+    _cancelActiveSubscription();
+    if (_spinner.isAnimating) {
+      _spinner.stop();
+    }
+    if (_runState == _RunState.running) {
+      _runState = _RunState.cancelled;
+      _haltedOnPop = true;
+    }
+  }
+
+  @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_handleRouteStatus);
     unawaited(_subscription?.cancel());
     _subscription = null;
     _spinner.dispose();
@@ -262,6 +306,7 @@ class _SpeedTestPageState extends ConsumerState<SpeedTestPage>
 
   void _start() {
     final generation = ++_generation;
+    _haltedOnPop = false;
     _cancelActiveSubscription();
     setState(() {
       _runState = _RunState.running;

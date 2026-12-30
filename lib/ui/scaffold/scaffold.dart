@@ -589,22 +589,44 @@ class ScaffoldState extends State<Scaffold>
   }
 
   Widget _buildAppBarWrap(Widget appBar, {required bool barSearch}) {
-    return TonalButtonTheme(
-      glass: LiquidGlassScope.of(context),
-      child: Stack(
-        key: _barKey,
-        fit: StackFit.passthrough,
-        children: [
-          appBar,
-          if (barSearch)
-            Positioned.fill(child: _buildBarSearch(fills: _searchFillsBar)),
-          if (_isSearch || _sorting)
-            BackLayerScope(
-              onBack: _handleExitAppBarLayer,
-              child: const SizedBox.shrink(),
-            ),
-        ],
-      ),
+    final outerGlass = LiquidGlassScope.of(context);
+    final quality = LiquidGlassScope.qualityOf(context);
+    final barItems = switch (ModalRoute.of(context)) {
+      final CardRouteMixin<Object?> route => route.barItems,
+      _ => null,
+    };
+    Widget buildWrapped(bool glass) {
+      return LiquidGlassScope(
+        enabled: glass,
+        quality: quality,
+        child: TonalButtonTheme(
+          glass: glass,
+          child: Stack(
+            key: _barKey,
+            fit: StackFit.passthrough,
+            children: [
+              appBar,
+              if (barSearch)
+                Positioned.fill(
+                  child: _buildBarSearch(fills: _searchFillsBar),
+                ),
+              if (_isSearch || _sorting)
+                BackLayerScope(
+                  onBack: _handleExitAppBarLayer,
+                  child: const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (!outerGlass || barItems == null) {
+      return buildWrapped(outerGlass);
+    }
+    return ValueListenableBuilder<BarItemsMotion>(
+      valueListenable: barItems,
+      builder: (_, motion, _) => buildWrapped(!motion.moving),
     );
   }
 
