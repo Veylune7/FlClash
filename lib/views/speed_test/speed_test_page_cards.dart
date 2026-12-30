@@ -177,7 +177,7 @@ mixin _SpeedTestPageCards on _SpeedTestPageHost {
                     )
                   : FilledButton.icon(
                       onPressed: () => unawaited(_requestStart()),
-                      icon: GlyphIcon(AppGlyphs.playPause(0)),
+                      icon: GlyphIcon(AppGlyphs.playPause(0), fill: 1),
                       label: Text(again ? '重新测速' : '开始测速'),
                     ),
             ),
