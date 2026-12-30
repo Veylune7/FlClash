@@ -474,6 +474,25 @@ class AggregateProfilesNotifier
       excludeAdNodes: spec.excludeAdNodes,
     ));
 
+    final targetFile = await profile.file;
+    final existingFilePresent = !isNew && await targetFile.exists();
+    if (shouldPreserveExistingAggregate(
+      isNew: isNew,
+      existingFilePresent: existingFilePresent,
+      outcome: outcome,
+    )) {
+      final reason = outcome.report.failedSources.isNotEmpty
+          ? '部分源订阅读取失败（${outcome.report.failedSources.join('、')}），已保留上一版配置不覆盖'
+          : (outcome.report.lastError.isNotEmpty
+                ? outcome.report.lastError
+                : '合并结果无可用节点，已保留上一版配置');
+      final preservedReport = outcome.report.copyWith(lastError: reason);
+      if (throwOnError) {
+        throw MessageException(reason);
+      }
+      return (report: preservedReport, changed: false);
+    }
+
     final mergedYaml = outcome.yamlText;
     if (mergedYaml == null) {
       if (throwOnError) {
@@ -486,8 +505,7 @@ class AggregateProfilesNotifier
       return (report: outcome.report, changed: false);
     }
 
-    final targetFile = await profile.file;
-    if (!isNew && await targetFile.exists()) {
+    if (existingFilePresent) {
       final existing = await targetFile.readAsString();
       if (existing == mergedYaml) {
         return (report: outcome.report, changed: false);

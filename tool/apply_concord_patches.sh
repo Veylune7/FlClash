@@ -20,17 +20,25 @@ if [[ "${#patches[@]}" -eq 0 ]]; then
   exit 0
 fi
 
+tmp_dir="$(mktemp -d)"
+cleanup() {
+  rm -rf "${tmp_dir}"
+}
+trap cleanup EXIT
+
 for patch in "${patches[@]}"; do
   name="$(basename "${patch}")"
-  if git -C "${CONCORD_DIR}" apply --reverse --check "${patch}" 2>/dev/null; then
+  lf_patch="${tmp_dir}/${name}"
+  tr -d '\r' < "${patch}" > "${lf_patch}"
+  if git -C "${CONCORD_DIR}" apply --reverse --check "${lf_patch}" 2>/dev/null; then
     echo "concord patch already applied: ${name}"
     continue
   fi
-  if ! git -C "${CONCORD_DIR}" apply --check "${patch}"; then
+  if ! git -C "${CONCORD_DIR}" apply --check "${lf_patch}"; then
     echo "concord patch failed to apply cleanly: ${name}" >&2
     echo "Hint: run 'git -C concord apply --3way ../patches/concord/${name}' and regenerate the patch." >&2
     exit 1
   fi
-  git -C "${CONCORD_DIR}" apply "${patch}"
+  git -C "${CONCORD_DIR}" apply "${lf_patch}"
   echo "applied concord patch: ${name}"
 done

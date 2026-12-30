@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -71,6 +72,42 @@ SpeedTestFuse defaultSpeedTestFuseFor({required bool isHighMultiplier}) {
   return SpeedTestFuse.mb500;
 }
 
+bool _isPrivateOrReservedSpeedTestHost(String rawHost) {
+  final host = rawHost.trim().toLowerCase();
+  if (host.isEmpty) return true;
+  if (host == 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal')) {
+    return true;
+  }
+  final unbracketed = host.startsWith('[') && host.endsWith(']')
+      ? host.substring(1, host.length - 1)
+      : host;
+  final addr = InternetAddress.tryParse(unbracketed);
+  if (addr == null) return false;
+  final b = addr.rawAddress;
+  bool isBlockedV4(List<int> v) {
+    final (x, y) = (v[0], v[1]);
+    return x == 0 ||
+        x == 10 ||
+        x == 127 ||
+        x >= 224 ||
+        (x == 100 && y >= 64 && y < 128) ||
+        (x == 169 && y == 254) ||
+        (x == 172 && y >= 16 && y < 32) ||
+        (x == 192 && y == 0 && v[2] == 0) ||
+        (x == 192 && y == 168) ||
+        (x == 198 && (y == 18 || y == 19));
+  }
+
+  if (b.length == 4) return isBlockedV4(b);
+  final mapped =
+      b.take(10).every((x) => x == 0) && b[10] == 255 && b[11] == 255;
+  if (mapped) return isBlockedV4(b.sublist(12));
+  return (b[0] & 0xE0) != 0x20;
+}
+
 String? validateCustomSpeedTestUrl(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) {
@@ -85,6 +122,9 @@ String? validateCustomSpeedTestUrl(String raw) {
   }
   if (uri.userInfo.isNotEmpty) {
     return '自定义测速源不允许包含账号或密码';
+  }
+  if (_isPrivateOrReservedSpeedTestHost(uri.host)) {
+    return '不允许对内网或本机地址测速';
   }
   return null;
 }

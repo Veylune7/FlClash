@@ -106,6 +106,14 @@ void main() {
       validateCustomSpeedTestUrl('https://u:p@example.com/a'),
       isNotNull,
     );
+    expect(validateCustomSpeedTestUrl('https://127.0.0.1/a'), isNotNull);
+    expect(validateCustomSpeedTestUrl('https://192.168.1.1/a'), isNotNull);
+    expect(
+      validateCustomSpeedTestUrl('https://169.254.169.254/latest/meta-data'),
+      isNotNull,
+    );
+    expect(validateCustomSpeedTestUrl('https://localhost/a'), isNotNull);
+    expect(validateCustomSpeedTestUrl('https://[::1]/a'), isNotNull);
 
     final now = DateTime(2026, 12, 29);
     final fresh = SpeedTestRecord(

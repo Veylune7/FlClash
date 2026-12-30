@@ -113,22 +113,20 @@ void main() {
       asked.add(ask.proxy);
       urls = ask.urls;
       return outboundIpOf(
-        url: 'http://ip-api.com/json?fields=status,query,countryCode',
-        body: '{"status":"success","query":"203.0.113.7","countryCode":"JP"}',
+        url: 'https://ipinfo.io/json',
+        body: '{"ip":"203.0.113.7","country":"JP"}',
         chains: const ['Node'],
       );
     });
     await pumpSheet(tester, const ProxyPuritySheet(proxyName: 'Node'));
 
     expect(asked, ['Node']);
-    expect(
-      urls.first,
-      'http://ip-api.com/json?fields=status,query,countryCode',
-    );
+    expect(urls.first, 'https://ipinfo.io/json');
+    expect(urls.every((u) => u.startsWith('https://')), isTrue);
     expect(urls.last, 'https://www.cloudflare.com/cdn-cgi/trace');
     expect(
       values(tester),
-      containsAll(['203.0.113.7', 'ip-api.com · JP', 'Example Org', 'AS64500']),
+      containsAll(['203.0.113.7', 'ipinfo.io · JP', 'Example Org', 'AS64500']),
     );
     expect(
       tester.widget<IpScoreDial>(find.byType(IpScoreDial)).quality,
@@ -165,8 +163,8 @@ void main() {
     stubOutboundIp(
       mocks.api,
       (_) async => outboundIpOf(
-        url: 'http://ip-api.com/json?fields=status,query,countryCode',
-        body: '{"status":"success","query":"203.0.113.7","countryCode":"CN"}',
+        url: 'https://ipinfo.io/json',
+        body: '{"ip":"203.0.113.7","country":"CN"}',
         chains: const [directOutbound],
       ),
     );
@@ -192,31 +190,35 @@ void main() {
     expect(find.byType(IpScoreDial), findsNothing);
   });
 
-  test('parsePurityOutboundIp handles ip-api status and rejects invalid JSON', () {
+  test('parsePurityOutboundIp uses HTTPS sources only and rejects invalid JSON', () {
+    expect(
+      purityOutboundIpSources.keys.every((url) => url.startsWith('https://')),
+      isTrue,
+    );
     final ok = parsePurityOutboundIp(
       const OutboundIpResult(
-        url: 'http://ip-api.com/json?fields=status,query,countryCode',
-        body: '{"status":"success","query":"198.51.100.9","countryCode":"US"}',
+        url: 'https://ipinfo.io/json',
+        body: '{"ip":"198.51.100.9","country":"US"}',
         chains: ['Node'],
       ),
       proxyName: 'Node',
     );
     expect(ok, const IpInfo(ip: '198.51.100.9', countryCode: 'US'));
 
-    final failedStatus = parsePurityOutboundIp(
+    final invalidJson = parsePurityOutboundIp(
       const OutboundIpResult(
-        url: 'http://ip-api.com/json?fields=status,query,countryCode',
-        body: '{"status":"fail","query":"198.51.100.9"}',
+        url: 'https://ipinfo.io/json',
+        body: '{"country":"US"}',
         chains: ['Node'],
       ),
       proxyName: 'Node',
     );
-    expect(failedStatus, isNull);
+    expect(invalidJson, isNull);
 
     final directChain = parsePurityOutboundIp(
       const OutboundIpResult(
-        url: 'http://ip-api.com/json?fields=status,query,countryCode',
-        body: '{"status":"success","query":"198.51.100.9","countryCode":"US"}',
+        url: 'https://ipinfo.io/json',
+        body: '{"ip":"198.51.100.9","country":"US"}',
         chains: [directOutbound],
       ),
       proxyName: 'Node',

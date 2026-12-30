@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/host_scaffold.dart';
+import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
 
 final _ipQuery = jsonEncode({
@@ -115,8 +116,9 @@ void main() {
   Future<void> pumpSheet(
     WidgetTester tester,
     String ip,
-    IpInfoLookup lookup,
-  ) async {
+    IpInfoLookup lookup, {
+    bool? onlineLookupEnabled,
+  }) async {
     await tester.pumpWidget(
       TestApp(
         wrapInProviderScope: true,
@@ -127,17 +129,41 @@ void main() {
           endpoint: '$ip:443',
           known: const IpDetails(region: 'AU', asn: 'AS13335'),
           lookup: lookup,
+          onlineLookupEnabled: onlineLookupEnabled,
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
+  testWidgets('online lookup defaults to off and only uses local GeoIP until enabled', (
+    tester,
+  ) async {
+    await mockPreferences();
+    var calls = 0;
+    final lookup = IpInfoLookup((_) async {
+      calls++;
+      return _ipQuery;
+    });
+    await pumpSheet(tester, '1.1.1.1', lookup);
+    expect(calls, 0);
+    expect(find.text('AU'), findsOneWidget);
+    expect(find.text('AS13335'), findsOneWidget);
+    expect(find.text('在线查询 IP 详情'), findsOneWidget);
+
+    await tester.tap(find.text('在线查询 IP 详情'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('Australia (AU)'), findsOneWidget);
+    expect(find.text('Perth'), findsOneWidget);
+    expect(find.text('Example ISP'), findsOneWidget);
+  });
+
   testWidgets('a failed lookup keeps what is known and marks the rest', (
     tester,
   ) async {
     final lookup = IpInfoLookup((_) => Future.error(StateError('offline')));
-    await pumpSheet(tester, '1.1.1.1', lookup);
+    await pumpSheet(tester, '1.1.1.1', lookup, onlineLookupEnabled: true);
     final l10n = currentAppLocalizations;
     expect(find.text('AU'), findsOneWidget);
     expect(find.text('AS13335'), findsOneWidget);
@@ -150,7 +176,12 @@ void main() {
   });
 
   testWidgets('a lookup fills the sheet', (tester) async {
-    await pumpSheet(tester, '1.1.1.1', IpInfoLookup((_) async => _ipQuery));
+    await pumpSheet(
+      tester,
+      '1.1.1.1',
+      IpInfoLookup((_) async => _ipQuery),
+      onlineLookupEnabled: true,
+    );
     expect(find.text('Australia (AU)'), findsOneWidget);
     expect(find.text('Perth'), findsOneWidget);
     expect(find.text('Example ISP'), findsOneWidget);
@@ -162,7 +193,7 @@ void main() {
       calls++;
       return _ipQuery;
     });
-    await pumpSheet(tester, '192.168.1.2', lookup);
+    await pumpSheet(tester, '192.168.1.2', lookup, onlineLookupEnabled: true);
     expect(calls, 0);
     expect(find.text(currentAppLocalizations.ipInfoLocal), findsOneWidget);
   });

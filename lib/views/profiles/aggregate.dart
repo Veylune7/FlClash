@@ -400,8 +400,8 @@ class _AggregateProfileViewState extends ConsumerState<AggregateProfileView> {
               AppGlyphs.warning,
               color: context.colorScheme.error,
             ),
-            title: const Text('已剔除无效链式节点'),
-            subtitle: const Text('节点 dialer-proxy 指向了源订阅内的策略组或不存在的节点'),
+            title: const Text('已移除失效链式字段'),
+            subtitle: const Text('原 dialer-proxy 指向源策略组或不存在的节点，已保留节点并移除链式字段'),
             trailing: Text('${report.droppedDialerCount}'),
           ),
         if (report.skippedProxyProviders > 0)

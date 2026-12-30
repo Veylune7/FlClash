@@ -36,7 +36,7 @@ bool looksLikeYamlProxy(String raw) {
   if (lines.isEmpty) {
     return false;
   }
-  if (lines.every((line) => line.contains('://'))) {
+  if (lines.every((line) => line.isShareLink)) {
     return false;
   }
   return trimmed.contains('proxies:') ||
@@ -50,7 +50,7 @@ List<String> extractShareLinkLines(String raw) {
     if (trimmed.isEmpty || trimmed.startsWith('#')) {
       continue;
     }
-    if (trimmed.isShareLink || trimmed.contains('://')) {
+    if (trimmed.isShareLink) {
       links.add(trimmed);
     }
   }

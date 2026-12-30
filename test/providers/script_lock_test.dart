@@ -212,4 +212,45 @@ function main(config) {
     expect(await lockNotifier.isLocked(script.id), isFalse);
     expect(await preferences.getLockedScriptIds(), isEmpty);
   });
+
+  test('changeUrl respects script lock unless force is true', () async {
+    final script = Script(
+      id: 5,
+      label: 'lockedScript',
+      order: 0,
+      url: url('locked'),
+      lastUpdateTime: old,
+    );
+    await File(await script.path).writeAsStringAtomically('local-content');
+    await store.scriptsDao.setAll([script]);
+    await container
+        .read(lockedScriptIdsProvider.notifier)
+        .setLocked(script.id, locked: true);
+
+    final scriptsAction = container.read(scriptsActionProvider.notifier);
+    expect(await scriptsAction.changeUrl(script, url('unlocked')), isFalse);
+    expect(requests, isEmpty);
+    expect(await File(await script.path).readAsString(), 'local-content');
+
+    expect(
+      await scriptsAction.changeUrl(script, url('unlocked'), force: true),
+      isTrue,
+    );
+    expect(requests, ['unlocked']);
+    expect(
+      await File(await script.path).readAsString(),
+      contains('remote: "unlocked"'),
+    );
+  });
+
+  test('locked script ids encode/parse and replaceAll for backup restore', () async {
+    expect(encodeLockedScriptIds({9, 2, 5}), [2, 5, 9]);
+    expect(parseLockedScriptIds([2, '5', 9.0, 'bad']), {2, 5, 9});
+    expect(parseLockedScriptIds(null), isEmpty);
+
+    final notifier = container.read(lockedScriptIdsProvider.notifier);
+    await notifier.replaceAll({11, 22});
+    expect(await notifier.currentLockedIds(), {11, 22});
+    expect(await preferences.getLockedScriptIds(), {11, 22});
+  });
 }

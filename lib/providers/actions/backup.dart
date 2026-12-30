@@ -86,6 +86,12 @@ class BackupAction extends _$BackupAction {
         .tailscale(authKey: '')
         .toJson();
     configMap['version'] = await preferences.getVersion();
+    final lockedScriptIds = await ref
+        .read(lockedScriptIdsProvider.notifier)
+        .currentLockedIds();
+    if (lockedScriptIds.isNotEmpty) {
+      configMap[lockedScriptIdsKey] = encodeLockedScriptIds(lockedScriptIds);
+    }
     final archivePath = join(workDir, 'backup.zip');
     try {
       await backupTask((
@@ -144,6 +150,23 @@ class BackupAction extends _$BackupAction {
     await action.recheckConsent();
     await action.clean();
     if (ref.mounted) {
+      final strategy = ref.read(appSettingProvider).restoreStrategy;
+      final restoredLocked = parseLockedScriptIds(
+        configMap?[lockedScriptIdsKey],
+      );
+      final validScriptIds = (await database.scriptsDao
+              .query()
+              .map((item) => item.id)
+              .get())
+          .toSet();
+      final existingLocked = await ref
+          .read(lockedScriptIdsProvider.notifier)
+          .currentLockedIds();
+      final nextLocked = strategy == RestoreStrategy.override
+          ? restoredLocked.intersection(validScriptIds)
+          : existingLocked.union(restoredLocked).intersection(validScriptIds);
+      await ref.read(lockedScriptIdsProvider.notifier).replaceAll(nextLocked);
+      if (!ref.mounted) return;
       await ref.read(aggregateProfilesProvider.notifier).reloadFromDisk();
       ref.read(aggregateProfilesProvider.notifier).reconcileAllDebounced();
       unawaited(ref.read(resourcesActionProvider.notifier).autoUpdateModules());

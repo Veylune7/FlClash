@@ -108,7 +108,7 @@ proxies:
     );
 
     test(
-      'remaps same-source dialer-proxy and drops proxies dialing dropped source groups',
+      'remaps same-source dialer-proxy and strips unresolved dialer-proxy while keeping the node',
       () {
         const sub = '''
 proxy-groups:
@@ -130,7 +130,7 @@ proxies:
     server: bad1.example.com
     port: 443
     dialer-proxy: "FrontGroup"
-  - name: "LandingTransitiveBad"
+  - name: "LandingTransitive"
     type: vless
     server: bad2.example.com
     port: 443
@@ -150,13 +150,17 @@ proxies:
         );
 
         expect(outcome.hasProxies, isTrue);
-        expect(outcome.report.totalProxies, 2);
-        expect(outcome.report.droppedDialerCount, 2);
+        expect(outcome.report.totalProxies, 4);
+        expect(outcome.report.droppedDialerCount, 1);
         final doc = loadPlainYaml(outcome.yamlText!) as Map;
         final proxies = (doc['proxies'] as List).cast<Map>();
         expect(proxies[0]['name'], 'S1 Relay');
         expect(proxies[1]['name'], 'S1 LandingOK');
         expect(proxies[1]['dialer-proxy'], 'S1 Relay');
+        expect(proxies[2]['name'], 'S1 LandingBadGroup');
+        expect(proxies[2].containsKey('dialer-proxy'), isFalse);
+        expect(proxies[3]['name'], 'S1 LandingTransitive');
+        expect(proxies[3]['dialer-proxy'], 'S1 LandingBadGroup');
       },
     );
 
@@ -207,6 +211,22 @@ proxies:
         expect(outcome.report.hostsSources, ['山海机场']);
         expect(outcome.report.failedSources, ['离线机场']);
         expect(outcome.report.hasWarnings, isTrue);
+        expect(
+          shouldPreserveExistingAggregate(
+            isNew: false,
+            existingFilePresent: true,
+            outcome: outcome,
+          ),
+          isTrue,
+        );
+        expect(
+          shouldPreserveExistingAggregate(
+            isNew: true,
+            existingFilePresent: false,
+            outcome: outcome,
+          ),
+          isFalse,
+        );
       },
     );
 

@@ -62,6 +62,7 @@ class IpInfoSheet extends StatefulWidget {
   final String endpoint;
   final IpDetails known;
   final IpInfoLookup lookup;
+  final bool? onlineLookupEnabled;
 
   const IpInfoSheet({
     super.key,
@@ -69,6 +70,7 @@ class IpInfoSheet extends StatefulWidget {
     required this.endpoint,
     required this.known,
     required this.lookup,
+    this.onlineLookupEnabled,
   });
 
   @override
@@ -77,6 +79,7 @@ class IpInfoSheet extends StatefulWidget {
 
 class _IpInfoSheetState extends State<IpInfoSheet> {
   late final bool _public = isPublicIp(widget.ip);
+  late bool _onlineEnabled = widget.onlineLookupEnabled ?? false;
   IpDetails? _found;
   bool _loading = false;
 
@@ -84,13 +87,48 @@ class _IpInfoSheetState extends State<IpInfoSheet> {
   void initState() {
     super.initState();
     _found = widget.lookup.cached(widget.ip);
-    if (_public && _found == null) {
-      _loading = true;
+    if (widget.onlineLookupEnabled != null) {
+      if (_public && _onlineEnabled && _found == null) {
+        _loading = true;
+        unawaited(_load());
+      }
+    } else if (_public) {
+      unawaited(_loadPreference());
+    }
+  }
+
+  Future<void> _loadPreference() async {
+    final enabled = await preferences.getIpInfoOnlineLookupEnabled();
+    if (!mounted) return;
+    setState(() {
+      _onlineEnabled = enabled;
+      if (enabled && _found == null) {
+        _loading = true;
+      }
+    });
+    if (enabled && _found == null) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _toggleOnlineLookup(bool enabled) async {
+    setState(() {
+      _onlineEnabled = enabled;
+      if (enabled && _public && _found == null) {
+        _loading = true;
+      } else if (!enabled) {
+        _loading = false;
+      }
+    });
+    await preferences.setIpInfoOnlineLookupEnabled(enabled);
+    if (!mounted) return;
+    if (enabled && _public && _found == null) {
       unawaited(_load());
     }
   }
 
   void _retry() {
+    if (!_onlineEnabled || !_public) return;
     setState(() => _loading = true);
     unawaited(_load());
   }
@@ -118,10 +156,14 @@ class _IpInfoSheetState extends State<IpInfoSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
-    final details = _found?.orElse(widget.known) ?? widget.known;
-    final failed = _public && !_loading && _found == null;
+    final details = _onlineEnabled
+        ? (_found?.orElse(widget.known) ?? widget.known)
+        : widget.known;
+    final failed = _public && _onlineEnabled && !_loading && _found == null;
     final note = !_public
         ? l10n.ipInfoLocal
+        : !_onlineEnabled
+        ? '仅显示内核本地 GeoIP 信息；开启在线查询后可向 api.ipquery.io / ipwho.is 补全城市与运营商。'
         : failed
         ? l10n.ipInfoFailed
         : l10n.detectionTip;
@@ -149,6 +191,13 @@ class _IpInfoSheetState extends State<IpInfoSheet> {
               footer: note,
               last: true,
               items: [
+                if (_public)
+                  ListItem.toggle(
+                    title: const Text('在线查询 IP 详情'),
+                    subtitle: const Text('默认关闭，开启后向第三方查询城市与运营商'),
+                    value: _onlineEnabled,
+                    onChanged: (value) => unawaited(_toggleOnlineLookup(value)),
+                  ),
                 _field(l10n.ipAddress, widget.ip),
                 _field(l10n.ipInfoRegion, details.region),
                 _field(l10n.ipInfoCity, details.city),

@@ -229,6 +229,16 @@ class Preferences {
     await sharedPreferencesIns?.setBool(shizukuKeepAliveEnabledKey, enabled);
   }
 
+  Future<bool> getIpInfoOnlineLookupEnabled() async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getBool(ipInfoOnlineLookupKey) ?? false;
+  }
+
+  Future<void> setIpInfoOnlineLookupEnabled(bool enabled) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setBool(ipInfoOnlineLookupKey, enabled);
+  }
+
   Future<void> clearPreferences() async {
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.clear();

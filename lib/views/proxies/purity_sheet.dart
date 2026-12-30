@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
@@ -16,7 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'inspect_sheet.dart';
 
 const _purityProbeTimeout = Duration(seconds: 8);
-const _ipApiComUrl = 'http://ip-api.com/json?fields=status,query,countryCode';
 const _preferredNonCloudflareUrls = [
   'https://ipinfo.io/json',
   'https://api.ipquery.io/?format=json',
@@ -27,27 +25,7 @@ const _preferredNonCloudflareUrls = [
   'https://ident.me/json',
 ];
 
-IpInfo _fromIpApiComJson(String body) {
-  final decoded = jsonDecode(body);
-  if (decoded is! Map<String, dynamic>) {
-    throw const FormatException('invalid json');
-  }
-  if (decoded['status'] != 'success') {
-    throw const FormatException('ip-api request failed');
-  }
-  final ip = decoded['query'];
-  if (ip is! String || ip.isEmpty) {
-    throw const FormatException('missing ip');
-  }
-  final countryCode = decoded['countryCode'];
-  return IpInfo(
-    ip: ip,
-    countryCode: countryCode is String ? countryCode : '',
-  );
-}
-
 final Map<String, IpInfo Function(String)> purityOutboundIpSources = {
-  _ipApiComUrl: _fromIpApiComJson,
   for (final url in _preferredNonCloudflareUrls) url: ?ipInfoSources[url],
   for (final entry in ipInfoSources.entries)
     if (!_preferredNonCloudflareUrls.contains(entry.key))

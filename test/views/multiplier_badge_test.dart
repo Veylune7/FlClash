@@ -63,6 +63,9 @@ void main() {
         'aws-x25519-tokyo-01',
         '香港 01 [02]',
         '🇭🇰 自建-香港-CN2',
+        '公益 0x',
+        '免费 0.0x',
+        '节点 倍率:0',
         '',
       ];
       for (final name in noMultiplierNames) {

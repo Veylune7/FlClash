@@ -185,10 +185,27 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       value: script.url ?? '',
     );
     if (url == null || url == script.url || !mounted) return;
+    final isLocked = await ref
+        .read(lockedScriptIdsProvider.notifier)
+        .isLocked(script.id);
+    if (!mounted) return;
+    if (isLocked) {
+      final confirmed = await dialogs.showMessage(
+        title: '脚本已锁定',
+        message: TextSpan(
+          text: '「${script.label}」当前已锁定。更改远程地址会立即从新地址拉取内容覆盖本地，是否继续？',
+        ),
+        confirmText: '继续更新',
+      );
+      if (confirmed != true || !mounted) {
+        return;
+      }
+    }
     final saved = await globalState.safeRun(
       () => _scriptsAction.changeUrl(
         script,
         url,
+        force: isLocked,
         onCustomProxyConfigsPreserved: _notifyCustomProxyConfigsPreserved,
       ),
       title: script.label,

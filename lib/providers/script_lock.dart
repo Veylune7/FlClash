@@ -3,6 +3,27 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+List<int> encodeLockedScriptIds(Iterable<int> ids) {
+  final sorted = ids.toSet().toList()..sort();
+  return sorted;
+}
+
+Set<int> parseLockedScriptIds(Object? raw) {
+  if (raw is! List) return const <int>{};
+  final result = <int>{};
+  for (final item in raw) {
+    if (item is int) {
+      result.add(item);
+    } else if (item is num) {
+      result.add(item.toInt());
+    } else if (item is String) {
+      final parsed = int.tryParse(item);
+      if (parsed != null) result.add(parsed);
+    }
+  }
+  return result;
+}
+
 class LockedScriptIdsNotifier extends Notifier<Set<int>> {
   final _writes = SerialTaskScheduler();
   Future<Set<int>>? _loadFuture;
@@ -84,6 +105,18 @@ class LockedScriptIdsNotifier extends Notifier<Set<int>> {
   }
 
   Future<void> remove(int scriptId) => setLocked(scriptId, locked: false);
+
+  Future<void> replaceAll(Set<int> ids) {
+    return _writes.run(() async {
+      await ensureLoaded();
+      if (!ref.mounted) {
+        return;
+      }
+      final unmodifiable = Set<int>.unmodifiable(ids);
+      state = unmodifiable;
+      await preferences.saveLockedScriptIds(unmodifiable);
+    });
+  }
 }
 
 final lockedScriptIdsProvider =

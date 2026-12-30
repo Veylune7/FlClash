@@ -465,30 +465,39 @@ Map<String, dynamic> _cloneProxyMap(Map<Object?, Object?> source) {
   };
 }
 
-({List<Map<String, dynamic>> kept, int dropped}) _dropUnresolvedDialers(
-  List<Map<String, dynamic>> proxies,
-) {
-  var current = List<Map<String, dynamic>>.of(proxies);
-  final initialCount = current.length;
-  var previousCount = -1;
-  while (previousCount != current.length) {
-    previousCount = current.length;
-    final names = <String>{
-      for (final proxy in current)
-        if (proxy['name'] is String)
-          _normalizeProxyName(proxy['name']! as String),
-    };
-    current = [
-      for (final proxy in current)
-        if (proxy['dialer-proxy'] is! String ||
-            (proxy['dialer-proxy']! as String).trim().isEmpty ||
-            names.contains(
-              _normalizeProxyName(proxy['dialer-proxy']! as String),
-            ))
-          proxy,
-    ];
+int _stripUnresolvedDialers(List<Map<String, dynamic>> proxies) {
+  final names = <String>{
+    for (final proxy in proxies)
+      if (proxy['name'] is String)
+        _normalizeProxyName(proxy['name']! as String),
+  };
+  var stripped = 0;
+  for (final proxy in proxies) {
+    final rawDialer = proxy['dialer-proxy'];
+    if (rawDialer is! String) continue;
+    final normalizedDialer = _normalizeProxyName(rawDialer);
+    final selfName = proxy['name'] is String
+        ? _normalizeProxyName(proxy['name']! as String)
+        : '';
+    if (normalizedDialer.isEmpty ||
+        normalizedDialer == selfName ||
+        !names.contains(normalizedDialer)) {
+      proxy.remove('dialer-proxy');
+      if (normalizedDialer.isNotEmpty) {
+        stripped++;
+      }
+    }
   }
-  return (kept: current, dropped: initialCount - current.length);
+  return stripped;
+}
+
+bool shouldPreserveExistingAggregate({
+  required bool isNew,
+  required bool existingFilePresent,
+  required AggregateMergeOutcome outcome,
+}) {
+  if (isNew || !existingFilePresent) return false;
+  return !outcome.hasProxies || outcome.report.failedSources.isNotEmpty;
 }
 
 AggregateMergeOutcome mergeAggregateSources({
@@ -556,13 +565,12 @@ AggregateMergeOutcome mergeAggregateSources({
       }
     }
 
-    final dialerChecked = _dropUnresolvedDialers(candidates);
-    droppedDialerCount += dialerChecked.dropped;
+    droppedDialerCount += _stripUnresolvedDialers(candidates);
 
     final renameMap = <String, String>{};
     final renamedProxies = <Map<String, dynamic>>[];
     final cleanTag = source.tag.trim();
-    for (final proxy in dialerChecked.kept) {
+    for (final proxy in candidates) {
       final originalName = proxy['name']! as String;
       final baseName = enablePrefix && cleanTag.isNotEmpty
           ? '$cleanTag $originalName'

@@ -64,7 +64,7 @@ const _maxValidMultiplier = 100.0;
       if (raw == null) continue;
       final parsed = double.tryParse(raw);
       if (parsed == null || parsed.isNaN || parsed.isInfinite) continue;
-      if (parsed >= 0 && parsed <= _maxValidMultiplier) {
+      if (parsed > ProxyMultiplier._epsilon && parsed <= _maxValidMultiplier) {
         return (multiplier: ProxyMultiplier(parsed), match: match);
       }
     }

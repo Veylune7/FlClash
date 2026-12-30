@@ -60,6 +60,17 @@ ss://YWVzLTEyOC1nY206cGFzcw@1.2.3.4:8388#HK
       expect(looksLikeYamlProxy('name: HK\ntype: ss\nserver: 1.2.3.4'), isTrue);
       expect(looksLikeYamlProxy('vless://a@b:443#n'), isFalse);
     });
+
+    test('rejects non-share-link URI schemes like https, file or unknown', () {
+      const raw = '''
+https://example.com/sub.yaml
+file:///etc/passwd
+javascript://alert(1)
+foo://bar
+vless://uuid@example.com:443#JP
+''';
+      expect(extractShareLinkLines(raw), ['vless://uuid@example.com:443#JP']);
+    });
   });
 
   group('dialerUdpWarningOf', () {

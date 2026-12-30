@@ -65,6 +65,7 @@ class ScriptsAction extends _$ScriptsAction {
     return changeUrl(
       script,
       script.url!,
+      force: true,
       onCustomProxyConfigsPreserved: onCustomProxyConfigsPreserved,
     );
   }
@@ -73,8 +74,13 @@ class ScriptsAction extends _$ScriptsAction {
   Future<bool> changeUrl(
     Script script,
     String url, {
+    bool force = false,
     void Function()? onCustomProxyConfigsPreserved,
   }) async {
+    if (!force &&
+        await ref.read(lockedScriptIdsProvider.notifier).isLocked(script.id)) {
+      return false;
+    }
     final keys = ref.read(updatingKeysProvider.notifier);
     final operation = keys.start(script.updatingKey);
     try {

@@ -37,6 +37,22 @@ if (requireReleaseSigning && !hasReleaseSigning) {
     )
 }
 
+gradle.taskGraph.whenReady {
+    val runsReleaseTask = allTasks.any { task ->
+        task.project == project &&
+            task.name.contains("Release", ignoreCase = true) &&
+            !task.name.contains("UnitTest", ignoreCase = true) &&
+            !task.name.contains("Lint", ignoreCase = true)
+    }
+    if (runsReleaseTask && !hasReleaseSigning) {
+        throw org.gradle.api.GradleException(
+            "Release build requires release signing credentials " +
+                "(KEYSTORE_PATH/KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD or local.properties) " +
+                "and an existing keystore file. Refusing to fall back to debug signing.",
+        )
+    }
+}
+
 android {
     namespace = "com.follow.clash"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -88,9 +104,6 @@ android {
             isShrinkResources = true
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
-            } else {
-                signingConfig = signingConfigs.getByName("debug")
-                applicationIdSuffix = ".dev"
             }
 
             proguardFiles(
