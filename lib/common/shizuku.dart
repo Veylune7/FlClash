@@ -6,12 +6,7 @@ import 'package:flutter/services.dart';
 import 'constant.dart';
 import 'system.dart';
 
-enum ShizukuConnectionState {
-  notInstalled,
-  notRunning,
-  unauthorized,
-  ready,
-}
+enum ShizukuConnectionState { notInstalled, notRunning, unauthorized, ready }
 
 enum KeepAliveItemId {
   deviceidle,

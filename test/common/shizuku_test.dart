@@ -39,14 +39,7 @@ void main() {
               '未授权',
               false,
             ),
-            (
-              'ready',
-              ShizukuConnectionState.ready,
-              '已就绪',
-              '已运行',
-              '已授权',
-              true,
-            ),
+            ('ready', ShizukuConnectionState.ready, '已就绪', '已运行', '已授权', true),
             (
               'unknown_state',
               ShizukuConnectionState.notInstalled,
@@ -237,10 +230,7 @@ void main() {
       expect(report.unknownCount, 0);
       expect(report.allVerified, isFalse);
       expect(report.summaryLabel, '部分生效（2/4）');
-      expect(
-        report.itemOf(KeepAliveItemId.runAnyInBackground)?.error,
-        '退出码 1',
-      );
+      expect(report.itemOf(KeepAliveItemId.runAnyInBackground)?.error, '退出码 1');
     });
 
     test('surfaces unknown items when output was truncated', () {

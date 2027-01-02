@@ -884,16 +884,16 @@ async fn a_check_downloads_what_is_due() {
     };
     let fresh = |rows: &mut Json| ages(rows, 23 * hour);
     let old = |rows: &mut Json| ages(rows, 25 * hour);
-    let rest = ["script1", "script2", "rules1", "rules2", "icons1", PLAIN];
+    let rest = ["rules1", "rules2", "icons1", PLAIN];
     type Change<'a> = &'a dyn Fn(&mut Json);
     let cases: [(Change, Json, Due, Vec<&str>); 10] = [
         (&old, all(json!({"mitm": mitm})), Due::All, rest.to_vec()),
-        (&old, all(json!({})), Due::All, rest[..5].to_vec()),
+        (&old, all(json!({})), Due::All, rest[..3].to_vec()),
         (
             &old,
             all(json!({"mitm": mitm})),
             Due::Modules,
-            rest[5..].to_vec(),
+            rest[3..].to_vec(),
         ),
         (&old, all(json!({})), Due::Modules, none.to_vec()),
         // A set has no time but its file's; a module whose file is gone is fetched.
@@ -951,7 +951,7 @@ async fn a_check_downloads_what_is_due() {
             },
             all(json!({"mitm": mitm})),
             Due::All,
-            vec!["script2", "rules2"],
+            vec!["rules2"],
         ),
     ];
     for (index, (change, settings, due, expected)) in cases.into_iter().enumerate() {
@@ -973,9 +973,8 @@ async fn a_check_downloads_what_is_due() {
 #[tokio::test]
 async fn a_check_reads_each_row_when_its_turn_comes() {
     let (_, site, asked) = seeded(|app, body| {
-        if body == "script1" {
-            command(app, "scripts.delete", json!({"id": 2}));
-            command(app, "rule_sets.delete", json!({"id": 1}));
+        if body == "rules1" {
+            command(app, "rule_sets.delete", json!({"id": 2}));
         }
     });
     let reports = Reports::default();
@@ -986,14 +985,9 @@ async fn a_check_reads_each_row_when_its_turn_comes() {
         updates.check(Due::All, &report)
     );
     assert!(checks.0.is_ok() && checks.1.is_ok());
-    let expected = ["script1", "rules2", "icons1", PLAIN];
+    let expected = ["rules1", "icons1", PLAIN];
     assert_eq!(*asked.lock().unwrap(), expected);
-    let expected = [
-        Item::Script(1),
-        Item::RuleSet(2),
-        Item::IconSet(1),
-        Item::Module(1),
-    ];
+    let expected = [Item::RuleSet(1), Item::IconSet(1), Item::Module(1)];
     assert_eq!(items(&reports), expected);
 }
 
@@ -1007,6 +1001,13 @@ fn many() -> (Json, i64) {
             "last_update_time": 1,
         });
         rows["scripts"].as_array_mut().unwrap().push(script);
+    }
+    for id in 3..=last {
+        rows["clash_providers"].as_array_mut().unwrap().push(json!({
+            "id": id, "kind": "rule", "label": id.to_string(),
+            "url": url(&format!("rules{id}")),
+            "behavior": "classical", "format": "yaml",
+        }));
     }
     for id in 5..=last {
         let mut row = profile(&url(&format!("config{id}")));
@@ -1022,7 +1023,7 @@ async fn what_is_saved_while_an_update_of_all_waits_is_kept() {
         let (rows, last) = many();
         let (of, body, method): (fn(i64) -> Item, _, _) = match is_profile {
             true => (Item::Profile, "config", "profiles.update"),
-            false => (Item::Script, "script", "scripts.update"),
+            false => (Item::RuleSet, "rules", "rule_sets.update"),
         };
         let app = Arc::new(App::new(&rows));
         let (seen, first) = (app.clone(), Once::new());
@@ -1061,11 +1062,16 @@ async fn what_is_saved_while_an_update_of_all_waits_is_kept() {
 /// After each turn of the state that the update takes until it asks for something.
 #[tokio::test]
 async fn what_is_saved_as_an_update_of_all_starts_is_kept() {
-    for (item, id, method, body) in [
-        (Item::Profile(3), 3, "profiles.update", "config3"),
-        (Item::Script(2), 2, "scripts.update", "script2"),
+    for (item, id, method, body, table) in [
+        (Item::Profile(3), 3, "profiles.update", "config3", "profiles"),
+        (
+            Item::RuleSet(2),
+            2,
+            "rule_sets.update",
+            "rules2",
+            "clash_providers",
+        ),
     ] {
-        let (table, _) = method.split_once('.').unwrap();
         let mut only = everything()[table].take();
         only.as_array_mut().unwrap().retain(|row| row["id"] == id);
         let rows = json!({table: only});
@@ -1581,7 +1587,7 @@ async fn a_subscription_that_fails_or_was_overtaken_leaves_nothing() {
 #[tokio::test]
 async fn everything_but_the_subscriptions_updates_at_once() {
     let expected = [
-        "ASN", "GEOSITE", "MMDB", "icons1", PLAIN, "rules1", "rules2", "script1", "script2",
+        "ASN", "GEOSITE", "MMDB", "icons1", PLAIN, "rules1", "rules2",
     ];
     for os in ["macos", "ios"] {
         let mut rows = everything();
@@ -1617,7 +1623,7 @@ async fn what_is_being_updated_is_left_out_of_what_updates_by_itself() {
     assert!(!asked.lock().unwrap().contains(&"script1".to_owned()));
     drop(mark);
     updates.update_all(&|_, _| ()).await.unwrap();
-    assert!(asked.lock().unwrap().contains(&"script1".to_owned()));
+    assert!(!asked.lock().unwrap().contains(&"script1".to_owned()));
 }
 
 #[tokio::test]
@@ -1649,7 +1655,7 @@ async fn a_rule_set_is_updated_with_the_tunnel_up_or_not() {
         site.tunnel_up = tunnel_up;
         let updates = Updates::new(site);
         updates.check(Due::All, &|_, _| ()).await.unwrap();
-        let expected = ["script1", "script2", "rules1", "rules2", "icons1"];
+        let expected = ["rules1", "rules2", "icons1"];
         assert_eq!(*asked.lock().unwrap(), expected, "{tunnel_up}");
         updates.update(Item::RuleSet(1)).await.unwrap();
     }

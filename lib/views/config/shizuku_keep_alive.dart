@@ -332,7 +332,8 @@ class _ShizukuKeepAliveViewState extends State<ShizukuKeepAliveView>
         : 'com.follow.clash.fork';
     return generateSection(
       title: 'Shizuku 后台保活',
-      footer: '仅作用于本应用包名 $pkgText，通过最小权限 AIDL 按需执行标准四项保活，用完即退出服务进程，绝不侵入 VPN 链路。',
+      footer:
+          '仅作用于本应用包名 $pkgText，通过最小权限 AIDL 按需执行标准四项保活，用完即退出服务进程，绝不侵入 VPN 链路。',
       items: [
         ListItem.toggle(
           title: const Text('启用 Shizuku 后台保活'),
@@ -572,9 +573,7 @@ class _ShizukuKeepAliveViewState extends State<ShizukuKeepAliveView>
         ListItem(
           leading: const GlyphIcon(AppGlyphs.lockOpen),
           title: const Text('自启动与关联启动（OriginOS）'),
-          subtitle: const Text(
-            '允许后台与开机自启动；若回退至应用详情，请进入「权限 → 自启动」开启',
-          ),
+          subtitle: const Text('允许后台与开机自启动；若回退至应用详情，请进入「权限 → 自启动」开启'),
           trailing: const GlyphIcon(AppGlyphs.chevronForward),
           onTap: bridge == null
               ? null

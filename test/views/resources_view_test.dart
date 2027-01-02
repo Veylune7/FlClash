@@ -456,16 +456,22 @@ void main() {
         child: const TestApp(child: ResourcesView()),
       ),
     );
-    await pumpUntilFound(tester, find.text('Remote script'));
+    await pumpUntilFound(tester, find.text('Remote set'));
 
     final l10n = currentAppLocalizations;
-    for (final title in [l10n.iconSets, l10n.ruleProviders, l10n.script]) {
+    for (final title in [l10n.iconSets, l10n.ruleProviders]) {
       expect(find.text(title), findsOneWidget);
     }
-    for (final label in ['Remote icons', 'Remote set', 'Remote script']) {
+    expect(find.text(l10n.script), findsNothing);
+    for (final label in ['Remote icons', 'Remote set']) {
       expect(find.text(label), findsOneWidget);
     }
-    for (final label in ['Local icons', 'Local set', 'Local script']) {
+    for (final label in [
+      'Local icons',
+      'Local set',
+      'Remote script',
+      'Local script',
+    ]) {
       expect(find.text(label), findsNothing);
     }
     final iconSetItem = find.ancestor(
@@ -524,9 +530,17 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final container = createContainer(
+      iconSets: [
+        IconSet(
+          id: 1,
+          name: 'Remote icons',
+          url: 'https://example.com/icons.json',
+          lastUpdateTime: DateTime.now(),
+        ),
+      ],
       scripts: [
         Script(
-          id: 1,
+          id: 2,
           label: 'Remote script',
           url: 'https://example.com/script.js',
           lastUpdateTime: DateTime.now(),
@@ -556,7 +570,9 @@ void main() {
 
     final l10n = currentAppLocalizations;
     await pumpUntilFound(tester, find.text(GeoResource.MMDB.name));
-    expect(find.text('Remote script'), findsOneWidget);
+    expect(find.text('Remote icons'), findsOneWidget);
+    expect(find.text('Remote script'), findsNothing);
+    expect(find.text(l10n.script), findsNothing);
     expect(find.text(l10n.geoFileMissing), findsNWidgets(2));
     await tester.pumpAndSettle();
     expect(tester.takeException(), null);

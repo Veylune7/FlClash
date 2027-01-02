@@ -22,7 +22,6 @@ import 'package:path/path.dart' hide context;
 typedef _RemoteResources = ({
   List<IconSet> iconSets,
   List<ClashProvider> ruleProviders,
-  List<Script> scripts,
   List<MitmModule> modules,
   Object? error,
 });
@@ -30,7 +29,6 @@ typedef _RemoteResources = ({
 const _RemoteResources _noResources = (
   iconSets: <IconSet>[],
   ruleProviders: <ClashProvider>[],
-  scripts: <Script>[],
   modules: <MitmModule>[],
   error: null,
 );
@@ -56,7 +54,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     super.initState();
     ref.listenManual(iconSetsProvider, (_, _) => _refreshResources());
     ref.listenManual(clashProvidersProvider, (_, _) => _refreshResources());
-    ref.listenManual(scriptsProvider, (_, _) => _refreshResources());
     ref.listenManual(mitmModulesProvider, (_, _) => _refreshResources());
     // An update can rewrite a file and leave its row as it was.
     ref.listenManual(updatingKeysProvider, (previous, next) {
@@ -87,7 +84,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
   bool get _isRead => [
     ref.read(iconSetsProvider),
     ref.read(clashProvidersProvider),
-    ref.read(scriptsProvider),
     ref.read(mitmModulesProvider),
   ].every((state) => state.hasValue || state.hasError);
 
@@ -124,11 +120,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
         _readFile(provider.updatingKey, provider.fileInfo);
       }
     }
-    for (final script in resources.scripts) {
-      if (isStale(script.updatingKey, script)) {
-        _readFile(script.updatingKey, script.fileInfo);
-      }
-    }
   }
 
   Future<void> _readFile(String key, Future<FileInfo?> reading) async {
@@ -151,10 +142,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
           in ref.read(clashProvidersProvider).value ?? <ClashProvider>[])
         if (provider.isRemote) provider,
     ],
-    scripts: [
-      for (final script in ref.read(scriptsProvider).value ?? <Script>[])
-        if (script.url != null) script,
-    ],
     modules: [
       for (final module
           in ref.read(mitmModulesProvider).value ?? <MitmModule>[])
@@ -163,18 +150,13 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     error:
         ref.read(iconSetsProvider).error ??
         ref.read(clashProvidersProvider).error ??
-        ref.read(scriptsProvider).error ??
         ref.read(mitmModulesProvider).error,
   );
 
   void _refreshResources() {
     if (_resources case final previous?) {
       setState(() => _resources = _readResources());
-      final known = <Object>{
-        ...GeoResource.values,
-        ...previous.ruleProviders,
-        ...previous.scripts,
-      };
+      final known = <Object>{...GeoResource.values, ...previous.ruleProviders};
       _readFiles((_, source) => !known.contains(source));
     } else if (!_loading && _isRead) {
       _loading = true;
@@ -264,13 +246,12 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
       patchClashConfigProvider.select((state) => state.geoUpdateInterval),
     );
     final resources = _resources;
-    final (:iconSets, :ruleProviders, :scripts, :modules, :error) =
+    final (:iconSets, :ruleProviders, :modules, :error) =
         resources ?? _noResources;
     final resourceKeys = [
       for (final geoResource in GeoResource.values) geoResource.updatingKey,
       for (final iconSet in iconSets) iconSet.updatingKey,
       for (final provider in ruleProviders) provider.updatingKey,
-      for (final script in scripts) script.updatingKey,
       for (final module in modules) module.updatingKey,
     ];
     final isUpdating = ref.watch(
@@ -347,16 +328,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                     fileInfos: _fileInfos,
                     reading: _reading,
                     key: ValueKey(provider.id),
-                  ),
-                ),
-                generateSliverSection(
-                  title: appLocalizations.script,
-                  items: scripts,
-                  itemBuilder: (script) => _ScriptItem(
-                    script,
-                    fileInfos: _fileInfos,
-                    reading: _reading,
-                    key: ValueKey(script.id),
                   ),
                 ),
                 generateSliverSection(
@@ -608,9 +579,7 @@ Future<FileInfo?> _geoFileInfo(GeoResource type) async {
 typedef _FileInfoQuery = ({
   String homeDir,
   String providersDir,
-  String scriptsDir,
   List<ClashProvider> providers,
-  List<int> scriptIds,
 });
 
 /// Rule set file names are md5 hashes, so paths are built off the UI isolate
@@ -621,15 +590,12 @@ Future<Map<String, FileInfo?>> _loadFileInfos(
   final query = (
     homeDir: await appPath.homeDirPath,
     providersDir: await appPath.ruleProviderCacheDirPath,
-    scriptsDir: await appPath.scriptsDirPath,
     providers: resources.ruleProviders,
-    scriptIds: [for (final script in resources.scripts) script.id],
   );
   final fileInfos = await _readFileInfosInIsolate(query);
   return Map.fromIterables([
     for (final type in GeoResource.values) type.updatingKey,
     for (final provider in resources.ruleProviders) provider.updatingKey,
-    for (final script in resources.scripts) script.updatingKey,
   ], fileInfos);
 }
 
@@ -651,8 +617,6 @@ List<FileInfo?> _readFileInfos(_FileInfoQuery query) {
       read(join(query.homeDir, _geoFileName(type))),
     for (final provider in query.providers)
       read(join(query.providersDir, provider.fileName)),
-    for (final id in query.scriptIds)
-      read(AppPath.scriptPathIn(query.scriptsDir, id.toString())),
   ];
 }
 
@@ -763,35 +727,6 @@ class _RuleProviderItem extends ConsumerWidget {
       onSync: () => ref
           .read(resourcesActionProvider.notifier)
           .updateRuleProvider(provider),
-    );
-  }
-}
-
-class _ScriptItem extends ConsumerWidget {
-  final Script script;
-  final Map<String, FileInfo?> fileInfos;
-  final Set<String> reading;
-
-  const _ScriptItem(
-    this.script, {
-    required this.fileInfos,
-    required this.reading,
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final key = script.updatingKey;
-    final isUpdating = ref.watch(isUpdatingProvider(key));
-    return _ResourceItem(
-      updatingKey: key,
-      title: script.label,
-      url: script.url,
-      chip: fileInfos[key]?.size.traffic.show,
-      lastUpdateTime: script.lastUpdateTime,
-      isUpdating: isUpdating || reading.contains(key),
-      onSync: () =>
-          ref.read(scriptsActionProvider.notifier).updateScript(script),
     );
   }
 }

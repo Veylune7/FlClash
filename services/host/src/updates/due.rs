@@ -31,7 +31,8 @@ pub(super) fn items(conn: &Connection, due: Due) -> Result<Vec<Item>> {
     let mut items = vec![];
     if due == Due::All {
         items.extend(list("profiles")?.into_iter().map(Item::Profile));
-        items.extend(list("scripts")?.into_iter().map(Item::Script));
+        // Fork: scripts update only manually from the profile page;
+        // bulk and automatic updates never touch them.
         items.extend(list("clash_providers")?.into_iter().map(Item::RuleSet));
         items.extend(list("icon_sets")?.into_iter().map(Item::IconSet));
     }
@@ -75,7 +76,8 @@ pub(super) fn is_due(
                 && row["auto_update"] == 1
                 && last.is_none_or(|last| last + every < now)
         }
-        Item::Script(_) | Item::IconSet(_) => is_old(updated(&row)),
+        Item::Script(_) => false,
+        Item::IconSet(_) => is_old(updated(&row)),
         Item::RuleSet(_) => is_old(written(&resolve(home, &rule_set_entry(id, url)))),
         Item::Module(_) if !settings.decrypts() => false,
         Item::Module(_) | Item::Geo(_) => {

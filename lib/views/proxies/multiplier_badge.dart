@@ -62,8 +62,7 @@ class ProxyMultiplier {
   }
 
   @override
-  int get hashCode =>
-      value.isNaN ? double.nan.hashCode : _normalized.hashCode;
+  int get hashCode => value.isNaN ? double.nan.hashCode : _normalized.hashCode;
 }
 
 final _multiplierPatterns = <({RegExp pattern, double max})>[

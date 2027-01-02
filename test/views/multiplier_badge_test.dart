@@ -214,22 +214,25 @@ void main() {
     });
   });
 
-  test('the title drops only displayed multipliers and what set them apart', () {
-    const cases = {
-      '[Derlin]-[中转0.1x]香港·41': '[Derlin]-[中转]香港·41',
-      '🇭🇰 山海-香港-IEPL-01 0.5x': '🇭🇰 山海-香港-IEPL-01',
-      '[山海] 香港·IEPL·01 [2x]': '[山海] 香港·IEPL·01',
-      '山海 | 日本 02 · 倍率1.5x': '山海 | 日本 02',
-      '香港-2x': '香港',
-      '公益 0x': '公益',
-      '🇺🇸 美国-IPLC-01 12x': '🇺🇸 美国-IPLC-01',
-      '2x': '2x',
-    };
-    cases.forEach((name, title) {
-      expect(stripProxyMultiplier(name), title, reason: name);
-      expect(proxyTitleOf(name).title, title, reason: name);
-    });
-  });
+  test(
+    'the title drops only displayed multipliers and what set them apart',
+    () {
+      const cases = {
+        '[Derlin]-[中转0.1x]香港·41': '[Derlin]-[中转]香港·41',
+        '🇭🇰 山海-香港-IEPL-01 0.5x': '🇭🇰 山海-香港-IEPL-01',
+        '[山海] 香港·IEPL·01 [2x]': '[山海] 香港·IEPL·01',
+        '山海 | 日本 02 · 倍率1.5x': '山海 | 日本 02',
+        '香港-2x': '香港',
+        '公益 0x': '公益',
+        '🇺🇸 美国-IPLC-01 12x': '🇺🇸 美国-IPLC-01',
+        '2x': '2x',
+      };
+      cases.forEach((name, title) {
+        expect(stripProxyMultiplier(name), title, reason: name);
+        expect(proxyTitleOf(name).title, title, reason: name);
+      });
+    },
+  );
 
   test('a standard multiplier gets no badge and keeps its title intact', () {
     for (final name in [
@@ -335,93 +338,92 @@ void main() {
           );
         }
 
-        final visibleSpecs =
-            <(String, String, String, Color, Color, Color)>[
-              (
-                '0x',
-                '0x',
-                '倍率 0x',
-                isDark
-                    ? const Color(0xFF2B8AE2).withValues(alpha: 0.24)
-                    : const Color(0xFF2B8AE2).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFF2B8AE2).withValues(alpha: 0.35)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFF7CC4FF) : const Color(0xFFFFFFFF),
-              ),
-              (
-                '0.99x',
-                '0.99x',
-                '倍率 0.99x',
-                isDark
-                    ? const Color(0xFF2B8AE2).withValues(alpha: 0.24)
-                    : const Color(0xFF2B8AE2).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFF2B8AE2).withValues(alpha: 0.35)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFF7CC4FF) : const Color(0xFFFFFFFF),
-              ),
-              (
-                '3x',
-                '3x',
-                '倍率 3x',
-                isDark
-                    ? const Color(0xFFF2C430).withValues(alpha: 0.24)
-                    : const Color(0xFFEAB823).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFFF2C430).withValues(alpha: 0.35)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF),
-              ),
-              (
-                '3.5x',
-                '3.5x',
-                '倍率 3.5x',
-                isDark
-                    ? const Color(0xFFF5AD27).withValues(alpha: 0.24)
-                    : const Color(0xFFF29F18).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFFF5AD27).withValues(alpha: 0.35)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFFFFC266) : const Color(0xFFFFFFFF),
-              ),
-              (
-                '8x',
-                '8x',
-                '倍率 8x',
-                isDark
-                    ? const Color(0xFFF5891F).withValues(alpha: 0.24)
-                    : const Color(0xFFF27B1A).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFFF5891F).withValues(alpha: 0.35)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFFFF9A66) : const Color(0xFFFFFFFF),
-              ),
-              (
-                '10x',
-                '10x',
-                '高倍率 10x',
-                isDark
-                    ? const Color(0xFFF15A42).withValues(alpha: 0.26)
-                    : const Color(0xFFEF533B).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFFF15A42).withValues(alpha: 0.38)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFFFF7A66) : const Color(0xFFFFFFFF),
-              ),
-              (
-                '150x',
-                '150x',
-                '高倍率 150x',
-                isDark
-                    ? const Color(0xFFF15A42).withValues(alpha: 0.26)
-                    : const Color(0xFFEF533B).withValues(alpha: 0.82),
-                isDark
-                    ? const Color(0xFFF15A42).withValues(alpha: 0.38)
-                    : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
-                isDark ? const Color(0xFFFF7A66) : const Color(0xFFFFFFFF),
-              ),
-            ];
+        final visibleSpecs = <(String, String, String, Color, Color, Color)>[
+          (
+            '0x',
+            '0x',
+            '倍率 0x',
+            isDark
+                ? const Color(0xFF2B8AE2).withValues(alpha: 0.24)
+                : const Color(0xFF2B8AE2).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFF2B8AE2).withValues(alpha: 0.35)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFF7CC4FF) : const Color(0xFFFFFFFF),
+          ),
+          (
+            '0.99x',
+            '0.99x',
+            '倍率 0.99x',
+            isDark
+                ? const Color(0xFF2B8AE2).withValues(alpha: 0.24)
+                : const Color(0xFF2B8AE2).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFF2B8AE2).withValues(alpha: 0.35)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFF7CC4FF) : const Color(0xFFFFFFFF),
+          ),
+          (
+            '3x',
+            '3x',
+            '倍率 3x',
+            isDark
+                ? const Color(0xFFF2C430).withValues(alpha: 0.24)
+                : const Color(0xFFEAB823).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFFF2C430).withValues(alpha: 0.35)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFFFFE066) : const Color(0xFFFFFFFF),
+          ),
+          (
+            '3.5x',
+            '3.5x',
+            '倍率 3.5x',
+            isDark
+                ? const Color(0xFFF5AD27).withValues(alpha: 0.24)
+                : const Color(0xFFF29F18).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFFF5AD27).withValues(alpha: 0.35)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFFFFC266) : const Color(0xFFFFFFFF),
+          ),
+          (
+            '8x',
+            '8x',
+            '倍率 8x',
+            isDark
+                ? const Color(0xFFF5891F).withValues(alpha: 0.24)
+                : const Color(0xFFF27B1A).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFFF5891F).withValues(alpha: 0.35)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFFFF9A66) : const Color(0xFFFFFFFF),
+          ),
+          (
+            '10x',
+            '10x',
+            '高倍率 10x',
+            isDark
+                ? const Color(0xFFF15A42).withValues(alpha: 0.26)
+                : const Color(0xFFEF533B).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFFF15A42).withValues(alpha: 0.38)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFFFF7A66) : const Color(0xFFFFFFFF),
+          ),
+          (
+            '150x',
+            '150x',
+            '高倍率 150x',
+            isDark
+                ? const Color(0xFFF15A42).withValues(alpha: 0.26)
+                : const Color(0xFFEF533B).withValues(alpha: 0.82),
+            isDark
+                ? const Color(0xFFF15A42).withValues(alpha: 0.38)
+                : const Color(0xFFFFFFFF).withValues(alpha: 0.3),
+            isDark ? const Color(0xFFFF7A66) : const Color(0xFFFFFFFF),
+          ),
+        ];
         for (final (
               key,
               expectedLabel,

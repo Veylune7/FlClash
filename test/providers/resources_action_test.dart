@@ -49,25 +49,74 @@ void main() {
     globalState.container = container;
   });
 
-  test('an update of everything names what failed', () async {
+  test('updateAll skips scripts and names what failed', () async {
+    const ruleSet = ClashProvider(
+      id: 3,
+      label: 'Remote rule',
+      url: 'https://a.test/rules.yaml',
+      behavior: RuleProviderBehavior.domain,
+    );
+    const localRuleSet = ClashProvider(id: 4, label: 'Local rule');
+    final module = MitmModule(
+      id: 5,
+      name: 'Remote module',
+      url: 'https://a.test/mod.sgmodule',
+      lastUpdateTime: DateTime(2026),
+    );
+    final iconSet = IconSet(
+      id: 9,
+      name: 'Remote icons',
+      url: 'https://a.test/icons.json',
+      lastUpdateTime: DateTime(2026),
+    );
     await store.putScripts([script]);
-    store.run.answers['resources.update_all'] = (_) => [
-      _failure(GeoResource.ASN.updatingKey, 'one'),
-      _failure(script.updatingKey, 'two'),
-      _failure('icon_set_9', 'three'),
-    ];
+    await store.putRuleSets([ruleSet, localRuleSet]);
+    await store.putModules([module]);
+    await store.putIconSets([iconSet]);
+
+    final asked = <JsonMap>[];
+    store.run.answers['resources.update_all'] = (_) =>
+        throw StateError('resources.update_all must not be called');
+    store.run.answers['resources.update'] = (params) {
+      asked.add(params);
+      if (params['kind'] == 'geo' && params['id'] == GeoResource.ASN.name) {
+        throw const CoreMethodException(
+          code: 'unavailable',
+          message: 'one',
+          details: {'kind': 'unavailable'},
+        );
+      }
+      if (params['kind'] == 'icon_set' && params['id'] == iconSet.id) {
+        throw const CoreMethodException(
+          code: 'unavailable',
+          message: 'three',
+          details: {'kind': 'unavailable'},
+        );
+      }
+      return null;
+    };
 
     final failures = await container
         .read(resourcesActionProvider.notifier)
         .updateAll();
+
+    expect(asked.where((item) => item['kind'] == 'script'), isEmpty);
+    expect(
+      asked,
+      unorderedEquals([
+        for (final geo in GeoResource.values) {'kind': 'geo', 'id': geo.name},
+        {'kind': 'rule_set', 'id': ruleSet.id},
+        {'kind': 'module', 'id': module.id},
+        {'kind': 'icon_set', 'id': iconSet.id},
+      ]),
+    );
 
     final l10n = currentAppLocalizations;
     expect(
       [for (final failure in failures) (failure.label, failure.message)],
       [
         ('ASN', l10n.networkRequestFailed('one')),
-        ('Mine', l10n.networkRequestFailed('two')),
-        ('icon_set_9', l10n.networkRequestFailed('three')),
+        ('Remote icons', l10n.networkRequestFailed('three')),
       ],
     );
   });

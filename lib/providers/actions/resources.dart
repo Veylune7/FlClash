@@ -64,6 +64,47 @@ List<UpdatingMessage> _failuresOf(
     ),
 ];
 
+typedef ResourceUpdateTarget = ({
+  String key,
+  String label,
+  Resource resource,
+});
+
+/// Scripts are excluded so bulk resource updates never overwrite local scripts.
+List<ResourceUpdateTarget> buildResourceUpdateTargets({
+  required List<ClashProvider> ruleSets,
+  required List<MitmModule> modules,
+  required List<IconSet> iconSets,
+}) => [
+  for (final geo in GeoResource.values)
+    (
+      key: geo.updatingKey,
+      label: geo.name,
+      resource: ResourceGeo(id: geo.name),
+    ),
+  for (final ruleSet in ruleSets)
+    if (ruleSet.isRemote)
+      (
+        key: ruleSet.updatingKey,
+        label: ruleSet.label,
+        resource: ResourceRuleSet(id: ruleSet.id),
+      ),
+  for (final module in modules)
+    if (module.isRemote)
+      (
+        key: module.updatingKey,
+        label: module.name,
+        resource: ResourceModule(id: module.id),
+      ),
+  for (final iconSet in iconSets)
+    if (iconSet.isRemote)
+      (
+        key: iconSet.updatingKey,
+        label: iconSet.name,
+        resource: ResourceIconSet(id: iconSet.id),
+      ),
+];
+
 @Riverpod(keepAlive: true)
 class ResourcesAction extends _$ResourcesAction {
   @override
@@ -73,18 +114,42 @@ class ResourcesAction extends _$ResourcesAction {
       _landed(host.client.updateResource(ResourceRuleSet(id: provider.id)));
 
   Future<List<UpdatingMessage>> updateAll() async {
-    final failures = await host.client.updateResources();
-    return _failuresOf(failures, {
-      for (final geo in GeoResource.values) geo.updatingKey: geo.name,
-      for (final ruleSet in await host.client.ruleSets())
-        ruleSet.updatingKey: ruleSet.label,
-      for (final script in await host.client.scripts())
-        script.updatingKey: script.label,
-      for (final module in await host.client.mitmModules())
-        module.updatingKey: module.name,
-      for (final iconSet in await host.client.iconSets())
-        iconSet.updatingKey: iconSet.name,
-    });
+    final (ruleSets, modules, iconSets) = await (
+      host.client.ruleSets(),
+      host.client.mitmModules(),
+      host.client.iconSets(),
+    ).wait;
+    final targets = buildResourceUpdateTargets(
+      ruleSets: ruleSets,
+      modules: modules,
+      iconSets: iconSets,
+    );
+    final pool = TaskPool(maxConcurrentImports);
+    final results = await Future.wait([
+      for (final target in targets) pool.run(() => _updateTarget(target)),
+    ]);
+    return [for (final failure in results) ?failure];
+  }
+
+  Future<UpdatingMessage?> _updateTarget(ResourceUpdateTarget target) async {
+    try {
+      await host.client.updateResource(target.resource);
+    } on CoreMethodException catch (error) {
+      if (error.details case {'state': 'superseded' || 'updating'}) {
+        return null;
+      }
+      return _failureOf(target.label, resourceError(error));
+    } catch (error) {
+      return _failureOf(target.label, error);
+    }
+    if (target.resource is ResourceGeo) {
+      await _ended(target.key);
+      final failure = ref.read(updateFailuresProvider)[target.key];
+      if (failure != null) {
+        return _failureOf(target.label, resourceError(failure.error));
+      }
+    }
+    return null;
   }
 
   /// Throws only what no row shows.
