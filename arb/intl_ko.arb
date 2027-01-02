@@ -1924,6 +1924,8 @@
   "kirz_aggregateReportBrokenChains": "제외된 체인 끊김 노드",
   "kirz_aggregateReportSkippedProviders": "건너뛴 proxy-providers",
   "kirz_aggregateReportPrivateDns": "제거된 사설 DNS",
+  "kirz_aggregateReportPrivateDnsRetained": "유지된 사설 DNS 정책",
+  "kirz_aggregateReportPrivateDnsConflict": "사설 DNS 정책 충돌",
   "kirz_aggregateReportHosts": "제거된 Hosts",
   "kirz_aggregateReportFailedSources": "읽기 실패한 소스",
   "kirz_aggregateReportMissingSources": "비어 있거나 누락된 소스",

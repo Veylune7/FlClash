@@ -106,10 +106,6 @@ bool _hasPrivateDnsConfig(Map<Object?, Object?> dnsMap) {
       when policy.isNotEmpty) {
     return true;
   }
-  if (dnsMap['nameserver-policy'] case final Map policy
-      when policy.isNotEmpty) {
-    return true;
-  }
   for (final key in const ['proxy-server-nameserver', 'nameserver']) {
     final value = dnsMap[key];
     if (value is List) {
@@ -289,6 +285,10 @@ class _CollectedSources {
   final sameSourceRawToFinal = <int, Map<String, String>>{};
   final globalRawToFinal = <String, String?>{};
   final perSourceCounts = <int, int>{};
+  final dnsNameserverPolicy = <String, List<String>>{};
+  final dnsPolicyOwners = <String, String>{};
+  final retainedDnsPolicySources = <String>[];
+  final dnsPolicyConflictSources = <String>[];
   final privateDnsSources = <String>[];
   final hostsSources = <String>[];
   final failedSources = <String>[];
@@ -299,6 +299,70 @@ class _CollectedSources {
   var filteredAdCount = 0;
   var skippedProxyProviders = 0;
   var readableSources = 0;
+}
+
+List<String>? _normalizeDnsPolicyValue(Object? raw) {
+  if (raw is String) {
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : [trimmed];
+  }
+  if (raw is List) {
+    final items = <String>[
+      for (final item in raw)
+        if (item is String && item.trim().isNotEmpty) item.trim(),
+    ];
+    return items.isEmpty ? null : items;
+  }
+  return null;
+}
+
+void _collectDnsNameserverPolicy(
+  _CollectedSources state,
+  String display,
+  Map<Object?, Object?> rawPolicy,
+) {
+  var retainedAny = false;
+  void recordEntry(String key, List<String> value) {
+    retainedAny = true;
+    final existing = state.dnsNameserverPolicy[key];
+    if (existing == null) {
+      state.dnsNameserverPolicy[key] = value;
+      state.dnsPolicyOwners[key] = display;
+      return;
+    }
+    if (!const ListEquality<String>().equals(existing, value)) {
+      final owner = state.dnsPolicyOwners[key] ?? display;
+      final conflict = owner == display
+          ? '$key: $display'
+          : '$key: $owner vs $display';
+      if (!state.dnsPolicyConflictSources.contains(conflict)) {
+        state.dnsPolicyConflictSources.add(conflict);
+      }
+    }
+  }
+
+  for (final entry in rawPolicy.entries) {
+    final rawKey = '${entry.key}'.trim();
+    if (rawKey.isEmpty) continue;
+    final value = _normalizeDnsPolicyValue(entry.value);
+    if (value == null) continue;
+    final lowerKey = rawKey.toLowerCase();
+    if (lowerKey.startsWith('geosite:') || lowerKey.startsWith('rule-set:')) {
+      recordEntry(rawKey, value);
+      continue;
+    }
+    for (final part in rawKey.split(',')) {
+      final pattern = part.trim();
+      if (pattern.isEmpty) continue;
+      final normalizedKey = pattern.contains(':')
+          ? pattern
+          : pattern.toLowerCase();
+      recordEntry(normalizedKey, value);
+    }
+  }
+  if (retainedAny) {
+    state.retainedDnsPolicySources.add(display);
+  }
 }
 
 void _collectSingleSource({
@@ -346,8 +410,14 @@ void _collectSingleSource({
       when providers.isNotEmpty) {
     state.skippedProxyProviders += providers.length;
   }
-  if (decoded['dns'] case final Map dnsMap when _hasPrivateDnsConfig(dnsMap)) {
-    state.privateDnsSources.add(display);
+  if (decoded['dns'] case final Map dnsMap) {
+    if (dnsMap['nameserver-policy'] case final Map policy
+        when policy.isNotEmpty) {
+      _collectDnsNameserverPolicy(state, display, policy);
+    }
+    if (_hasPrivateDnsConfig(dnsMap)) {
+      state.privateDnsSources.add(display);
+    }
   }
   if (decoded['hosts'] case final Map hostsMap when hostsMap.isNotEmpty) {
     state.hostsSources.add(display);
@@ -430,6 +500,12 @@ AggregateMergeReport _buildReport(
   droppedDialerCount: droppedDialerCount,
   brokenChainNodes: List<String>.unmodifiable(brokenChainNodes),
   skippedProxyProviders: state.skippedProxyProviders,
+  retainedDnsPolicySources: List<String>.unmodifiable(
+    state.retainedDnsPolicySources,
+  ),
+  dnsPolicyConflictSources: List<String>.unmodifiable(
+    state.dnsPolicyConflictSources,
+  ),
   privateDnsSources: List<String>.unmodifiable(state.privateDnsSources),
   hostsSources: List<String>.unmodifiable(state.hostsSources),
   failedSources: List<String>.unmodifiable(state.failedSources),
@@ -622,6 +698,9 @@ AggregateMergeOutcome _finalizeMergedProxies(
       },
     ],
     'rules': ['MATCH,$fallbackGroupName'],
+    // Source YAML; attached scripts compose on top and override this section.
+    if (state.dnsNameserverPolicy.isNotEmpty)
+      'dns': {'nameserver-policy': state.dnsNameserverPolicy},
   };
   return AggregateMergeOutcome(
     yamlText: writeYaml(doc),

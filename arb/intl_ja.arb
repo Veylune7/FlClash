@@ -1924,6 +1924,8 @@
   "kirz_aggregateReportBrokenChains": "除外されたリンク切れノード",
   "kirz_aggregateReportSkippedProviders": "スキップされた proxy-providers",
   "kirz_aggregateReportPrivateDns": "除外されたプライベート DNS",
+  "kirz_aggregateReportPrivateDnsRetained": "保持されたプライベート DNS ポリシー",
+  "kirz_aggregateReportPrivateDnsConflict": "プライベート DNS ポリシーの競合",
   "kirz_aggregateReportHosts": "除外された Hosts",
   "kirz_aggregateReportFailedSources": "読み取り失敗ソース",
   "kirz_aggregateReportMissingSources": "空または欠落ソース",

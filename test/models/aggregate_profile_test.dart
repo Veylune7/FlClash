@@ -65,6 +65,8 @@ proxy-providers:
       expect(doc.containsKey('hosts'), isFalse);
       expect(doc.containsKey('proxy-providers'), isFalse);
       expect(outcome.report.skippedProxyProviders, 1);
+      expect(outcome.report.retainedDnsPolicySources, isEmpty);
+      expect(outcome.report.dnsPolicyConflictSources, isEmpty);
       expect(outcome.report.privateDnsSources, ['A (AirportA)']);
       expect(outcome.report.hostsSources, ['A (AirportA)']);
       expect(outcome.report.totalProxies, 1);
@@ -254,6 +256,300 @@ proxy-providers:
       expect(filteredOutcome.succeeded, isFalse);
       expect(filteredOutcome.report.filteredAdCount, 1);
       expect(filteredOutcome.report.lastError, 'all_nodes_filtered');
+    });
+  });
+
+  group('dns nameserver-policy merge', () {
+    test('retains single source policy while still stripping hosts', () {
+      final sourceYaml = _yamlOf(
+        [
+          {
+            'name': 'HK 01',
+            'type': 'ss',
+            'server': 'hk.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  enable: true
+  nameserver-policy:
+    '+.corp.example.com': 'https://dns1.example.com/dns-query'
+hosts:
+  internal.example.com: 10.0.0.2
+''',
+      );
+      final outcome = mergeAggregateSources(
+        inputs: [_source(1, 'A', 'Alpha', sourceYaml)],
+        enablePrefix: true,
+        now: fixedNow,
+      );
+      expect(outcome.succeeded, isTrue);
+      final doc = loadPlainYaml(outcome.yamlText!)! as Map<Object?, Object?>;
+      expect(doc.containsKey('hosts'), isFalse);
+      final dns = doc['dns']! as Map<Object?, Object?>;
+      expect(dns['nameserver-policy'], {
+        '+.corp.example.com': ['https://dns1.example.com/dns-query'],
+      });
+      expect(outcome.report.retainedDnsPolicySources, ['A (Alpha)']);
+      expect(outcome.report.dnsPolicyConflictSources, isEmpty);
+      expect(outcome.report.privateDnsSources, isEmpty);
+      expect(outcome.report.hostsSources, ['A (Alpha)']);
+      expect(outcome.report.hasWarnings, isTrue);
+      expect(
+        outcome.report.copyWith(hostsSources: const []).hasWarnings,
+        isFalse,
+      );
+    });
+
+    test('expands and merges disjoint policies across sources', () {
+      final s1 = _yamlOf(
+        [
+          {
+            'name': 'HK 01',
+            'type': 'ss',
+            'server': 'hk.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    'A.example.com, +.sub.example.com': 'https://dns1.example.com/dns-query'
+    'geosite:cn,private':
+      - 'https://dns1.example.com/dns-query'
+''',
+      );
+      final s2 = _yamlOf(
+        [
+          {
+            'name': 'US 01',
+            'type': 'ss',
+            'server': 'us.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    '*.team.example.com':
+      - 'https://dns2.example.com/dns-query'
+    '+.SUB.example.com':
+      - 'https://dns1.example.com/dns-query'
+''',
+      );
+      final outcome = mergeAggregateSources(
+        inputs: [
+          _source(1, 'A', 'Alpha', s1),
+          _source(2, 'B', 'Beta', s2),
+        ],
+        enablePrefix: true,
+        now: fixedNow,
+      );
+      expect(outcome.succeeded, isTrue);
+      final doc = loadPlainYaml(outcome.yamlText!)! as Map<Object?, Object?>;
+      final dns = doc['dns']! as Map<Object?, Object?>;
+      expect(dns['nameserver-policy'], {
+        'a.example.com': ['https://dns1.example.com/dns-query'],
+        '+.sub.example.com': ['https://dns1.example.com/dns-query'],
+        'geosite:cn,private': ['https://dns1.example.com/dns-query'],
+        '*.team.example.com': ['https://dns2.example.com/dns-query'],
+      });
+      expect(
+        outcome.report.retainedDnsPolicySources,
+        ['A (Alpha)', 'B (Beta)'],
+      );
+      expect(outcome.report.dnsPolicyConflictSources, isEmpty);
+      expect(outcome.report.privateDnsSources, isEmpty);
+      expect(outcome.report.hasWarnings, isFalse);
+    });
+
+    test('keeps first source on suffix conflict and reports conflict', () {
+      final s1 = _yamlOf(
+        [
+          {
+            'name': 'HK 01',
+            'type': 'ss',
+            'server': 'hk.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    '+.corp.example.com':
+      - 'https://dns1.example.com/dns-query'
+''',
+      );
+      final s2 = _yamlOf(
+        [
+          {
+            'name': 'US 01',
+            'type': 'ss',
+            'server': 'us.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    '+.CORP.example.com':
+      - 'https://dns2.example.com/dns-query'
+''',
+      );
+      final outcome = mergeAggregateSources(
+        inputs: [
+          _source(1, 'A', 'Alpha', s1),
+          _source(2, 'B', 'Beta', s2),
+        ],
+        enablePrefix: true,
+        now: fixedNow,
+      );
+      expect(outcome.succeeded, isTrue);
+      final doc = loadPlainYaml(outcome.yamlText!)! as Map<Object?, Object?>;
+      final dns = doc['dns']! as Map<Object?, Object?>;
+      expect(dns['nameserver-policy'], {
+        '+.corp.example.com': ['https://dns1.example.com/dns-query'],
+      });
+      expect(
+        outcome.report.dnsPolicyConflictSources,
+        ['+.corp.example.com: A (Alpha) vs B (Beta)'],
+      );
+      expect(
+        outcome.report.dnsPolicyConflictSources.join(','),
+        isNot(contains('dns2.example.com')),
+      );
+      expect(outcome.report.hasWarnings, isTrue);
+    });
+
+    test('reports intra-source duplicate pattern conflict', () {
+      final s1 = _yamlOf(
+        [
+          {
+            'name': 'HK 01',
+            'type': 'ss',
+            'server': 'hk.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    'a.example.com,+.sub.example.com': 'https://dns1.example.com/dns-query'
+    '+.sub.example.com': 'https://dns2.example.com/dns-query'
+''',
+      );
+      final outcome = mergeAggregateSources(
+        inputs: [_source(1, 'A', 'Alpha', s1)],
+        enablePrefix: true,
+        now: fixedNow,
+      );
+      expect(outcome.succeeded, isTrue);
+      final doc = loadPlainYaml(outcome.yamlText!)! as Map<Object?, Object?>;
+      final dns = doc['dns']! as Map<Object?, Object?>;
+      expect(dns['nameserver-policy'], {
+        'a.example.com': ['https://dns1.example.com/dns-query'],
+        '+.sub.example.com': ['https://dns1.example.com/dns-query'],
+      });
+      expect(
+        outcome.report.dnsPolicyConflictSources,
+        ['+.sub.example.com: A (Alpha)'],
+      );
+    });
+
+    test(
+      'ignores empty or invalid policy and leaves no-policy sources alone',
+      () {
+      final s1 = _yamlOf(
+        [
+          {
+            'name': 'HK 01',
+            'type': 'ss',
+            'server': 'hk.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy: {}
+''',
+      );
+      final s2 = _yamlOf(
+        [
+          {
+            'name': 'US 01',
+            'type': 'ss',
+            'server': 'us.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    '+.invalid.example.com': ''
+    '+.num.example.com': 42
+''',
+      );
+      final outcome = mergeAggregateSources(
+        inputs: [
+          _source(1, 'A', 'Alpha', s1),
+          _source(2, 'B', 'Beta', s2),
+        ],
+        enablePrefix: true,
+        now: fixedNow,
+      );
+      expect(outcome.succeeded, isTrue);
+      final doc = loadPlainYaml(outcome.yamlText!)! as Map<Object?, Object?>;
+      expect(doc.containsKey('dns'), isFalse);
+      expect(outcome.report.retainedDnsPolicySources, isEmpty);
+      expect(outcome.report.dnsPolicyConflictSources, isEmpty);
+      expect(outcome.report.privateDnsSources, isEmpty);
+    });
+
+    test(
+      'emits top-level dns.nameserver-policy and round-trips report',
+      () {
+      final sourceYaml = _yamlOf(
+        [
+          {
+            'name': 'HK 01',
+            'type': 'ss',
+            'server': 'hk.example.com',
+            'port': 443,
+          },
+        ],
+        extra: '''
+dns:
+  nameserver-policy:
+    '+.corp.example.com': 'https://dns1.example.com/dns-query'
+''',
+      );
+      final outcome = mergeAggregateSources(
+        inputs: [_source(1, 'A', 'Alpha', sourceYaml)],
+        enablePrefix: true,
+        now: fixedNow,
+      );
+      final doc = loadPlainYaml(outcome.yamlText!)! as Map<Object?, Object?>;
+      expect(
+        doc.keys,
+        containsAll(['proxies', 'proxy-groups', 'rules', 'dns']),
+      );
+      final dns = doc['dns']! as Map<Object?, Object?>;
+      expect(dns.keys, ['nameserver-policy']);
+
+      const report = AggregateMergeReport(
+        totalProxies: 1,
+        retainedDnsPolicySources: ['A (Alpha)'],
+        dnsPolicyConflictSources: ['+.corp.example.com: A (Alpha) vs B (Beta)'],
+      );
+      expect(AggregateMergeReport.fromJson(report.toJson()), report);
+      final legacy = AggregateMergeReport.fromJson(const {
+        'totalProxies': 1,
+        'privateDnsSources': ['A (Alpha)'],
+      });
+      expect(legacy.privateDnsSources, ['A (Alpha)']);
+      expect(legacy.retainedDnsPolicySources, isEmpty);
+      expect(legacy.dnsPolicyConflictSources, isEmpty);
     });
   });
 

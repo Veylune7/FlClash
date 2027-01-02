@@ -1924,6 +1924,8 @@
   "kirz_aggregateReportBrokenChains": "已剔除断链节点",
   "kirz_aggregateReportSkippedProviders": "已跳过 proxy-providers",
   "kirz_aggregateReportPrivateDns": "已剥离私有 DNS",
+  "kirz_aggregateReportPrivateDnsRetained": "已保留私有 DNS 策略",
+  "kirz_aggregateReportPrivateDnsConflict": "私有 DNS 策略冲突",
   "kirz_aggregateReportHosts": "已剥离 Hosts",
   "kirz_aggregateReportFailedSources": "读取失败的源",
   "kirz_aggregateReportMissingSources": "缺失或为空的源",

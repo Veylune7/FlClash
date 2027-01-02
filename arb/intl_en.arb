@@ -2198,6 +2198,8 @@
   "kirz_aggregateReportBrokenChains": "Dropped broken-chain nodes",
   "kirz_aggregateReportSkippedProviders": "Skipped proxy-providers",
   "kirz_aggregateReportPrivateDns": "Private DNS stripped",
+  "kirz_aggregateReportPrivateDnsRetained": "Private DNS policy retained",
+  "kirz_aggregateReportPrivateDnsConflict": "Private DNS policy conflicts",
   "kirz_aggregateReportHosts": "Hosts stripped",
   "kirz_aggregateReportFailedSources": "Failed sources",
   "kirz_aggregateReportMissingSources": "Empty or missing sources",

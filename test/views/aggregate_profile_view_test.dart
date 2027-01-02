@@ -207,6 +207,8 @@ void main() {
         brokenChainNodes: ['A Broken'],
         droppedDialerCount: 1,
         skippedProxyProviders: 2,
+        retainedDnsPolicySources: ['A (Alpha)'],
+        dnsPolicyConflictSources: ['+.corp.example.com: A (Alpha) vs B (Beta)'],
         privateDnsSources: ['A (Alpha)'],
         hostsSources: ['A (Alpha)'],
       ),
@@ -233,6 +235,12 @@ void main() {
     expect(find.text(l.kirz_aggregateReportFilteredAds), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('A Broken'), findsOneWidget);
+    expect(find.text(l.kirz_aggregateReportPrivateDnsRetained), findsOneWidget);
+    expect(find.text(l.kirz_aggregateReportPrivateDnsConflict), findsOneWidget);
+    expect(
+      find.text('+.corp.example.com: A (Alpha) vs B (Beta)'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text(l.kirz_aggregateDismissNotice));
     await tester.pumpAndSettle();

@@ -650,6 +650,19 @@ class _AggregateReportSection extends StatelessWidget {
           '${report.skippedProxyProviders}',
           warn: true,
         ),
+      if (report.retainedDnsPolicySources.isNotEmpty)
+        _detailRow(
+          context,
+          l.kirz_aggregateReportPrivateDnsRetained,
+          report.retainedDnsPolicySources.join(', '),
+        ),
+      if (report.dnsPolicyConflictSources.isNotEmpty)
+        _detailRow(
+          context,
+          l.kirz_aggregateReportPrivateDnsConflict,
+          report.dnsPolicyConflictSources.join('; '),
+          warn: true,
+        ),
       if (report.privateDnsSources.isNotEmpty)
         _detailRow(
           context,

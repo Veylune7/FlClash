@@ -9,6 +9,8 @@ class AggregateMergeReport {
   final int droppedDialerCount;
   final List<String> brokenChainNodes;
   final int skippedProxyProviders;
+  final List<String> retainedDnsPolicySources;
+  final List<String> dnsPolicyConflictSources;
   final List<String> privateDnsSources;
   final List<String> hostsSources;
   final List<String> failedSources;
@@ -25,6 +27,8 @@ class AggregateMergeReport {
     this.droppedDialerCount = 0,
     this.brokenChainNodes = const [],
     this.skippedProxyProviders = 0,
+    this.retainedDnsPolicySources = const [],
+    this.dnsPolicyConflictSources = const [],
     this.privateDnsSources = const [],
     this.hostsSources = const [],
     this.failedSources = const [],
@@ -40,6 +44,7 @@ class AggregateMergeReport {
       droppedDialerCount > 0 ||
       brokenChainNodes.isNotEmpty ||
       skippedProxyProviders > 0 ||
+      dnsPolicyConflictSources.isNotEmpty ||
       privateDnsSources.isNotEmpty ||
       hostsSources.isNotEmpty ||
       failedSources.isNotEmpty ||
@@ -53,6 +58,8 @@ class AggregateMergeReport {
     int? droppedDialerCount,
     List<String>? brokenChainNodes,
     int? skippedProxyProviders,
+    List<String>? retainedDnsPolicySources,
+    List<String>? dnsPolicyConflictSources,
     List<String>? privateDnsSources,
     List<String>? hostsSources,
     List<String>? failedSources,
@@ -68,6 +75,10 @@ class AggregateMergeReport {
     droppedDialerCount: droppedDialerCount ?? this.droppedDialerCount,
     brokenChainNodes: brokenChainNodes ?? this.brokenChainNodes,
     skippedProxyProviders: skippedProxyProviders ?? this.skippedProxyProviders,
+    retainedDnsPolicySources:
+        retainedDnsPolicySources ?? this.retainedDnsPolicySources,
+    dnsPolicyConflictSources:
+        dnsPolicyConflictSources ?? this.dnsPolicyConflictSources,
     privateDnsSources: privateDnsSources ?? this.privateDnsSources,
     hostsSources: hostsSources ?? this.hostsSources,
     failedSources: failedSources ?? this.failedSources,
@@ -89,6 +100,8 @@ class AggregateMergeReport {
       'droppedDialerCount': droppedDialerCount,
       'brokenChainNodes': brokenChainNodes,
       'skippedProxyProviders': skippedProxyProviders,
+      'retainedDnsPolicySources': retainedDnsPolicySources,
+      'dnsPolicyConflictSources': dnsPolicyConflictSources,
       'privateDnsSources': privateDnsSources,
       'hostsSources': hostsSources,
       'failedSources': failedSources,
@@ -127,6 +140,12 @@ class AggregateMergeReport {
       ),
       skippedProxyProviders:
           (map['skippedProxyProviders'] as num?)?.toInt() ?? 0,
+      retainedDnsPolicySources: List<String>.unmodifiable(
+        strList(map['retainedDnsPolicySources']),
+      ),
+      dnsPolicyConflictSources: List<String>.unmodifiable(
+        strList(map['dnsPolicyConflictSources']),
+      ),
       privateDnsSources: List<String>.unmodifiable(
         strList(map['privateDnsSources']),
       ),
@@ -157,6 +176,14 @@ class AggregateMergeReport {
           ) &&
           other.skippedProxyProviders == skippedProxyProviders &&
           const ListEquality<String>().equals(
+            other.retainedDnsPolicySources,
+            retainedDnsPolicySources,
+          ) &&
+          const ListEquality<String>().equals(
+            other.dnsPolicyConflictSources,
+            dnsPolicyConflictSources,
+          ) &&
+          const ListEquality<String>().equals(
             other.privateDnsSources,
             privateDnsSources,
           ) &&
@@ -185,6 +212,8 @@ class AggregateMergeReport {
     droppedDialerCount,
     const ListEquality<String>().hash(brokenChainNodes),
     skippedProxyProviders,
+    const ListEquality<String>().hash(retainedDnsPolicySources),
+    const ListEquality<String>().hash(dnsPolicyConflictSources),
     const ListEquality<String>().hash(privateDnsSources),
     const ListEquality<String>().hash(hostsSources),
     const ListEquality<String>().hash(failedSources),

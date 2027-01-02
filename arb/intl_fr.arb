@@ -1924,6 +1924,8 @@
   "kirz_aggregateReportBrokenChains": "Nœuds à chaîne rompue retirés",
   "kirz_aggregateReportSkippedProviders": "proxy-providers ignorés",
   "kirz_aggregateReportPrivateDns": "DNS privé retiré",
+  "kirz_aggregateReportPrivateDnsRetained": "Politique DNS privée conservée",
+  "kirz_aggregateReportPrivateDnsConflict": "Conflits de politique DNS privée",
   "kirz_aggregateReportHosts": "Hosts retirés",
   "kirz_aggregateReportFailedSources": "Sources en échec",
   "kirz_aggregateReportMissingSources": "Sources vides ou manquantes",

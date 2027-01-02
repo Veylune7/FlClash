@@ -1924,6 +1924,8 @@
   "kirz_aggregateReportBrokenChains": "Удалено узлов с разорванной цепочкой",
   "kirz_aggregateReportSkippedProviders": "Пропущено proxy-providers",
   "kirz_aggregateReportPrivateDns": "Удалён приватный DNS",
+  "kirz_aggregateReportPrivateDnsRetained": "Сохранена политика приватного DNS",
+  "kirz_aggregateReportPrivateDnsConflict": "Конфликты политики приватного DNS",
   "kirz_aggregateReportHosts": "Удалены Hosts",
   "kirz_aggregateReportFailedSources": "Источники с ошибкой",
   "kirz_aggregateReportMissingSources": "Пустые или отсутствующие источники",
