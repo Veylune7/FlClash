@@ -1,19 +1,28 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="FlClash" width="88">
+<img src="assets/images/icon.png" alt="FlClash Fork" width="88">
 
-# FlClash
+# FlClash Fork
 
-A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.
+A personal customized fork (`kirz-098`) of [concord-net/FlClash](https://github.com/concord-net/FlClash) on the v0.9.8 architecture<br>
+Side-by-side Android package · Update isolation & strict signing · Profile tile label · Shizuku keep-alive · 5-tier multiplier badge
 
 **English** · [简体中文](README_zh_CN.md)
 
-[![Release](https://img.shields.io/github/v/release/concord-net/FlClash?style=flat-square&label=release)](https://github.com/concord-net/FlClash/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/concord-net/FlClash/total?style=flat-square&logo=github)](https://github.com/concord-net/FlClash/releases)
-[![License](https://img.shields.io/github/license/concord-net/FlClash?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/FlClash)
+[![Kirz Build Android](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-android.yml/badge.svg?branch=kirz-098)](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-android.yml)
+[![Kirz Build Windows](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-windows.yml/badge.svg?branch=kirz-098)](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-windows.yml)
+[![Kirz Build macOS](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-macos.yml/badge.svg?branch=kirz-098)](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-macos.yml)
+[![Upstream](https://img.shields.io/badge/Upstream-concord--net%2FFlClash-1f6feb?style=flat-square)](https://github.com/concord-net/FlClash)
+[![Branch](https://img.shields.io/badge/Branch-kirz--098-238636?style=flat-square)](https://github.com/Veylune7/FlClash/tree/kirz-098)
+[![License](https://img.shields.io/github/license/Veylune7/FlClash?style=flat-square)](LICENSE)
 
-[Website](https://concord-net.github.io/FlClash) · [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source)
+[Changes from Upstream](#changes-from-upstream) · [Download & Install](#download--install) · [Usage & Automation](#usage--automation) · [Upstream Sync](#upstream-sync) · [License](#license)
+
+<sub>
+  Upstream docs: <a href="https://github.com/concord-net/FlClash/blob/main/README.md">English</a> ·
+  <a href="https://github.com/concord-net/FlClash/blob/main/README_zh_CN.md">简体中文</a> ·
+  <a href="KIRZ_FORK_NOTES.md">Full technical notes & roadmap (KIRZ_FORK_NOTES.md)</a>
+</sub>
 
 </div>
 
@@ -24,148 +33,107 @@ A multi-platform proxy client based on the Concord core. Simple to use, open sou
   </picture>
 </p>
 
-## Features
+## Overview
 
-- **One app for Android, Windows, macOS and Linux**, with x64 and ARM64 builds on the desktop.
-- **Concord core** with rule routing, proxy groups, latency tests, system proxy and TUN mode.
-- **Profiles** from a subscription link or a file, with a built-in editor, override scripts, and custom rules,
-  proxies and proxy groups. A custom profile does not support `extended-matching`, nor `requires-resolve` on a `SCRIPT`
-  rule: importing a file with either tells you which rule it is. A profile used as it is keeps both.
-- **Live views** of connections, requests, DNS queries and logs.
-- **Material You design with Apple-style interaction**: dynamic color, light and dark themes, continuous corners,
-  sheets that snap between heights, and layouts that adapt from phones to desktops, built on the
-  [prism_ui](https://github.com/chen08209/prism_ui) component library.
-- **Backup and restore** through WebDAV or a local file.
-- **Platform touches**: a Quick Settings tile, per-app proxy and Android TV support on Android; a tray menu and
-  global hotkeys on the desktop.
-- **Open source and ad-free**, licensed under GPL-3.0.
+This repository (`Veylune7/FlClash`, branch `kirz-098`) is a personal fork cleanly re-based onto upstream **[concord-net/FlClash](https://github.com/concord-net/FlClash)** `v0.9.8-pre.1+2` (commit `7fe521a`). The legacy 0.9.7 fork stays on branch `kirz` as a fallback. CI builds cover **Android (`arm64-v8a`)**, **Windows (`x64`)**, and **macOS (`arm64` + `amd64`)**.
 
-## Download
-
-Get the latest build from [GitHub Releases](https://github.com/concord-net/FlClash/releases/latest), or open the
-[website](https://concord-net.github.io/FlClash#download), which picks the right file for your device.
-
-| Platform | Packages | Notes |
+| Item | Upstream FlClash | FlClash Fork (`kirz-098`) |
 | --- | --- | --- |
-| Android | APK for `arm64` (arm64-v8a), `armv7` (armeabi-v7a) and `amd64` (x86_64) | Most phones use `arm64`. Also on the F-Droid repository below. |
-| iPhone and iPad, iOS 15 and later | `.ipa` for `arm64`, not signed | Sign it yourself, see below. |
-| HarmonyOS 5.0.5 and later | `.hap` for `arm64`, not signed | Sign it yourself, see below. |
-| Windows 10 and later | Installer (`.exe`) or portable `.zip`, for x64 and ARM64 | Pick ARM64 on Snapdragon and other ARM laptops. The `.zip` keeps its data in its `portable` folder. |
-| macOS 12 and later | DMG for Apple Silicon and Intel | Also on Homebrew. |
-| Linux | `.deb`, `.rpm` and AppImage, for x64 and ARM64 | See the tray note below. |
+| Android application ID | `com.follow.clash` | `com.follow.clash.fork` (installs side by side) |
+| Android app name | `FlClash` | `FlClash Fork` |
+| Desktop coexistence | — | **Does NOT coexist**: Windows / macOS / Linux overwrite upstream and share its data directory (use the Windows portable `.zip` for isolation) |
+| Update repository | `concord-net/FlClash` | `Veylune7/FlClash` (isolated in Rust `services/host` and Dart) |
+| Default auto update check | Enabled | Disabled (`autoCheckUpdate = false` by default in `services/host`) |
+| CI artifacts | All platforms | Android `arm64-v8a` signed Release APK, Windows `x64` (`.exe` / `.zip`), macOS `arm64` & `amd64` (`.dmg` / `.zip`) |
 
-<p>
-  <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
-  <a href="https://github.com/concord-net/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
-</p>
+## Changes from Upstream
 
-**iPhone and iPad**
+All upstream 0.9.8 capabilities (Concord core, standalone `services/host` daemon, `prism_ui`, WebDAV backup, MCP) are preserved. Fork customizations on `kirz-098` are tracked in phases:
 
-The `.ipa` is not signed, so it does not install as it is. Sign the app and its two extensions with your own
-provisioning profiles, which need the Network Extensions and App Groups capabilities. That takes a paid Apple Developer
-account: Apple [offers no Network Extensions](https://developer.apple.com/support/app-capabilities/) to a free one, so a
-copy signed with a free account cannot connect the VPN. Updates are signed and installed the same way.
+### Ported (Phase 0 + Phase 1, available now)
 
-**HarmonyOS**
+- **Side-by-side Android identity & strict release signing**: Uses `com.follow.clash.fork` and `FlClash Fork`, with providers, permissions, broadcasts, and actions isolated via `${applicationId}`. Gradle enforces a three-layer signing guard (never falls back to debug signing), and CI fails closed if `apksigner` is missing or reports a debug certificate.
+- **Update isolation**: Points `services/host/src/engine/app_update/release.rs` and `lib/common/constant.dart` to `Veylune7/FlClash`, and sets `autoCheckUpdate` default to `false` in `services/host` so the app never prompts for upstream APKs signed by a different key.
+- **Quick Settings tile profile name**: Displays the active profile name on the Android Quick Settings tile via 0.9.8 `TileLook` and `texts.currentProfileName`, falling back to `FlClash Fork` when paused, stopped, empty, or default.
+- **Android Shizuku keep-alive (standard profile)**: On-demand `UserService` (destroyed after each call, isolated from the VPN service) allowlisted to `com.follow.clash.fork(.dev)`, covering `deviceidle` whitelist, `RUN_IN_BACKGROUND`, `RUN_ANY_IN_BACKGROUND`, and `standby-bucket`, plus system / OriginOS background-restriction shortcuts. Available under Tools → Settings → Shizuku Keep-Alive and General → Startup & Background.
+- **5-tier proxy multiplier pill badge**: Parses multiplier tags in node names (`0.1x`, `2X`, `1.5倍`, `倍率:3`, `×2`, `x0.5`), hides `1x` (and values rounding to `1x` such as `0.999x` / `1.004x`) without altering titles, and avoids false positives on `x86`, `x64`, `X1`, `X01`, `X2`, `[1.2]`, `(2.0)`, `[12.25]`, and `2倍速`.
+- **CI workflows for 0.9.8**: Updated cache workspaces (`plugins/bridge/rust`, `services/{host,door,cli,tunnel}`), `concord/tool/fetch_ca_bundle.sh`, `CARGO_FLCLASH_SKIP_CORE`, macOS `FlClashHost.app` + `Helpers/flc` verification, and rewritten upstream-sync guards.
 
-The `.hap` is not signed, so it does not install as it is. Sign it with your own certificate and a profile for
-`com.follow.clash`, both from AppGallery Connect. If you cannot get a profile for that name,
-[build it under your own](.agents/commands.md#harmonyos). Sign updates with the same certificate and profile.
+### Planned Full Port (Phase 2 – Phase 4, not yet on `kirz-098`)
 
-**Homebrew**
+> [!NOTE]
+> The remaining features from the legacy 0.9.7 `kirz` branch are scheduled for full porting in subsequent phases and are **not yet included** in `kirz-098`:
 
-```bash
-brew tap chen08209/tap
-brew install --cask flclash
-```
+- **Phase 2 (planned)**: Proxy long-press inspection sheets (Config Info / IP Purity / Connectivity Check) and Connection Detail IP Info sheet.
+- **Phase 3 (planned)**: Standalone Speed Test page and rebasing `patches/concord/0001-probe-speed-test.patch` onto the 0.9.8 Concord submodule (the patch file is kept unapplied in the repository for now).
+- **Phase 4 (planned)**: Script lock in Rust `services/host` + `customProxyConfigs` preservation, multi-subscription aggregate profiles, single-node intake & landing chain, G1 standard routing template generator, and G3 custom profile YAML export.
 
-**macOS first launch**
+> See **[KIRZ_FORK_NOTES.md](KIRZ_FORK_NOTES.md)** for full implementation details, audit fixes, and phase tracking.
 
-The app is not notarized, so macOS refuses to open it the first time. After dragging it to Applications, run
-`xattr -dr com.apple.quarantine /Applications/FlClash*.app`, or choose Open Anyway under System Settings > Privacy &
-Security. Later updates install from inside the app.
+## Download & Install
 
-**Linux tray icon**
+Until tagged releases are published on **[Veylune7/FlClash Releases](https://github.com/Veylune7/FlClash/releases)**, download builds from GitHub Actions artifacts (requires a GitHub login):
 
-The tray icon is a StatusNotifierItem. KDE Plasma, XFCE and most panels show it as is; GNOME needs the
-AppIndicator and KStatusNotifierItem Support extension.
+| Platform | Target / Format | Signing | Workflow | Artifacts (with `.sha256`) |
+| --- | --- | --- | --- | --- |
+| **Android** | `arm64-v8a` APK | Fixed Release key (strict guard) | [Kirz Build Android arm64 APK](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-android.yml) | `FlClash-Fork-v<ver>-<sha>-android-arm64-v8a.apk` |
+| **Windows** | `x64` (`amd64`) Setup + Portable | Unsigned | [Kirz Build Windows x64](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-windows.yml) | `FlClash-Fork-v<ver>-<sha>-windows-amd64-setup.exe`<br>`FlClash-Fork-v<ver>-<sha>-windows-amd64-portable.zip` |
+| **macOS** | Apple Silicon (`arm64`) & Intel (`amd64`) | Unsigned / unnotarized | [Kirz Build macOS (arm64 + amd64)](https://github.com/Veylune7/FlClash/actions/workflows/kirz-build-macos.yml) | `FlClash-Fork-v<ver>-<sha>-macos-<arch>.dmg`<br>`FlClash-Fork-v<ver>-<sha>-macos-<arch>.zip` |
 
-**Unattended desktop**
+### Platform & Coexistence Notes
 
-FlClash starts the core only after the disclaimer is accepted. Where nobody can click it, such as a container, set
-`FLCLASH_ACCEPT_DISCLAIMER=1` in the app's environment to accept it on first launch.
+- **Android**: Installs alongside upstream FlClash (`com.follow.clash`) with separate data storage. Deep links (`clash://`, `clashmeta://`, `flclash://`) remain enabled; choose your preferred handler in system Default Apps if multiple clients are installed.
+- **Desktop (Windows / macOS / Linux) — Does NOT Coexist with Upstream**:
+  - Desktop builds keep upstream's application ID, service names, and data directory in this phase, so installing will **overwrite upstream FlClash and share its data directory**.
+  - **Windows**: Use the **portable `.zip`** (stores data in its own `portable` folder) to isolate from upstream. Dismiss SmartScreen via **More info → Run anyway** on first unsigned launch.
+  - **macOS**: Back up your existing data directory before switching. Pick `arm64` for Apple Silicon or `amd64` for Intel. Because the build is unsigned/unnotarized, after copying to `/Applications` run:
+    ```bash
+    xattr -cr /Applications/FlClash.app
+    ```
+    or allow it in **System Settings → Privacy & Security**.
+  - **Linux**: Back up your data directory before switching. For Linux packages or other architectures, see **[Upstream Releases](https://github.com/concord-net/FlClash/releases/latest)**.
 
-## Usage
+<details>
+<summary><strong>Build from source (0.9.8 toolchain)</strong></summary>
 
-**Import a profile from a link.** Opening a link in this form imports the subscription into FlClash. The `clashmeta://`
-and `flclash://` schemes work the same way.
-
-```text
-clash://install-config?url=<URL-encoded subscription link>
-```
-
-**Install a module from a link.** Opening a link in this form adds a MITM module to FlClash once you confirm it. All
-three schemes work, and so does `install-override`, the form Stash uses.
-
-```text
-flclash://install-module?url=<URL-encoded module address>
-```
-
-**Automate on Android.** Tasker, MacroDroid and similar apps can start, stop or toggle the proxy by starting an
-activity with one of these actions:
-
-```text
-com.follow.clash.action.START
-com.follow.clash.action.STOP
-com.follow.clash.action.TOGGLE
-```
-
-From a computer, the same works over adb:
+Pinned CI toolchain: [Flutter](https://docs.flutter.dev/get-started/install) `3.50.3`, [Rust](https://rustup.rs/) `1.100.0`, Android NDK `r28c` (plus NASM/LLVM/Inno Setup 6 on Windows; Xcode and Node.js on macOS). Do **not** run `tool/apply_concord_patches.sh` in Phase 0+1.
 
 ```bash
-adb shell am start -a com.follow.clash.action.TOGGLE
-```
-
-**Ask an AI assistant.** An assistant on the same or another device can look into FlClash and control it over MCP; on an
-iPhone and on HarmonyOS it can do less. See [Use FlClash From An AI Assistant](MCP.md).
-
-## Build from source
-
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (release builds use 3.50.3),
-[Rust](https://rustup.rs/) installed through rustup, and [CMake](https://cmake.org/download/) for the core's C libraries.
-Each platform builds on its own host, except Android, which builds anywhere.
-
-```bash
-git clone --recursive https://github.com/concord-net/FlClash.git
+git clone --recursive -b kirz-098 https://github.com/Veylune7/FlClash.git
 cd FlClash
+bash concord/tool/fetch_ca_bundle.sh
 flutter pub get
-dart run tool/package.dart android   # or windows, macos, linux
+dart tool/package.dart android --arch arm64 --env stable
+dart tool/package.dart windows --env stable
+dart tool/package.dart macos --arch arm64 --env stable
 ```
 
-Packages land in `dist/`. The Rust core and libraries are compiled as part of the Flutter build.
+</details>
 
-| Platform | Also needed |
-| --- | --- |
-| Android | Android SDK with the NDK, and libclang (from Xcode or LLVM). Add `--arch arm64` to build a single ABI. |
-| Windows | Visual Studio's C++ build tools, [LLVM](https://releases.llvm.org/), NASM on x64 or Ninja on Arm64, and [Inno Setup](https://jrsoftware.org/isinfo.php) 6 for the installer. |
-| macOS | Xcode and Node.js. The script installs `appdmg` through npm. |
-| Linux | Debian or Ubuntu with `build-essential` and `libclang-dev`. The script installs the other build packages with apt and downloads `appimagetool`. |
+## Usage & Automation
 
-Run `dart run tool/package.dart --help` for the remaining options, such as `--targets` to build only some package formats or `--dry-run` to list the files a run would write.
+- **Import links** (`clash://`, `clashmeta://`, `flclash://`):
+  ```text
+  clash://install-config?url=<URL-encoded subscription link>
+  flclash://install-module?url=<URL-encoded module address>
+  ```
+- **Android automation actions** (Tasker / MacroDroid / adb — scoped to `com.follow.clash.fork` so they never collide with upstream):
+  ```text
+  com.follow.clash.fork.action.START
+  com.follow.clash.fork.action.STOP
+  com.follow.clash.fork.action.TOGGLE
+  com.follow.clash.fork.action.RESUME
+  ```
+  Example over adb:
+  ```bash
+  adb shell am start -a com.follow.clash.fork.action.TOGGLE
+  ```
+- **AI assistant (MCP)**: Inherited from upstream; see [MCP.md](MCP.md).
 
-## Support
+## Upstream Sync
 
-Starring the repository is the easiest way to support the project. Questions and announcements go to the
-[Telegram channel](https://t.me/FlClash); bugs and feature requests go to
-[GitHub Issues](https://github.com/concord-net/FlClash/issues).
-
-<a href="https://star-history.com/#concord-net/FlClash&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=concord-net/FlClash&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=concord-net/FlClash&type=Date" width="640">
-  </picture>
-</a>
+[`.github/workflows/kirz-sync-upstream.yml`](.github/workflows/kirz-sync-upstream.yml) runs weekly (Mondays 01:17 UTC) and on manual dispatch to perform a standard 3-way merge from `concord-net/FlClash@main` into `kirz-098`, followed by post-merge invariant guards (Android identity, signing guard, Shizuku declarations, `services/host` update isolation, tile label, multiplier badge, and patch hygiene).
 
 ## License
 
-FlClash is released under the [GPL-3.0 license](LICENSE).
+Derived from **[concord-net/FlClash](https://github.com/concord-net/FlClash)** and released under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. Please report fork-specific issues to **[Veylune7/FlClash Issues](https://github.com/Veylune7/FlClash/issues)** rather than upstream.
