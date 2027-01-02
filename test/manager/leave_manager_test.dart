@@ -135,7 +135,8 @@ void main() {
       'tag': 'v99.0.0',
       'notes': null,
     };
-    unawaited(desk.container.read(updateActionProvider.notifier).checkUpdate());
+    final updates = desk.container.read(updateActionProvider.notifier);
+    unawaited(updates.checkUpdate(user: true));
     await tester.pumpAndSettle();
     desk.shown.value = false;
     expect(await desk.endedAfter(_halfMinute * 3), 0);

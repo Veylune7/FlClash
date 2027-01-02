@@ -64,6 +64,7 @@ Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   Locale? locale,
   bool remote = false,
+  bool autoCheckUpdate = false,
 }) async {
   final container = ProviderContainer(
     overrides: [updateActionProvider.overrideWith(_AndroidUpdateAction.new)],
@@ -72,6 +73,11 @@ Future<ProviderContainer> pumpApp(
   globalState.container = container;
   // Auto-disposed without a listener, which would drop the edits.
   container.listen(appSettingProvider, (_, _) {}, fireImmediately: true);
+  if (autoCheckUpdate) {
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(autoCheckUpdate: true));
+  }
   container
       .read(viewSizeProvider.notifier)
       .update((_) => const Size(1200, 800));
@@ -135,7 +141,7 @@ void main() {
   hostWidgets('renders the grouped notes carried by the release', (
     tester,
   ) async {
-    final container = await pumpApp(tester);
+    final container = await pumpApp(tester, autoCheckUpdate: true);
     _find(_bodyWith(_payload));
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
@@ -150,7 +156,11 @@ void main() {
   });
 
   hostWidgets('localizes the group titles but not the entries', (tester) async {
-    final container = await pumpApp(tester, locale: const Locale('zh', 'CN'));
+    final container = await pumpApp(
+      tester,
+      locale: const Locale('zh', 'CN'),
+      autoCheckUpdate: true,
+    );
     _find(_bodyWith(_payload));
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
@@ -167,7 +177,7 @@ void main() {
   hostWidgets('falls back to the bullets of a release without a payload', (
     tester,
   ) async {
-    final container = await pumpApp(tester);
+    final container = await pumpApp(tester, autoCheckUpdate: true);
     _find(_bulletsOnly);
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
@@ -181,7 +191,7 @@ void main() {
   hostWidgets('stops reminding when an automatic check is dismissed', (
     tester,
   ) async {
-    final container = await pumpApp(tester);
+    final container = await pumpApp(tester, autoCheckUpdate: true);
     _find(_bodyWith(_payload));
     final shown = checkUpdate(container);
     await tester.pumpAndSettle();
@@ -199,6 +209,7 @@ void main() {
       tester,
       locale: const Locale('zh', 'CN'),
       remote: true,
+      autoCheckUpdate: true,
     );
     widgetStore.run.showUpdate({'installable': false});
     _find(_bulletsOnly);
@@ -218,7 +229,7 @@ void main() {
     hostWidgets('serves checks that overlap with one request and one prompt', (
       tester,
     ) async {
-      final container = await pumpApp(tester);
+      final container = await pumpApp(tester, autoCheckUpdate: true);
       final gate = Completer<void>();
       _find(_bulletsOnly, gate: gate.future);
 
@@ -260,9 +271,7 @@ void main() {
 
     hostWidgets('asks nothing when automatic checks are off', (tester) async {
       final container = await pumpApp(tester);
-      container
-          .read(appSettingProvider.notifier)
-          .update((state) => state.copyWith(autoCheckUpdate: false));
+      expect(container.read(appSettingProvider).autoCheckUpdate, isFalse);
       _find(_bulletsOnly);
 
       expect(await checkUpdate(container), UpdateCheckOutcome.settled);
@@ -293,7 +302,7 @@ void main() {
     }
 
     hostWidgets('tells a person that the build is current', (tester) async {
-      final container = await pumpApp(tester);
+      final container = await pumpApp(tester, autoCheckUpdate: true);
       widgetStore.run.answers['app_update.check'] = (_) => {'found': 'nothing'};
 
       final shown = checkUpdate(container, user: true);
@@ -308,7 +317,7 @@ void main() {
     });
 
     hostWidgets('tells of a failure only a person who asked', (tester) async {
-      final container = await pumpApp(tester);
+      final container = await pumpApp(tester, autoCheckUpdate: true);
       var gate = Completer<void>();
       widgetStore.run.answers['app_update.check'] = (_) async {
         await gate.future;
