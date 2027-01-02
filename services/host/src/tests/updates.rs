@@ -991,23 +991,14 @@ async fn a_check_reads_each_row_when_its_turn_comes() {
     assert_eq!(items(&reports), expected);
 }
 
-/// More scripts and more subscriptions than are updated at once.
+/// More modules and more subscriptions than are updated at once.
 fn many() -> (Json, i64) {
     let mut rows = everything();
     let last = 3 + AT_ONCE as i64;
-    for id in 3..=last {
-        let script = json!({
-            "id": id, "label": id.to_string(), "url": url(&format!("script{id}")),
-            "last_update_time": 1,
-        });
-        rows["scripts"].as_array_mut().unwrap().push(script);
-    }
-    for id in 3..=last {
-        rows["clash_providers"].as_array_mut().unwrap().push(json!({
-            "id": id, "kind": "rule", "label": id.to_string(),
-            "url": url(&format!("rules{id}")),
-            "behavior": "classical", "format": "yaml",
-        }));
+    for id in 2..=last {
+        let mut row = module(id as usize, 1, None);
+        row["url"] = url(&format!("module{id}")).into();
+        rows["mitm_modules"].as_array_mut().unwrap().push(row);
     }
     for id in 5..=last {
         let mut row = profile(&url(&format!("config{id}")));
@@ -1023,7 +1014,7 @@ async fn what_is_saved_while_an_update_of_all_waits_is_kept() {
         let (rows, last) = many();
         let (of, body, method): (fn(i64) -> Item, _, _) = match is_profile {
             true => (Item::Profile, "config", "profiles.update"),
-            false => (Item::RuleSet, "rules", "rule_sets.update"),
+            false => (Item::Module, "module", "modules.update"),
         };
         let app = Arc::new(App::new(&rows));
         let (seen, first) = (app.clone(), Once::new());
@@ -1062,16 +1053,14 @@ async fn what_is_saved_while_an_update_of_all_waits_is_kept() {
 /// After each turn of the state that the update takes until it asks for something.
 #[tokio::test]
 async fn what_is_saved_as_an_update_of_all_starts_is_kept() {
-    for (item, id, method, body, table) in [
-        (Item::Profile(3), 3, "profiles.update", "config3", "profiles"),
-        (
-            Item::RuleSet(2),
-            2,
-            "rule_sets.update",
-            "rules2",
-            "clash_providers",
-        ),
+    for (item, id, method, body) in [
+        (Item::Profile(3), 3, "profiles.update", "config3"),
+        (Item::Module(1), 1, "modules.update", PLAIN),
     ] {
+        let table = match item {
+            Item::Profile(_) => "profiles",
+            _ => "mitm_modules",
+        };
         let mut only = everything()[table].take();
         only.as_array_mut().unwrap().retain(|row| row["id"] == id);
         let rows = json!({table: only});
@@ -1153,12 +1142,14 @@ async fn what_is_saved_while_an_update_waits_for_a_config_is_kept() {
 
 #[tokio::test]
 async fn what_is_saved_as_a_check_finds_it_due_is_kept() {
-    let rows = json!({"scripts": everything()["scripts"]});
+    let mut second = module(2, 1, None);
+    second["url"] = url(PLAIN).into();
+    let rows = json!({"mitm_modules": [everything()["mitm_modules"][0], second]});
     let app = Arc::new(App::new(&rows));
     let site = Site::of(&app, Some(serving(|_| ()).0));
     fs::create_dir_all(app.home.path().join("temp")).unwrap();
     fs::write(app.home.path().join("temp/mine"), "mine").unwrap();
-    let asked_for = Mark::start(&app.state, Item::Script(2)).await.unwrap();
+    let asked_for = Mark::start(&app.state, Item::Module(2)).await.unwrap();
     let updates = Updates::new(site);
     let report = |_, _| ();
     let mut checking = updates.check(Due::All, &report).boxed();
@@ -1168,7 +1159,7 @@ async fn what_is_saved_as_a_check_finds_it_due_is_kept() {
         if turn != "what there is" {
             command(
                 &app,
-                "scripts.update",
+                "modules.update",
                 json!({"id": 1, "file": "temp/mine"}),
             );
         }
@@ -1176,7 +1167,7 @@ async fn what_is_saved_as_a_check_finds_it_due_is_kept() {
         app.rows(&PROFILES).await;
     }
     checking.await.unwrap();
-    assert_eq!(held(&app, Item::Script(1)).as_deref(), Some("mine"));
+    assert_eq!(held(&app, Item::Module(1)).as_deref(), Some("mine"));
     let download = asked_for.download;
     let is_left = app
         .state
@@ -1617,12 +1608,14 @@ async fn everything_but_the_subscriptions_updates_at_once() {
 async fn what_is_being_updated_is_left_out_of_what_updates_by_itself() {
     let (app, site, asked) = seeded(|_, _| ());
     let updates = Updates::new(site);
-    let mark = Mark::start(&app.state, Item::Script(1)).await.unwrap();
+    let mark = Mark::start(&app.state, Item::RuleSet(1)).await.unwrap();
     updates.update_all(&|_, _| ()).await.unwrap();
     updates.check(Due::All, &|_, _| ()).await.unwrap();
+    assert!(!asked.lock().unwrap().contains(&"rules1".to_owned()));
     assert!(!asked.lock().unwrap().contains(&"script1".to_owned()));
     drop(mark);
     updates.update_all(&|_, _| ()).await.unwrap();
+    assert!(asked.lock().unwrap().contains(&"rules1".to_owned()));
     assert!(!asked.lock().unwrap().contains(&"script1".to_owned()));
 }
 
