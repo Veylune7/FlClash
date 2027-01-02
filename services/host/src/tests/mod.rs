@@ -1,3 +1,4 @@
+mod aggregates;
 mod backup;
 pub(crate) mod commands;
 mod dart;

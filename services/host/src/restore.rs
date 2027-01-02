@@ -7,6 +7,7 @@ use rusqlite::{params, params_from_iter, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
+use crate::aggregates::{self, BackupRecipes};
 use crate::backup::CONFIG;
 use crate::database::{read_backup, FILE};
 use crate::files::{self, Changes};
@@ -25,6 +26,8 @@ use crate::{Error, Result};
 pub(crate) struct Restore {
     pub from: String,
     pub source: Source,
+    #[serde(default)]
+    pub compatible: bool,
     /// The settings these rows were among, which no longer have them.
     #[serde(skip)]
     pub settings: Option<Pending>,
@@ -50,14 +53,37 @@ pub(crate) struct Restored {
 
 pub(crate) fn run(state: &mut State, restore: Restore) -> Result<Restored> {
     let staging = files::staged(&state.database.home.files, &restore.from)?;
-    let replaces = matches!(restore.source, Source::Archive { .. });
-    let (snapshot, config) = match restore.source {
-        Source::Archive { all } => read_archive(&state.database.conn, &staging, all)?,
-        Source::Rows(rows) => (Some(Snapshot::from_json(&rows)?), None),
+    let is_archive = matches!(restore.source, Source::Archive { .. });
+    let compatible = is_archive && restore.compatible;
+    let replaces = is_archive && !compatible;
+    let (snapshot, config, incoming_aggregates) = match restore.source {
+        Source::Archive { all } => {
+            let (snapshot, config) = read_archive(&state.database.conn, &staging, all)?;
+            let recipes = aggregates::read_backup_recipes(&staging)?;
+            (snapshot, config, recipes)
+        }
+        Source::Rows(rows) => (
+            Some(Snapshot::from_json(&rows)?),
+            None,
+            BackupRecipes::default(),
+        ),
     };
     let put_in = |tx: &Connection, files: &mut Changes| match &snapshot {
-        Some(snapshot) => change(tx, files, &staging, snapshot, replaces),
-        None => Ok(()),
+        Some(snapshot) => change(
+            tx,
+            files,
+            &staging,
+            snapshot,
+            replaces,
+            compatible,
+            &incoming_aggregates,
+        ),
+        None => {
+            if !incoming_aggregates.specs.is_empty() || incoming_aggregates.notice.is_some() {
+                aggregates::restore_recipes(tx, &incoming_aggregates, replaces)?;
+            }
+            Ok(())
+        }
     };
     let port_reset = match config {
         Some(config) => state.restore(config, put_in)?,
@@ -117,17 +143,34 @@ fn change(
     staging: &Path,
     snapshot: &Snapshot,
     replaces: bool,
+    compatible: bool,
+    incoming_aggregates: &BackupRecipes,
 ) -> Result<()> {
+    let protected_aggregates = if compatible {
+        aggregates::existing_ids(tx)?
+    } else {
+        BTreeSet::new()
+    };
+    let skip_files: BTreeSet<String> = protected_aggregates
+        .iter()
+        .map(|id| files::profile_entries(*id)[0].clone())
+        .collect();
     let before = files::rule_set_names(tx)?;
-    files.restore(tx, staging, snapshot)?;
-    write(tx, snapshot, replaces)?;
+    files.restore(tx, staging, snapshot, &skip_files)?;
+    write(tx, snapshot, replaces, &protected_aggregates)?;
+    aggregates::restore_recipes(tx, incoming_aggregates, replaces)?;
     for name in before.difference(&files::rule_set_names(tx)?) {
         files.drop_rule_set(name);
     }
     Ok(())
 }
 
-fn write(tx: &Connection, snapshot: &Snapshot, replaces: bool) -> Result<()> {
+fn write(
+    tx: &Connection,
+    snapshot: &Snapshot,
+    replaces: bool,
+    protected_aggregates: &BTreeSet<i64>,
+) -> Result<()> {
     // Backups taken while foreign keys were off may carry orphaned rows.
     tx.pragma_update(None, "defer_foreign_keys", true)?;
     let tables = STORED.iter().map(|stored| stored.table);
@@ -142,9 +185,21 @@ fn write(tx: &Connection, snapshot: &Snapshot, replaces: bool) -> Result<()> {
         let Some(rows) = snapshot.of(table) else {
             continue;
         };
-        put(tx, table, &reordered(table, rows, replaces))?;
+        let rows = if table.name == schema::PROFILES.name && !protected_aggregates.is_empty() {
+            let id_pos = position(table, "id");
+            rows.iter()
+                .filter(|row| match row[id_pos] {
+                    Value::Integer(id) => !protected_aggregates.contains(&id),
+                    _ => true,
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        } else {
+            rows.to_vec()
+        };
+        put(tx, table, &reordered(table, &rows, replaces))?;
         if is_keyed(table) && !replaces {
-            move_behind(tx, table, rows)?;
+            move_behind(tx, table, &rows)?;
         }
     }
     delete_orphans(tx)

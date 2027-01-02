@@ -11259,6 +11259,356 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Queries third-party IP quality services with the target IP'**
   String get kirz_ipInfoPurityNotice;
+  /// No description provided for @kirz_aggregateInvalidSourceBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate "{aggregate}" lost source subscription(s): {sources}'**
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources);
+  /// No description provided for @kirz_aggregateMigrationBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy aggregate recipes need attention; tap for details'**
+  String get kirz_aggregateMigrationBanner;
+  /// No description provided for @kirz_aggregateMigrationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate migration notice'**
+  String get kirz_aggregateMigrationTitle;
+  /// No description provided for @kirz_aggregateMigrationFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to parse legacy aggregate_profiles.json: {error}'**
+  String kirz_aggregateMigrationFailedBody(Object error);
+  /// No description provided for @kirz_aggregateMigrationUnsupportedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported legacy aggregate recipe version: {version}'**
+  String kirz_aggregateMigrationUnsupportedBody(Object version);
+  /// No description provided for @kirz_aggregateMigrationInlineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy inline single nodes are no longer stored in aggregates ({nodes}). Recreate them using native Landings.'**
+  String kirz_aggregateMigrationInlineBody(Object nodes);
+  /// No description provided for @kirz_aggregateMigrationInlineOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'These legacy aggregate profiles only had inline nodes and were not migrated ({profiles}). Recreate them using native Landings.'**
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles);
+  /// No description provided for @kirz_aggregateTagEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag cannot be empty'**
+  String get kirz_aggregateTagEmpty;
+  /// No description provided for @kirz_aggregateTagTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag must be 16 characters or fewer'**
+  String get kirz_aggregateTagTooLong;
+  /// No description provided for @kirz_aggregateTagWhitespace.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag cannot contain spaces or line breaks'**
+  String get kirz_aggregateTagWhitespace;
+  /// No description provided for @kirz_aggregateTagDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate tag'**
+  String get kirz_aggregateTagDuplicate;
+  /// No description provided for @kirz_aggregateTagDomain.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag should not look like a domain or URL'**
+  String get kirz_aggregateTagDomain;
+  /// No description provided for @kirz_aggregateTagAd.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag should not contain ad or info keywords'**
+  String get kirz_aggregateTagAd;
+  /// No description provided for @kirz_aggregateTagRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag should not contain region names or codes'**
+  String get kirz_aggregateTagRegion;
+  /// No description provided for @kirz_aggregateTagMultiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag should not look like a rate multiplier'**
+  String get kirz_aggregateTagMultiplier;
+  /// No description provided for @kirz_aggregateSourcesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one source subscription'**
+  String get kirz_aggregateSourcesEmpty;
+  /// No description provided for @kirz_aggregateSourceSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'An aggregate profile cannot reference itself'**
+  String get kirz_aggregateSourceSelf;
+  /// No description provided for @kirz_aggregateSourceDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate source subscription'**
+  String get kirz_aggregateSourceDuplicate;
+  /// No description provided for @kirz_aggregateSourceCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom profiles cannot be used as aggregate sources'**
+  String get kirz_aggregateSourceCustom;
+  /// No description provided for @kirz_aggregateSourceNested.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate profiles cannot be nested'**
+  String get kirz_aggregateSourceNested;
+  /// No description provided for @kirz_aggregateSourceCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Source reference cycle detected'**
+  String get kirz_aggregateSourceCycle;
+  /// No description provided for @kirz_aggregateErrorAllFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'All nodes ({count}) were filtered out by the ad/info filter'**
+  String kirz_aggregateErrorAllFiltered(Object count);
+  /// No description provided for @kirz_aggregateErrorNoProxies.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable proxy nodes were found in the selected sources'**
+  String get kirz_aggregateErrorNoProxies;
+  /// No description provided for @kirz_aggregateErrorDialerLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialer-proxy cycle detected: {nodes}'**
+  String kirz_aggregateErrorDialerLoop(Object nodes);
+  /// No description provided for @kirz_aggregateNameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate profile name cannot be empty'**
+  String get kirz_aggregateNameEmpty;
+  /// No description provided for @kirz_aggregateRebuildFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate "{name}" rebuild failed (previous config kept): {error}'**
+  String kirz_aggregateRebuildFailed(Object name, Object error);
+  /// No description provided for @kirz_aggregateSyncPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate "{name}" synced with errors: {error}'**
+  String kirz_aggregateSyncPartial(Object name, Object error);
+  /// No description provided for @kirz_aggregateSyncDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate "{name}" synced ({count} nodes)'**
+  String kirz_aggregateSyncDone(Object name, Object count);
+  /// No description provided for @kirz_aggregateAddMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate profile'**
+  String get kirz_aggregateAddMenu;
+  /// No description provided for @kirz_aggregateNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New aggregate profile'**
+  String get kirz_aggregateNewTitle;
+  /// No description provided for @kirz_aggregateEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit aggregate profile'**
+  String get kirz_aggregateEditTitle;
+  /// No description provided for @kirz_aggregateDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate'**
+  String get kirz_aggregateDefaultName;
+  /// No description provided for @kirz_aggregateCardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate · {sources} sources · {nodes} nodes'**
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes);
+  /// No description provided for @kirz_aggregateCardSubtitleInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate · {sources} sources · {invalid} missing'**
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid);
+  /// No description provided for @kirz_aggregateEnablePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Add source prefix'**
+  String get kirz_aggregateEnablePrefix;
+  /// No description provided for @kirz_aggregateEnablePrefixDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefix nodes as <tag> <name> to keep region rules and avoid duplicates.'**
+  String get kirz_aggregateEnablePrefixDesc;
+  /// No description provided for @kirz_aggregateExcludeAdNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter ad/info nodes'**
+  String get kirz_aggregateExcludeAdNodes;
+  /// No description provided for @kirz_aggregateExcludeAdNodesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude traffic, expiry, and website info nodes; the filtered count is shown in the report.'**
+  String get kirz_aggregateExcludeAdNodesDesc;
+  /// No description provided for @kirz_aggregateTagChangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggling prefixes or changing tags automatically remaps dialer-proxy references on save.'**
+  String get kirz_aggregateTagChangeHint;
+  /// No description provided for @kirz_aggregateSelectedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected sources'**
+  String get kirz_aggregateSelectedSources;
+  /// No description provided for @kirz_aggregateAvailableSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Available subscriptions'**
+  String get kirz_aggregateAvailableSources;
+  /// No description provided for @kirz_aggregateNoAvailableSources.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription profiles available to aggregate'**
+  String get kirz_aggregateNoAvailableSources;
+  /// No description provided for @kirz_aggregateTagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get kirz_aggregateTagHint;
+  /// No description provided for @kirz_aggregateMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get kirz_aggregateMoveUp;
+  /// No description provided for @kirz_aggregateMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get kirz_aggregateMoveDown;
+  /// No description provided for @kirz_aggregateRemoveSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove source'**
+  String get kirz_aggregateRemoveSource;
+  /// No description provided for @kirz_aggregateSourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Source missing'**
+  String get kirz_aggregateSourceMissing;
+  /// No description provided for @kirz_aggregateInvalidSourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing source subscriptions'**
+  String get kirz_aggregateInvalidSourcesTitle;
+  /// No description provided for @kirz_aggregateInvalidSourcesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed because the source no longer exists: {sources}. Review sources and save.'**
+  String kirz_aggregateInvalidSourcesDesc(Object sources);
+  /// No description provided for @kirz_aggregateInlineMigrationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy inline nodes require migration'**
+  String get kirz_aggregateInlineMigrationTitle;
+  /// No description provided for @kirz_aggregateInlineMigrationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Inline nodes are no longer stored in aggregates ({nodes}). Configure them using native Landings.'**
+  String kirz_aggregateInlineMigrationDesc(Object nodes);
+  /// No description provided for @kirz_aggregateOpenLandings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Landings'**
+  String get kirz_aggregateOpenLandings;
+  /// No description provided for @kirz_aggregateDismissNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get kirz_aggregateDismissNotice;
+  /// No description provided for @kirz_aggregateSyncAndRebuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync sources & rebuild'**
+  String get kirz_aggregateSyncAndRebuild;
+  /// No description provided for @kirz_aggregateReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge report'**
+  String get kirz_aggregateReportTitle;
+  /// No description provided for @kirz_aggregateReportTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged nodes'**
+  String get kirz_aggregateReportTotal;
+  /// No description provided for @kirz_aggregateReportFilteredAds.
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered ad/info nodes'**
+  String get kirz_aggregateReportFilteredAds;
+  /// No description provided for @kirz_aggregateReportRemappedDialers.
+  ///
+  /// In en, this message translates to:
+  /// **'Remapped dialer references'**
+  String get kirz_aggregateReportRemappedDialers;
+  /// No description provided for @kirz_aggregateReportBrokenChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropped broken-chain nodes'**
+  String get kirz_aggregateReportBrokenChains;
+  /// No description provided for @kirz_aggregateReportSkippedProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped proxy-providers'**
+  String get kirz_aggregateReportSkippedProviders;
+  /// No description provided for @kirz_aggregateReportPrivateDns.
+  ///
+  /// In en, this message translates to:
+  /// **'Private DNS stripped'**
+  String get kirz_aggregateReportPrivateDns;
+  /// No description provided for @kirz_aggregateReportHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts stripped'**
+  String get kirz_aggregateReportHosts;
+  /// No description provided for @kirz_aggregateReportFailedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed sources'**
+  String get kirz_aggregateReportFailedSources;
+  /// No description provided for @kirz_aggregateReportMissingSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty or missing sources'**
+  String get kirz_aggregateReportMissingSources;
+  /// No description provided for @kirz_aggregateReportLastError.
+  ///
+  /// In en, this message translates to:
+  /// **'Last error'**
+  String get kirz_aggregateReportLastError;
+  /// No description provided for @kirz_aggregateDeleteSourceConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete "{source}"? These aggregate profiles depend on it and will mark it as missing: {aggregates}'**
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates);
+  /// No description provided for @kirz_aggregateDeleteSourceAndProviderConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete "{source}"? It is used by custom profile providers and these aggregate profiles (which will mark it as missing): {aggregates}'**
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates);
+  /// No description provided for @kirz_aggregateRestoreCompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Compatible restore'**
+  String get kirz_aggregateRestoreCompatible;
+  /// No description provided for @kirz_aggregateRestoreCompatibleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep existing local aggregate profiles and add missing ones from the backup; turn off to override local recipes with the backup.'**
+  String get kirz_aggregateRestoreCompatibleDesc;
+  /// No description provided for @kirz_aggregateRestoreCompatibleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the backup in compatible mode? Existing local aggregate profiles and their files are kept, and missing recipes from the backup are merged in.'**
+  String get kirz_aggregateRestoreCompatibleConfirm;
 }
 
 class _AppLocalizationsDelegate

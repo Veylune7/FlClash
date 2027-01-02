@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value as Json;
 use serde_json::{json, Map};
 
@@ -16,7 +16,7 @@ use crate::snapshot::{extend_type, stored};
 use crate::state::State;
 use crate::Result;
 
-const CURRENT: &str = "/currentProfileId";
+pub(crate) const CURRENT: &str = "/currentProfileId";
 
 /// A new one as `Profile.normal` in `lib/models/profile.dart` has it.
 pub(crate) fn fresh(kind: &str, url: &str, label: Option<&str>) -> Map<String, Json> {
@@ -114,13 +114,27 @@ pub(crate) fn delete(state: &mut State, Delete { id }: Delete) -> Result<()> {
         edits = edits.set(CURRENT, others.find(|other| *other != id));
     }
     state.write_with(edits, |tx, files| {
+        let label = profile_label(tx, id)?;
         for entry in profile_entries(id) {
             files.drop(&entry);
         }
         files.drop(&format!("{PROVIDERS}/{id}"));
-        record::delete(tx, &PROFILES, id)
+        record::delete(tx, &PROFILES, id)?;
+        crate::aggregates::on_profile_deleted(tx, id, &label)
     })?;
     Ok(())
+}
+
+fn profile_label(tx: &Connection, id: i64) -> Result<String> {
+    let found: Option<(Option<String>, String)> = tx
+        .query_row("SELECT label, url FROM profiles WHERE id = ?", [id], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .optional()?;
+    Ok(match found {
+        Some((label, url)) => shown(id, label.as_deref().unwrap_or_default(), &url),
+        None => String::new(),
+    })
 }
 
 /// What the user reads, and what a config names it by as a provider.

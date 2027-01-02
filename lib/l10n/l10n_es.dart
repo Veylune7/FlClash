@@ -6614,4 +6614,246 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get kirz_ipInfoPurityNotice =>
       'Consulta servicios externos de calidad de IP con la IP de destino';
+
+  @override
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources) {
+    return 'El perfil agregado "$aggregate" perdió la(s) suscripción(es) fuente: $sources';
+  }
+
+  @override
+  String get kirz_aggregateMigrationBanner => 'Las recetas agregadas heredadas requieren atención; toca para ver detalles';
+
+  @override
+  String get kirz_aggregateMigrationTitle => 'Aviso de migración agregada';
+
+  @override
+  String kirz_aggregateMigrationFailedBody(Object error) {
+    return 'No se pudo analizar el antiguo aggregate_profiles.json: $error';
+  }
+
+  @override
+  String kirz_aggregateMigrationUnsupportedBody(Object version) {
+    return 'Versión de receta agregada heredada no compatible: $version';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineBody(Object nodes) {
+    return 'Los nodos individuales integrados ya no se guardan en agregados ($nodes). Recréalos con Landings nativo.';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles) {
+    return 'Estos perfiles agregados heredados solo tenían nodos integrados y no se migraron ($profiles). Usa Landings nativo.';
+  }
+
+  @override
+  String get kirz_aggregateTagEmpty => 'La etiqueta no puede estar vacía';
+
+  @override
+  String get kirz_aggregateTagTooLong => 'La etiqueta debe tener 16 caracteres o menos';
+
+  @override
+  String get kirz_aggregateTagWhitespace => 'La etiqueta no puede contener espacios ni saltos de línea';
+
+  @override
+  String get kirz_aggregateTagDuplicate => 'Etiqueta duplicada';
+
+  @override
+  String get kirz_aggregateTagDomain => 'La etiqueta no debe parecer un dominio ni una URL';
+
+  @override
+  String get kirz_aggregateTagAd => 'La etiqueta no debe contener palabras clave de anuncios o información';
+
+  @override
+  String get kirz_aggregateTagRegion => 'La etiqueta no debe contener nombres ni códigos de región';
+
+  @override
+  String get kirz_aggregateTagMultiplier => 'La etiqueta no debe parecer un multiplicador';
+
+  @override
+  String get kirz_aggregateSourcesEmpty => 'Selecciona al menos una suscripción fuente';
+
+  @override
+  String get kirz_aggregateSourceSelf => 'Un perfil agregado no puede referenciarse a sí mismo';
+
+  @override
+  String get kirz_aggregateSourceDuplicate => 'Suscripción fuente duplicada';
+
+  @override
+  String get kirz_aggregateSourceCustom => 'Los perfiles personalizados no pueden usarse como fuentes agregadas';
+
+  @override
+  String get kirz_aggregateSourceNested => 'Los perfiles agregados no pueden anidarse';
+
+  @override
+  String get kirz_aggregateSourceCycle => 'Se detectó un ciclo de referencia de fuentes';
+
+  @override
+  String kirz_aggregateErrorAllFiltered(Object count) {
+    return 'Todos los nodos ($count) fueron filtrados por el filtro de anuncios/info';
+  }
+
+  @override
+  String get kirz_aggregateErrorNoProxies => 'No se encontraron nodos proxy utilizables en las fuentes seleccionadas';
+
+  @override
+  String kirz_aggregateErrorDialerLoop(Object nodes) {
+    return 'Se detectó un ciclo en dialer-proxy: $nodes';
+  }
+
+  @override
+  String get kirz_aggregateNameEmpty => 'El nombre del perfil agregado no puede estar vacío';
+
+  @override
+  String kirz_aggregateRebuildFailed(Object name, Object error) {
+    return 'Falló la recompilación de "$name" (se conservó la config anterior): $error';
+  }
+
+  @override
+  String kirz_aggregateSyncPartial(Object name, Object error) {
+    return '"$name" se sincronizó con errores: $error';
+  }
+
+  @override
+  String kirz_aggregateSyncDone(Object name, Object count) {
+    return '"$name" sincronizado ($count nodos)';
+  }
+
+  @override
+  String get kirz_aggregateAddMenu => 'Perfil agregado';
+
+  @override
+  String get kirz_aggregateNewTitle => 'Nuevo perfil agregado';
+
+  @override
+  String get kirz_aggregateEditTitle => 'Editar perfil agregado';
+
+  @override
+  String get kirz_aggregateDefaultName => 'Agregado';
+
+  @override
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes) {
+    return 'Agregado · $sources fuentes · $nodes nodos';
+  }
+
+  @override
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid) {
+    return 'Agregado · $sources fuentes · $invalid faltantes';
+  }
+
+  @override
+  String get kirz_aggregateEnablePrefix => 'Añadir prefijo de fuente';
+
+  @override
+  String get kirz_aggregateEnablePrefixDesc => 'Prefija los nodos como <etiqueta> <nombre> para conservar reglas de región y evitar duplicados.';
+
+  @override
+  String get kirz_aggregateExcludeAdNodes => 'Filtrar nodos de anuncios/info';
+
+  @override
+  String get kirz_aggregateExcludeAdNodesDesc => 'Excluye nodos de tráfico, caducidad y sitio web; el total filtrado se muestra en el informe.';
+
+  @override
+  String get kirz_aggregateTagChangeHint => 'Al cambiar prefijos o etiquetas se reasignan automáticamente las referencias dialer-proxy al guardar.';
+
+  @override
+  String get kirz_aggregateSelectedSources => 'Fuentes seleccionadas';
+
+  @override
+  String get kirz_aggregateAvailableSources => 'Suscripciones disponibles';
+
+  @override
+  String get kirz_aggregateNoAvailableSources => 'No hay suscripciones disponibles para agregar';
+
+  @override
+  String get kirz_aggregateTagHint => 'Etiqueta';
+
+  @override
+  String get kirz_aggregateMoveUp => 'Subir';
+
+  @override
+  String get kirz_aggregateMoveDown => 'Bajar';
+
+  @override
+  String get kirz_aggregateRemoveSource => 'Quitar fuente';
+
+  @override
+  String get kirz_aggregateSourceMissing => 'Fuente faltante';
+
+  @override
+  String get kirz_aggregateInvalidSourcesTitle => 'Suscripciones fuente faltantes';
+
+  @override
+  String kirz_aggregateInvalidSourcesDesc(Object sources) {
+    return 'Quitadas porque ya no existen: $sources. Revisa las fuentes y guarda.';
+  }
+
+  @override
+  String get kirz_aggregateInlineMigrationTitle => 'Los nodos integrados heredados requieren migración';
+
+  @override
+  String kirz_aggregateInlineMigrationDesc(Object nodes) {
+    return 'Los nodos integrados ya no se guardan en agregados ($nodes). Configúralos con Landings nativo.';
+  }
+
+  @override
+  String get kirz_aggregateOpenLandings => 'Abrir Landings';
+
+  @override
+  String get kirz_aggregateDismissNotice => 'Entendido';
+
+  @override
+  String get kirz_aggregateSyncAndRebuild => 'Sincronizar fuentes y recompilar';
+
+  @override
+  String get kirz_aggregateReportTitle => 'Informe de combinación';
+
+  @override
+  String get kirz_aggregateReportTotal => 'Nodos combinados';
+
+  @override
+  String get kirz_aggregateReportFilteredAds => 'Nodos de anuncios/info filtrados';
+
+  @override
+  String get kirz_aggregateReportRemappedDialers => 'Referencias dialer reasignadas';
+
+  @override
+  String get kirz_aggregateReportBrokenChains => 'Nodos con cadena rota omitidos';
+
+  @override
+  String get kirz_aggregateReportSkippedProviders => 'proxy-providers omitidos';
+
+  @override
+  String get kirz_aggregateReportPrivateDns => 'DNS privado eliminado';
+
+  @override
+  String get kirz_aggregateReportHosts => 'Hosts eliminados';
+
+  @override
+  String get kirz_aggregateReportFailedSources => 'Fuentes con error';
+
+  @override
+  String get kirz_aggregateReportMissingSources => 'Fuentes vacías o faltantes';
+
+  @override
+  String get kirz_aggregateReportLastError => 'Último error';
+
+  @override
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates) {
+    return '¿Eliminar "$source"? Estos perfiles agregados dependen de ella y la marcarán como faltante: $aggregates';
+  }
+
+  @override
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates) {
+    return '¿Eliminar "$source"? Lo usan proveedores de perfil personalizado y estos perfiles agregados (se marcará como faltante): $aggregates';
+  }
+
+  @override
+  String get kirz_aggregateRestoreCompatible => 'Restauración compatible';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleDesc => 'Mantiene los perfiles agregados locales y añade los que falten de la copia; desactívalo para sobrescribirlos.';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleConfirm => '¿Restaurar la copia en modo compatible? Los perfiles agregados locales y sus archivos se conservan y se combinan los faltantes.';
 }

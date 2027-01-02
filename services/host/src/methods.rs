@@ -17,8 +17,8 @@ use crate::settings::edits::Edits;
 use crate::state::State;
 use crate::usage::Usage;
 use crate::{
-    custom_import, deletion, groups, icons, modules, profiles, proxies, proxy_providers, queries,
-    record, remembered, rule_sets, rules, scripts, Result,
+    aggregates, custom_import, deletion, groups, icons, modules, profiles, proxies,
+    proxy_providers, queries, record, remembered, rule_sets, rules, scripts, Result,
 };
 
 pub(crate) type Run<T> =
@@ -62,6 +62,11 @@ macro_rules! methods {
 }
 
 methods! {
+    "aggregates.cleanup_orphans" => write(aggregates::cleanup_orphans),
+    "aggregates.delete" => write(aggregates::delete),
+    "aggregates.list" => query(aggregates::list),
+    "aggregates.put" => write_with_files(aggregates::put),
+    "aggregates.save" => command(aggregates::save),
     "dialers.list" => query(queries::dials),
     "dialers.set" => write(proxies::dial),
     "groups.count" => query(queries::group_count),

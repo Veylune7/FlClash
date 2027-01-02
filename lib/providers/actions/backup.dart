@@ -17,11 +17,16 @@ class BackupAction extends _$BackupAction {
     }
   }
 
-  Future<void> restore(RestoreOption option, {required String file}) async {
+  Future<void> restore(
+    RestoreOption option, {
+    required String file,
+    bool compatible = false,
+  }) async {
     await host.flushSettings();
     final restored = await host.client.restoreBackup(
       file: file,
       all: option == RestoreOption.all,
+      compatible: compatible,
     );
     await _settle(restored);
   }
@@ -30,6 +35,7 @@ class BackupAction extends _$BackupAction {
     String name,
     RestoreOption option, {
     required bool Function() isCancelled,
+    bool compatible = false,
   }) async {
     await host.flushSettings();
     if (isCancelled()) {
@@ -41,6 +47,7 @@ class BackupAction extends _$BackupAction {
     final restored = await host.client.downloadBackup(
       name: name,
       all: option == RestoreOption.all,
+      compatible: compatible,
     );
     await _settle(restored);
   }

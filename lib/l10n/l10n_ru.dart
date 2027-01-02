@@ -6540,4 +6540,246 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get kirz_ipInfoPurityNotice =>
       'Запрашивает сторонние сервисы качества IP с целевым IP';
+
+  @override
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources) {
+    return 'Агрегированный профиль «$aggregate» потерял исходные подписки: $sources';
+  }
+
+  @override
+  String get kirz_aggregateMigrationBanner => 'Устаревшие рецепты агрегации требуют внимания; нажмите для подробностей';
+
+  @override
+  String get kirz_aggregateMigrationTitle => 'Уведомление о миграции агрегации';
+
+  @override
+  String kirz_aggregateMigrationFailedBody(Object error) {
+    return 'Не удалось разобрать старый aggregate_profiles.json: $error';
+  }
+
+  @override
+  String kirz_aggregateMigrationUnsupportedBody(Object version) {
+    return 'Неподдерживаемая версия старого рецепта агрегации: $version';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineBody(Object nodes) {
+    return 'Встроенные одиночные узлы больше не хранятся в агрегатах ($nodes). Создайте их через встроенные Landings.';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles) {
+    return 'Эти старые агрегированные профили содержали только встроенные узлы и не были перенесены ($profiles). Используйте встроенные Landings.';
+  }
+
+  @override
+  String get kirz_aggregateTagEmpty => 'Тег не может быть пустым';
+
+  @override
+  String get kirz_aggregateTagTooLong => 'Тег должен содержать не более 16 символов';
+
+  @override
+  String get kirz_aggregateTagWhitespace => 'Тег не может содержать пробелы или переводы строк';
+
+  @override
+  String get kirz_aggregateTagDuplicate => 'Повторяющийся тег';
+
+  @override
+  String get kirz_aggregateTagDomain => 'Тег не должен быть похож на домен или URL';
+
+  @override
+  String get kirz_aggregateTagAd => 'Тег не должен содержать рекламные или служебные слова';
+
+  @override
+  String get kirz_aggregateTagRegion => 'Тег не должен содержать названия или коды регионов';
+
+  @override
+  String get kirz_aggregateTagMultiplier => 'Тег не должен быть похож на множитель';
+
+  @override
+  String get kirz_aggregateSourcesEmpty => 'Выберите хотя бы одну исходную подписку';
+
+  @override
+  String get kirz_aggregateSourceSelf => 'Агрегированный профиль не может ссылаться на себя';
+
+  @override
+  String get kirz_aggregateSourceDuplicate => 'Повторяющаяся исходная подписка';
+
+  @override
+  String get kirz_aggregateSourceCustom => 'Пользовательские профили нельзя использовать как источники агрегации';
+
+  @override
+  String get kirz_aggregateSourceNested => 'Вложенные агрегированные профили не поддерживаются';
+
+  @override
+  String get kirz_aggregateSourceCycle => 'Обнаружен цикл ссылок между источниками';
+
+  @override
+  String kirz_aggregateErrorAllFiltered(Object count) {
+    return 'Все узлы ($count) были отфильтрованы фильтром рекламы и инфо';
+  }
+
+  @override
+  String get kirz_aggregateErrorNoProxies => 'В выбранных источниках не найдено доступных прокси-узлов';
+
+  @override
+  String kirz_aggregateErrorDialerLoop(Object nodes) {
+    return 'Обнаружен цикл dialer-proxy: $nodes';
+  }
+
+  @override
+  String get kirz_aggregateNameEmpty => 'Имя агрегированного профиля не может быть пустым';
+
+  @override
+  String kirz_aggregateRebuildFailed(Object name, Object error) {
+    return 'Ошибка пересборки «$name» (прежняя конфигурация сохранена): $error';
+  }
+
+  @override
+  String kirz_aggregateSyncPartial(Object name, Object error) {
+    return 'Синхронизация «$name» завершена с ошибками: $error';
+  }
+
+  @override
+  String kirz_aggregateSyncDone(Object name, Object count) {
+    return '«$name» синхронизирован ($count узлов)';
+  }
+
+  @override
+  String get kirz_aggregateAddMenu => 'Агрегированный профиль';
+
+  @override
+  String get kirz_aggregateNewTitle => 'Новый агрегированный профиль';
+
+  @override
+  String get kirz_aggregateEditTitle => 'Редактировать агрегированный профиль';
+
+  @override
+  String get kirz_aggregateDefaultName => 'Агрегат';
+
+  @override
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes) {
+    return 'Агрегат · источников: $sources · узлов: $nodes';
+  }
+
+  @override
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid) {
+    return 'Агрегат · источников: $sources · недоступно: $invalid';
+  }
+
+  @override
+  String get kirz_aggregateEnablePrefix => 'Добавлять префикс источника';
+
+  @override
+  String get kirz_aggregateEnablePrefixDesc => 'Добавляет префикс «<тег> <имя>», сохраняя региональные правила и исключая дубликаты.';
+
+  @override
+  String get kirz_aggregateExcludeAdNodes => 'Фильтровать рекламные/инфо узлы';
+
+  @override
+  String get kirz_aggregateExcludeAdNodesDesc => 'Исключает узлы с трафиком, сроком и сайтом; количество отображается в отчёте.';
+
+  @override
+  String get kirz_aggregateTagChangeHint => 'При сохранении переключение префиксов или смена тегов автоматически переназначает ссылки dialer-proxy.';
+
+  @override
+  String get kirz_aggregateSelectedSources => 'Выбранные источники';
+
+  @override
+  String get kirz_aggregateAvailableSources => 'Доступные подписки';
+
+  @override
+  String get kirz_aggregateNoAvailableSources => 'Нет подписок, доступных для агрегации';
+
+  @override
+  String get kirz_aggregateTagHint => 'Тег';
+
+  @override
+  String get kirz_aggregateMoveUp => 'Вверх';
+
+  @override
+  String get kirz_aggregateMoveDown => 'Вниз';
+
+  @override
+  String get kirz_aggregateRemoveSource => 'Удалить источник';
+
+  @override
+  String get kirz_aggregateSourceMissing => 'Источник отсутствует';
+
+  @override
+  String get kirz_aggregateInvalidSourcesTitle => 'Отсутствующие исходные подписки';
+
+  @override
+  String kirz_aggregateInvalidSourcesDesc(Object sources) {
+    return 'Удалены, так как больше не существуют: $sources. Проверьте источники и сохраните.';
+  }
+
+  @override
+  String get kirz_aggregateInlineMigrationTitle => 'Устаревшие встроенные узлы требуют переноса';
+
+  @override
+  String kirz_aggregateInlineMigrationDesc(Object nodes) {
+    return 'Встроенные узлы больше не хранятся в агрегатах ($nodes). Настройте их через встроенные Landings.';
+  }
+
+  @override
+  String get kirz_aggregateOpenLandings => 'Открыть Landings';
+
+  @override
+  String get kirz_aggregateDismissNotice => 'Понятно';
+
+  @override
+  String get kirz_aggregateSyncAndRebuild => 'Синхронизировать и пересобрать';
+
+  @override
+  String get kirz_aggregateReportTitle => 'Отчёт о слиянии';
+
+  @override
+  String get kirz_aggregateReportTotal => 'Объединено узлов';
+
+  @override
+  String get kirz_aggregateReportFilteredAds => 'Отфильтровано рекламных/инфо узлов';
+
+  @override
+  String get kirz_aggregateReportRemappedDialers => 'Переназначено ссылок dialer';
+
+  @override
+  String get kirz_aggregateReportBrokenChains => 'Удалено узлов с разорванной цепочкой';
+
+  @override
+  String get kirz_aggregateReportSkippedProviders => 'Пропущено proxy-providers';
+
+  @override
+  String get kirz_aggregateReportPrivateDns => 'Удалён приватный DNS';
+
+  @override
+  String get kirz_aggregateReportHosts => 'Удалены Hosts';
+
+  @override
+  String get kirz_aggregateReportFailedSources => 'Источники с ошибкой';
+
+  @override
+  String get kirz_aggregateReportMissingSources => 'Пустые или отсутствующие источники';
+
+  @override
+  String get kirz_aggregateReportLastError => 'Последняя ошибка';
+
+  @override
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates) {
+    return 'Удалить «$source»? Эти агрегированные профили зависят от него и отметят его как отсутствующий: $aggregates';
+  }
+
+  @override
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates) {
+    return 'Удалить «$source»? Он используется провайдерами пользовательского профиля и этими агрегированными профилями (будет отмечен как отсутствующий): $aggregates';
+  }
+
+  @override
+  String get kirz_aggregateRestoreCompatible => 'Совместимое восстановление';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleDesc => 'Сохраняет локальные рецепты агрегации и добавляет недостающие из копии; выключите для перезаписи.';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleConfirm => 'Восстановить копию в совместимом режиме? Локальные агрегированные профили и их файлы сохранятся, недостающие рецепты будут добавлены.';
 }

@@ -1,10 +1,14 @@
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/app_glyphs.dart';
+import 'package:fl_clash/views/profiles/aggregate.dart';
 import 'package:fl_clash/views/profiles/edit.dart';
 import 'package:fl_clash/views/views.dart';
+import 'package:fl_clash/widgets/widgets.dart' show BaseNavigator;
 import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 
 class Navigation implements NavigationPort {
   @override
@@ -81,8 +85,16 @@ class Navigation implements NavigationPort {
   }
 
   @override
-  Future<void> editProfile(BuildContext context, Profile profile) =>
-      showEditProfile(context, profile);
+  Future<void> editProfile(BuildContext context, Profile profile) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (container.read(aggregateProfilesProvider).containsKey(profile.id)) {
+      return BaseNavigator.push<void>(
+        context,
+        AggregateProfileView(profileId: profile.id),
+      );
+    }
+    return showEditProfile(context, profile);
+  }
 }
 
 final navigation = Navigation();

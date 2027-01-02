@@ -52,10 +52,24 @@ extension BackupCommands on HostClient {
   Future<RestoredBackup> restoreBackup({
     required String file,
     required bool all,
-  }) => _wait(HostApi.backupUnpack(file: file, all: all));
+    bool compatible = false,
+  }) => _wait(
+    HostApi.backupUnpack(
+      file: file,
+      all: all,
+      compatible: compatible ? true : null,
+    ),
+  );
 
   Future<RestoredBackup> downloadBackup({
     required String name,
     required bool all,
-  }) => _wait(HostApi.backupDownload(name: name, all: all));
+    bool compatible = false,
+  }) => _wait(
+    HostApi.backupDownload(
+      name: name,
+      all: all,
+      compatible: compatible ? true : null,
+    ),
+  );
 }

@@ -134,6 +134,7 @@ async fn restored(modules: &[(Option<&str>, u8, Option<u8>)]) -> Arc<App> {
     let restore = Restore {
         from: "temp/staging".into(),
         source: Source::Archive { all: true },
+        compatible: false,
         settings: None,
     };
     let updates = Updates::new(Site::of(&app, None));
@@ -518,6 +519,7 @@ fn restoring(app: &App) {
         let restore = Restore {
             from: "temp/staging".into(),
             source: Source::Archive { all: true },
+            compatible: false,
             settings: None,
         };
         restore::run(state, restore)
@@ -1213,6 +1215,7 @@ async fn what_got_no_connection_is_tried_once_more_when_a_config_applies() {
     let restore = Restore {
         from: "temp/staging".into(),
         source: Source::Archive { all: true },
+        compatible: false,
         settings: None,
     };
     let stored = app.state.change(|state| restore::run(state, restore));

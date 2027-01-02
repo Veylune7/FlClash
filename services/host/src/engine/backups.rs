@@ -142,6 +142,8 @@ struct List {
 struct Download {
     name: String,
     all: bool,
+    #[serde(default)]
+    compatible: bool,
 }
 
 #[derive(Deserialize)]
@@ -197,7 +199,9 @@ impl Engine {
 
     async fn unpack_backup(self: Arc<Self>, given: Unpack) -> Result<Restored, ApiError> {
         let transfer = Transfer::begin_alone(self).await?;
-        transfer.restore(given.file, given.all).await
+        transfer
+            .restore(given.file, given.all, given.compatible)
+            .await
     }
 
     /// Goes up with each other account and each backup made or deleted. Read it before the account.
@@ -363,11 +367,18 @@ impl Engine {
     }
 
     async fn download_backup(self: Arc<Self>, given: Download) -> Result<Restored, ApiError> {
-        let Download { name, all } = given;
+        let Download {
+            name,
+            all,
+            compatible,
+        } = given;
         let halt = self.begin_shown(|shown| {
             shown.restore = Some(Restoring { is_writing: false });
         })?;
-        let restored = self.clone().fetch_backup(&name, all, &halt).await;
+        let restored = self
+            .clone()
+            .fetch_backup(&name, all, compatible, &halt)
+            .await;
         // The host has one thread: no other transfer begins between these two.
         if !halt.is_asked() {
             self.show_backups(|held| {
@@ -382,6 +393,7 @@ impl Engine {
         self: Arc<Self>,
         name: &str,
         all: bool,
+        compatible: bool,
         halt: &Halt,
     ) -> Result<Restored, ApiError> {
         let begun = async { Ok(Transfer::begin(self.clone()).await) };
@@ -399,7 +411,9 @@ impl Engine {
             restore.for_each(|restore| restore.is_writing = true);
             Ok::<_, ApiError>(())
         })?;
-        transfer.restore(archive.path().to_owned(), all).await
+        transfer
+            .restore(archive.path().to_owned(), all, compatible)
+            .await
     }
 
     async fn delete_backups(self: Arc<Self>, given: Delete) -> Result<Deleted, ApiError> {
@@ -475,10 +489,15 @@ impl Transfer {
             .await
     }
 
-    async fn restore(&self, archive: PathBuf, all: bool) -> Result<Restored, ApiError> {
+    async fn restore(
+        &self,
+        archive: PathBuf,
+        all: bool,
+        compatible: bool,
+    ) -> Result<Restored, ApiError> {
         let home = self.home().to_owned();
         let staging = self.work(move |stop| unpack(&home, &archive, stop)).await?;
-        let restore = staging.restore(all);
+        let restore = staging.restore(all, compatible);
         self.engine.clone().restore(restore, Some(staging)).await
     }
 

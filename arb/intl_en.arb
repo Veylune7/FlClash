@@ -2100,5 +2100,123 @@
   "kirz_proxyYamlCopyTitle": "Copy YAML",
   "kirz_proxyYamlCopyWarning": "The YAML configuration contains server address and credentials. Only copy and share it with people you trust.",
   "kirz_ipInfoTun": "TUN virtual address, not looked up online",
-  "kirz_ipInfoPurityNotice": "Queries third-party IP quality services with the target IP"
+  "kirz_ipInfoPurityNotice": "Queries third-party IP quality services with the target IP",
+  "kirz_aggregateInvalidSourceBanner": "Aggregate \"{aggregate}\" lost source subscription(s): {sources}",
+  "@kirz_aggregateInvalidSourceBanner": {
+    "placeholders": {
+      "aggregate": {},
+      "sources": {}
+    }
+  },
+  "kirz_aggregateMigrationBanner": "Legacy aggregate recipes need attention; tap for details",
+  "kirz_aggregateMigrationTitle": "Aggregate migration notice",
+  "kirz_aggregateMigrationFailedBody": "Failed to parse legacy aggregate_profiles.json: {error}",
+  "kirz_aggregateMigrationUnsupportedBody": "Unsupported legacy aggregate recipe version: {version}",
+  "kirz_aggregateMigrationInlineBody": "Legacy inline single nodes are no longer stored in aggregates ({nodes}). Recreate them using native Landings.",
+  "kirz_aggregateMigrationInlineOnlyBody": "These legacy aggregate profiles only had inline nodes and were not migrated ({profiles}). Recreate them using native Landings.",
+  "kirz_aggregateTagEmpty": "Tag cannot be empty",
+  "kirz_aggregateTagTooLong": "Tag must be 16 characters or fewer",
+  "kirz_aggregateTagWhitespace": "Tag cannot contain spaces or line breaks",
+  "kirz_aggregateTagDuplicate": "Duplicate tag",
+  "kirz_aggregateTagDomain": "Tag should not look like a domain or URL",
+  "kirz_aggregateTagAd": "Tag should not contain ad or info keywords",
+  "kirz_aggregateTagRegion": "Tag should not contain region names or codes",
+  "kirz_aggregateTagMultiplier": "Tag should not look like a rate multiplier",
+  "kirz_aggregateSourcesEmpty": "Select at least one source subscription",
+  "kirz_aggregateSourceSelf": "An aggregate profile cannot reference itself",
+  "kirz_aggregateSourceDuplicate": "Duplicate source subscription",
+  "kirz_aggregateSourceCustom": "Custom profiles cannot be used as aggregate sources",
+  "kirz_aggregateSourceNested": "Aggregate profiles cannot be nested",
+  "kirz_aggregateSourceCycle": "Source reference cycle detected",
+  "kirz_aggregateErrorAllFiltered": "All nodes ({count}) were filtered out by the ad/info filter",
+  "kirz_aggregateErrorNoProxies": "No usable proxy nodes were found in the selected sources",
+  "kirz_aggregateErrorDialerLoop": "Dialer-proxy cycle detected: {nodes}",
+  "kirz_aggregateNameEmpty": "Aggregate profile name cannot be empty",
+  "kirz_aggregateRebuildFailed": "Aggregate \"{name}\" rebuild failed (previous config kept): {error}",
+  "@kirz_aggregateRebuildFailed": {
+    "placeholders": {
+      "name": {},
+      "error": {}
+    }
+  },
+  "kirz_aggregateSyncPartial": "Aggregate \"{name}\" synced with errors: {error}",
+  "@kirz_aggregateSyncPartial": {
+    "placeholders": {
+      "name": {},
+      "error": {}
+    }
+  },
+  "kirz_aggregateSyncDone": "Aggregate \"{name}\" synced ({count} nodes)",
+  "@kirz_aggregateSyncDone": {
+    "placeholders": {
+      "name": {},
+      "count": {}
+    }
+  },
+  "kirz_aggregateAddMenu": "Aggregate profile",
+  "kirz_aggregateNewTitle": "New aggregate profile",
+  "kirz_aggregateEditTitle": "Edit aggregate profile",
+  "kirz_aggregateDefaultName": "Aggregate",
+  "kirz_aggregateCardSubtitle": "Aggregate · {sources} sources · {nodes} nodes",
+  "@kirz_aggregateCardSubtitle": {
+    "placeholders": {
+      "sources": {},
+      "nodes": {}
+    }
+  },
+  "kirz_aggregateCardSubtitleInvalid": "Aggregate · {sources} sources · {invalid} missing",
+  "@kirz_aggregateCardSubtitleInvalid": {
+    "placeholders": {
+      "sources": {},
+      "invalid": {}
+    }
+  },
+  "kirz_aggregateEnablePrefix": "Add source prefix",
+  "kirz_aggregateEnablePrefixDesc": "Prefix nodes as <tag> <name> to keep region rules and avoid duplicates.",
+  "kirz_aggregateExcludeAdNodes": "Filter ad/info nodes",
+  "kirz_aggregateExcludeAdNodesDesc": "Exclude traffic, expiry, and website info nodes; the filtered count is shown in the report.",
+  "kirz_aggregateTagChangeHint": "Toggling prefixes or changing tags automatically remaps dialer-proxy references on save.",
+  "kirz_aggregateSelectedSources": "Selected sources",
+  "kirz_aggregateAvailableSources": "Available subscriptions",
+  "kirz_aggregateNoAvailableSources": "No subscription profiles available to aggregate",
+  "kirz_aggregateTagHint": "Tag",
+  "kirz_aggregateMoveUp": "Move up",
+  "kirz_aggregateMoveDown": "Move down",
+  "kirz_aggregateRemoveSource": "Remove source",
+  "kirz_aggregateSourceMissing": "Source missing",
+  "kirz_aggregateInvalidSourcesTitle": "Missing source subscriptions",
+  "kirz_aggregateInvalidSourcesDesc": "Removed because the source no longer exists: {sources}. Review sources and save.",
+  "kirz_aggregateInlineMigrationTitle": "Legacy inline nodes require migration",
+  "kirz_aggregateInlineMigrationDesc": "Inline nodes are no longer stored in aggregates ({nodes}). Configure them using native Landings.",
+  "kirz_aggregateOpenLandings": "Open Landings",
+  "kirz_aggregateDismissNotice": "Dismiss",
+  "kirz_aggregateSyncAndRebuild": "Sync sources & rebuild",
+  "kirz_aggregateReportTitle": "Merge report",
+  "kirz_aggregateReportTotal": "Merged nodes",
+  "kirz_aggregateReportFilteredAds": "Filtered ad/info nodes",
+  "kirz_aggregateReportRemappedDialers": "Remapped dialer references",
+  "kirz_aggregateReportBrokenChains": "Dropped broken-chain nodes",
+  "kirz_aggregateReportSkippedProviders": "Skipped proxy-providers",
+  "kirz_aggregateReportPrivateDns": "Private DNS stripped",
+  "kirz_aggregateReportHosts": "Hosts stripped",
+  "kirz_aggregateReportFailedSources": "Failed sources",
+  "kirz_aggregateReportMissingSources": "Empty or missing sources",
+  "kirz_aggregateReportLastError": "Last error",
+  "kirz_aggregateDeleteSourceConfirm": "Delete \"{source}\"? These aggregate profiles depend on it and will mark it as missing: {aggregates}",
+  "@kirz_aggregateDeleteSourceConfirm": {
+    "placeholders": {
+      "source": {},
+      "aggregates": {}
+    }
+  },
+  "kirz_aggregateDeleteSourceAndProviderConfirm": "Delete \"{source}\"? It is used by custom profile providers and these aggregate profiles (which will mark it as missing): {aggregates}",
+  "@kirz_aggregateDeleteSourceAndProviderConfirm": {
+    "placeholders": {
+      "source": {},
+      "aggregates": {}
+    }
+  },
+  "kirz_aggregateRestoreCompatible": "Compatible restore",
+  "kirz_aggregateRestoreCompatibleDesc": "Keep existing local aggregate profiles and add missing ones from the backup; turn off to override local recipes with the backup.",
+  "kirz_aggregateRestoreCompatibleConfirm": "Restore the backup in compatible mode? Existing local aggregate profiles and their files are kept, and missing recipes from the backup are merged in."
 }

@@ -36,6 +36,16 @@ pub(crate) fn put(tx: &Connection, Found { key, value }: Found) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn set(tx: &Connection, key: &str, value: &str) -> Result<()> {
+    put(
+        tx,
+        Found {
+            key: key.to_owned(),
+            value: value.to_owned(),
+        },
+    )
+}
+
 /// Takes it out of a backup: it is true of this device alone.
 pub(crate) fn forget(copy: &Connection) -> Result<()> {
     copy.execute_batch("PRAGMA secure_delete = ON; DROP TABLE IF EXISTS remembered")?;

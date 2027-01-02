@@ -7,6 +7,7 @@ import 'package:fl_clash/host/generated/host_api.dart' show HostApi;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/remembered.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/widgets/icon.dart';
@@ -25,6 +26,8 @@ class AppStateManager extends ConsumerStatefulWidget {
 
 class _AppStateManagerState extends ConsumerState<AppStateManager>
     with WidgetsBindingObserver {
+  String? _shownMigrationNotice;
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +77,23 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         _showIgnoredInbounds(next);
       }
     });
+    ref.listenManual(profilesProvider, (prev, next) {
+      if (hasHost) {
+        ref
+            .read(aggregateProfilesProvider.notifier)
+            .onProfilesChanged(prev, next);
+      }
+    });
+    ref.listenManual(aggregateProfilesProvider, (prev, next) {
+      _notifyInvalidAggregateSources(prev, next);
+    });
+    ref.listenManual(
+      rememberedProvider.select(
+        (found) => found[aggregateMigrationRememberedKey],
+      ),
+      (_, raw) => _notifyAggregateMigration(raw),
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -88,6 +108,93 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       level: BannerLevel.warning,
       onTap: () => _editProfile(notice.profileId),
     );
+  }
+
+  void _notifyInvalidAggregateSources(
+    Map<int, AggregateProfileSpec>? prev,
+    Map<int, AggregateProfileSpec> next,
+  ) {
+    if (prev == null) return;
+    final profiles = ref.read(profilesProvider);
+    for (final entry in next.entries) {
+      final beforeIds = {
+        for (final s
+            in prev[entry.key]?.invalidSources ??
+                const <AggregateInvalidSource>[])
+          s.profileId,
+      };
+      final newlyInvalid = [
+        for (final s in entry.value.invalidSources)
+          if (!beforeIds.contains(s.profileId)) s.displayName,
+      ];
+      if (newlyInvalid.isEmpty) continue;
+      final label =
+          profiles.getProfile(entry.key)?.realLabel ?? '${entry.key}';
+      dialogs.showBanner(
+        currentAppLocalizations.kirz_aggregateInvalidSourceBanner(
+          label,
+          newlyInvalid.join(', '),
+        ),
+        level: BannerLevel.warning,
+        onTap: () => _editProfile(entry.key),
+      );
+    }
+  }
+
+  void _notifyAggregateMigration(String? raw) {
+    if (raw == null || raw == _shownMigrationNotice) return;
+    final notice = AggregateMigrationNotice.tryParse(raw);
+    if (notice == null || !notice.hasActionableNotice) return;
+    _shownMigrationNotice = raw;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      dialogs.showBanner(
+        currentAppLocalizations.kirz_aggregateMigrationBanner,
+        level: BannerLevel.warning,
+        onTap: () => unawaited(_showAggregateMigrationAlert(notice)),
+      );
+    });
+  }
+
+  Future<void> _showAggregateMigrationAlert(
+    AggregateMigrationNotice notice,
+  ) async {
+    final l = currentAppLocalizations;
+    final lines = <String>[];
+    if (notice.status == 'parse_error') {
+      lines.add(
+        l.kirz_aggregateMigrationFailedBody(
+          sanitizeAggregateLogError(notice.error),
+        ),
+      );
+    } else if (notice.status == 'unsupported_version') {
+      lines.add(
+        l.kirz_aggregateMigrationUnsupportedBody(
+          notice.unsupportedVersion ?? 0,
+        ),
+      );
+    } else {
+      final dropped = notice.allDroppedInlineNodes;
+      if (dropped.isNotEmpty) {
+        lines.add(l.kirz_aggregateMigrationInlineBody(dropped.join(', ')));
+      }
+      final inlineOnly = [
+        for (final item in notice.unmigrated)
+          if (item.reason == 'inline_only')
+            item.label.isNotEmpty ? item.label : '${item.profileId ?? ''}',
+      ];
+      if (inlineOnly.isNotEmpty) {
+        lines.add(
+          l.kirz_aggregateMigrationInlineOnlyBody(inlineOnly.join(', ')),
+        );
+      }
+    }
+    if (lines.isEmpty) return;
+    await dialogs.showAlert(
+      title: l.kirz_aggregateMigrationTitle,
+      message: TextSpan(text: lines.join('\n\n')),
+    );
+    ref.read(aggregateProfilesProvider.notifier).dismissMigrationNotice();
   }
 
   void _editProfile(int profileId) {

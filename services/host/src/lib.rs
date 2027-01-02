@@ -2,6 +2,7 @@
 
 #[cfg(not(target_os = "android"))]
 pub mod access;
+mod aggregates;
 mod api;
 mod backup;
 mod collected;

@@ -6297,4 +6297,246 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get kirz_ipInfoPurityNotice => '대상 IP로 외부 IP 품질 서비스에 조회합니다';
+
+  @override
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources) {
+    return '통합 프로필 "$aggregate"의 소스 구독이 손실되었습니다: $sources';
+  }
+
+  @override
+  String get kirz_aggregateMigrationBanner => '이전 통합 레시피 확인이 필요합니다. 탭하여 자세히 보기';
+
+  @override
+  String get kirz_aggregateMigrationTitle => '통합 프로필 마이그레이션 안내';
+
+  @override
+  String kirz_aggregateMigrationFailedBody(Object error) {
+    return '이전 aggregate_profiles.json 파싱 실패: $error';
+  }
+
+  @override
+  String kirz_aggregateMigrationUnsupportedBody(Object version) {
+    return '지원되지 않는 이전 통합 레시피 버전: $version';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineBody(Object nodes) {
+    return '이전 인라인 단일 노드는 더 이상 통합 프로필에 저장되지 않습니다($nodes). 기본 Landings로 다시 설정하세요.';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles) {
+    return '다음 이전 통합 프로필은 인라인 노드만 있어 마이그레이션되지 않았습니다($profiles). 기본 Landings를 사용하세요.';
+  }
+
+  @override
+  String get kirz_aggregateTagEmpty => '태그는 비워 둘 수 없습니다';
+
+  @override
+  String get kirz_aggregateTagTooLong => '태그는 16자 이하이어야 합니다';
+
+  @override
+  String get kirz_aggregateTagWhitespace => '태그에는 공백이나 줄바꿈을 포함할 수 없습니다';
+
+  @override
+  String get kirz_aggregateTagDuplicate => '중복된 태그입니다';
+
+  @override
+  String get kirz_aggregateTagDomain => '태그는 도메인이나 URL처럼 보이면 안 됩니다';
+
+  @override
+  String get kirz_aggregateTagAd => '태그에는 광고나 안내 키워드를 포함할 수 없습니다';
+
+  @override
+  String get kirz_aggregateTagRegion => '태그에는 지역 이름이나 코드를 포함할 수 없습니다';
+
+  @override
+  String get kirz_aggregateTagMultiplier => '태그는 배율 표기처럼 보이면 안 됩니다';
+
+  @override
+  String get kirz_aggregateSourcesEmpty => '소스 구독을 하나 이상 선택하세요';
+
+  @override
+  String get kirz_aggregateSourceSelf => '통합 프로필은 자기 자신을 참조할 수 없습니다';
+
+  @override
+  String get kirz_aggregateSourceDuplicate => '중복된 소스 구독입니다';
+
+  @override
+  String get kirz_aggregateSourceCustom => '사용자 지정 프로필은 통합 소스로 사용할 수 없습니다';
+
+  @override
+  String get kirz_aggregateSourceNested => '통합 프로필은 중첩할 수 없습니다';
+
+  @override
+  String get kirz_aggregateSourceCycle => '소스 참조 순환이 감지되었습니다';
+
+  @override
+  String kirz_aggregateErrorAllFiltered(Object count) {
+    return '모든 노드($count개)가 광고/안내 필터에 의해 제외되었습니다';
+  }
+
+  @override
+  String get kirz_aggregateErrorNoProxies => '선택한 소스에서 사용 가능한 프록시 노드를 찾을 수 없습니다';
+
+  @override
+  String kirz_aggregateErrorDialerLoop(Object nodes) {
+    return 'dialer-proxy 순환이 감지되었습니다: $nodes';
+  }
+
+  @override
+  String get kirz_aggregateNameEmpty => '통합 프로필 이름은 비워 둘 수 없습니다';
+
+  @override
+  String kirz_aggregateRebuildFailed(Object name, Object error) {
+    return '통합 프로필 "$name" 다시 병합 실패(기존 설정 유지): $error';
+  }
+
+  @override
+  String kirz_aggregateSyncPartial(Object name, Object error) {
+    return '통합 프로필 "$name" 동기화 중 오류 발생: $error';
+  }
+
+  @override
+  String kirz_aggregateSyncDone(Object name, Object count) {
+    return '통합 프로필 "$name" 동기화 완료 ($count개 노드)';
+  }
+
+  @override
+  String get kirz_aggregateAddMenu => '통합 프로필';
+
+  @override
+  String get kirz_aggregateNewTitle => '새 통합 프로필';
+
+  @override
+  String get kirz_aggregateEditTitle => '통합 프로필 편집';
+
+  @override
+  String get kirz_aggregateDefaultName => '통합 프로필';
+
+  @override
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes) {
+    return '통합 · 소스 $sources개 · 노드 $nodes개';
+  }
+
+  @override
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid) {
+    return '통합 · 소스 $sources개 · 누락 $invalid개';
+  }
+
+  @override
+  String get kirz_aggregateEnablePrefix => '소스 접두사 추가';
+
+  @override
+  String get kirz_aggregateEnablePrefixDesc => '노드 이름 앞에 "<태그> <원본이름>"을 붙여 지역 규칙을 유지하고 중복을 방지합니다.';
+
+  @override
+  String get kirz_aggregateExcludeAdNodes => '광고/안내 노드 필터링';
+
+  @override
+  String get kirz_aggregateExcludeAdNodesDesc => '트래픽, 만료, 웹사이트 안내 노드를 제외하며 필터된 개수는 보고서에 표시됩니다.';
+
+  @override
+  String get kirz_aggregateTagChangeHint => '저장 시 접두사 전환 또는 태그 변경에 맞춰 dialer-proxy 참조가 자동 재매핑됩니다.';
+
+  @override
+  String get kirz_aggregateSelectedSources => '선택된 소스';
+
+  @override
+  String get kirz_aggregateAvailableSources => '사용 가능한 구독';
+
+  @override
+  String get kirz_aggregateNoAvailableSources => '통합할 수 있는 구독 프로필이 없습니다';
+
+  @override
+  String get kirz_aggregateTagHint => '태그';
+
+  @override
+  String get kirz_aggregateMoveUp => '위로 이동';
+
+  @override
+  String get kirz_aggregateMoveDown => '아래로 이동';
+
+  @override
+  String get kirz_aggregateRemoveSource => '소스 제거';
+
+  @override
+  String get kirz_aggregateSourceMissing => '소스 누락';
+
+  @override
+  String get kirz_aggregateInvalidSourcesTitle => '누락된 소스 구독';
+
+  @override
+  String kirz_aggregateInvalidSourcesDesc(Object sources) {
+    return '존재하지 않아 제거되었습니다: $sources. 소스 목록을 확인하고 저장하세요.';
+  }
+
+  @override
+  String get kirz_aggregateInlineMigrationTitle => '이전 인라인 노드를 마이그레이션해야 합니다';
+
+  @override
+  String kirz_aggregateInlineMigrationDesc(Object nodes) {
+    return '경량 통합에서는 더 이상 단일 노드를 내장하지 않습니다($nodes). 기본 Landings로 설정하세요.';
+  }
+
+  @override
+  String get kirz_aggregateOpenLandings => 'Landings 열기';
+
+  @override
+  String get kirz_aggregateDismissNotice => '확인';
+
+  @override
+  String get kirz_aggregateSyncAndRebuild => '소스 동기화 및 다시 병합';
+
+  @override
+  String get kirz_aggregateReportTitle => '병합 보고서';
+
+  @override
+  String get kirz_aggregateReportTotal => '병합된 노드 수';
+
+  @override
+  String get kirz_aggregateReportFilteredAds => '필터된 광고/안내 노드';
+
+  @override
+  String get kirz_aggregateReportRemappedDialers => '재매핑된 dialer 참조';
+
+  @override
+  String get kirz_aggregateReportBrokenChains => '제외된 체인 끊김 노드';
+
+  @override
+  String get kirz_aggregateReportSkippedProviders => '건너뛴 proxy-providers';
+
+  @override
+  String get kirz_aggregateReportPrivateDns => '제거된 사설 DNS';
+
+  @override
+  String get kirz_aggregateReportHosts => '제거된 Hosts';
+
+  @override
+  String get kirz_aggregateReportFailedSources => '읽기 실패한 소스';
+
+  @override
+  String get kirz_aggregateReportMissingSources => '비어 있거나 누락된 소스';
+
+  @override
+  String get kirz_aggregateReportLastError => '최근 오류';
+
+  @override
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates) {
+    return '"$source"을(를) 삭제할까요? 다음 통합 프로필이 이 소스에 의존하며 누락으로 표시됩니다: $aggregates';
+  }
+
+  @override
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates) {
+    return '"$source"을(를) 삭제할까요? 사용자 지정 프로필 제공자와 다음 통합 프로필에서 사용 중이며 누락으로 표시됩니다: $aggregates';
+  }
+
+  @override
+  String get kirz_aggregateRestoreCompatible => '호환 복원(로컬 통합 유지)';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleDesc => '기존 로컬 통합 레시피를 유지하고 백업에 없는 항목만 추가합니다. 끄면 백업으로 덮어씁니다.';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleConfirm => '호환 모드로 백업을 복원할까요? 기존 로컬 통합 프로필과 파일은 유지되며 백업의 누락된 레시피만 병합됩니다.';
 }

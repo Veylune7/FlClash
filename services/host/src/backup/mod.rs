@@ -34,6 +34,8 @@ const MAX_BYTES: u64 = 512 << 20;
 pub(crate) struct Unpack {
     pub file: PathBuf,
     pub all: bool,
+    #[serde(default)]
+    pub compatible: bool,
 }
 
 /// A free name in `temp/`. What is made there goes with this.
@@ -53,11 +55,12 @@ impl Scratch {
         self.0.keep()
     }
 
-    pub fn restore(&self, all: bool) -> Restore {
+    pub fn restore(&self, all: bool, compatible: bool) -> Restore {
         let name = self.0.file_name().unwrap_or_default().to_string_lossy();
         Restore {
             from: format!("{TEMP}/{name}"),
             source: Source::Archive { all },
+            compatible,
             settings: None,
         }
     }

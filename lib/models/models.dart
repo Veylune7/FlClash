@@ -1,3 +1,4 @@
+export 'aggregate_profile.dart';
 export 'app.dart';
 export 'capabilities.dart';
 export 'changelog.dart';

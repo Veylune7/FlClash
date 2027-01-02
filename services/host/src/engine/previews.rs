@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use concord_config::ProfileOutbound;
 use concord_proto::ApiError;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::Value as Json;
 
@@ -25,7 +25,17 @@ use crate::updates::Now;
 
 type Answer<T> = Result<T, ApiError>;
 
+#[derive(Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct CheckedAggregate {
+    file: String,
+    script: Option<i64>,
+}
+
 commands! {
+    "run.check_aggregate": CheckedAggregate => () = |engine, checked| async move {
+        check_aggregate(&engine.sources, checked).await
+    };
     "run.dial_targets": Profile => ProfilePreview = |engine, of| async move {
         dial_targets(&*engine.sources, of).await
     };
@@ -136,6 +146,19 @@ pub(crate) async fn check(sources: &Sources, setup: Setup, entry: Option<&str>) 
     let (said, checked) = made.await?;
     said.iter().for_each(|line| (sources.log)(line));
     checked.map_err(of_config)
+}
+
+async fn check_aggregate(sources: &Sources, given: CheckedAggregate) -> Answer<()> {
+    let CheckedAggregate { file, script } = given;
+    crate::files::staged(&sources.host().home, &file)?;
+    let setup = sources
+        .state()
+        .run(move |state| {
+            let settings = state.settings();
+            Ok(Setup::for_file(&state.database.conn, settings, script)?)
+        })
+        .await?;
+    check(sources, setup, Some(&file)).await
 }
 
 /// What the profile has before anything is patched into it.

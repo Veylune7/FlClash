@@ -6127,4 +6127,246 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get kirz_ipInfoPurityNotice => '点击后会使用目标 IP 向第三方质量服务发起评分查询';
+
+  @override
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources) {
+    return '聚合配置「$aggregate」的源订阅已失效：$sources';
+  }
+
+  @override
+  String get kirz_aggregateMigrationBanner => '旧版聚合配方迁移需要处理，点击查看详情';
+
+  @override
+  String get kirz_aggregateMigrationTitle => '聚合配方迁移提示';
+
+  @override
+  String kirz_aggregateMigrationFailedBody(Object error) {
+    return '解析旧版 aggregate_profiles.json 失败：$error';
+  }
+
+  @override
+  String kirz_aggregateMigrationUnsupportedBody(Object version) {
+    return '不支持的旧版聚合配方版本：$version';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineBody(Object nodes) {
+    return '旧版内置单节点不再写入聚合配置（$nodes），请改用上游原生 Landings 配置。';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles) {
+    return '以下旧版聚合配置仅包含内置单节点，未自动迁移（$profiles），请改用上游原生 Landings。';
+  }
+
+  @override
+  String get kirz_aggregateTagEmpty => '短标签不能为空';
+
+  @override
+  String get kirz_aggregateTagTooLong => '短标签不能超过 16 个字符';
+
+  @override
+  String get kirz_aggregateTagWhitespace => '短标签不能包含空格或换行';
+
+  @override
+  String get kirz_aggregateTagDuplicate => '短标签重复';
+
+  @override
+  String get kirz_aggregateTagDomain => '短标签不应包含域名或网址';
+
+  @override
+  String get kirz_aggregateTagAd => '短标签不应包含广告或信息关键词';
+
+  @override
+  String get kirz_aggregateTagRegion => '短标签不应包含地区名或地区代码';
+
+  @override
+  String get kirz_aggregateTagMultiplier => '短标签不应包含倍率字样';
+
+  @override
+  String get kirz_aggregateSourcesEmpty => '请至少选择一个源订阅';
+
+  @override
+  String get kirz_aggregateSourceSelf => '聚合配置不能引用自己';
+
+  @override
+  String get kirz_aggregateSourceDuplicate => '不能重复选择同一个源订阅';
+
+  @override
+  String get kirz_aggregateSourceCustom => '自定义配置不能作为聚合源';
+
+  @override
+  String get kirz_aggregateSourceNested => '不支持聚合配置套聚合配置';
+
+  @override
+  String get kirz_aggregateSourceCycle => '检测到源引用环路';
+
+  @override
+  String kirz_aggregateErrorAllFiltered(Object count) {
+    return '所有节点（$count 个）均被广告/信息过滤排除';
+  }
+
+  @override
+  String get kirz_aggregateErrorNoProxies => '所选源订阅中未找到可用节点';
+
+  @override
+  String kirz_aggregateErrorDialerLoop(Object nodes) {
+    return '检测到 dialer-proxy 链式环路：$nodes';
+  }
+
+  @override
+  String get kirz_aggregateNameEmpty => '聚合配置名称不能为空';
+
+  @override
+  String kirz_aggregateRebuildFailed(Object name, Object error) {
+    return '聚合配置「$name」重合并失败（已保留旧配置）：$error';
+  }
+
+  @override
+  String kirz_aggregateSyncPartial(Object name, Object error) {
+    return '聚合配置「$name」部分源同步失败：$error';
+  }
+
+  @override
+  String kirz_aggregateSyncDone(Object name, Object count) {
+    return '聚合配置「$name」已同步（$count 个节点）';
+  }
+
+  @override
+  String get kirz_aggregateAddMenu => '聚合配置';
+
+  @override
+  String get kirz_aggregateNewTitle => '新建聚合配置';
+
+  @override
+  String get kirz_aggregateEditTitle => '编辑聚合配置';
+
+  @override
+  String get kirz_aggregateDefaultName => '聚合配置';
+
+  @override
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes) {
+    return '聚合 · $sources 个源 · $nodes 个节点';
+  }
+
+  @override
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid) {
+    return '聚合 · $sources 个源 · $invalid 个失效';
+  }
+
+  @override
+  String get kirz_aggregateEnablePrefix => '添加源前缀';
+
+  @override
+  String get kirz_aggregateEnablePrefixDesc => '节点名前加「<短标签> <原名>」，保留地区正则并避免重名。';
+
+  @override
+  String get kirz_aggregateExcludeAdNodes => '过滤广告/信息节点';
+
+  @override
+  String get kirz_aggregateExcludeAdNodesDesc => '过滤流量、到期、官网等提示节点，过滤数量会在合并报告中显示。';
+
+  @override
+  String get kirz_aggregateTagChangeHint => '保存时切换前缀开关或修改短标签会自动重映射 dialer-proxy 引用。';
+
+  @override
+  String get kirz_aggregateSelectedSources => '已选源订阅';
+
+  @override
+  String get kirz_aggregateAvailableSources => '可选源订阅';
+
+  @override
+  String get kirz_aggregateNoAvailableSources => '暂无可用于聚合的订阅配置';
+
+  @override
+  String get kirz_aggregateTagHint => '短标签';
+
+  @override
+  String get kirz_aggregateMoveUp => '上移';
+
+  @override
+  String get kirz_aggregateMoveDown => '下移';
+
+  @override
+  String get kirz_aggregateRemoveSource => '移除源';
+
+  @override
+  String get kirz_aggregateSourceMissing => '源已失效';
+
+  @override
+  String get kirz_aggregateInvalidSourcesTitle => '失效的源订阅';
+
+  @override
+  String kirz_aggregateInvalidSourcesDesc(Object sources) {
+    return '以下源订阅已不存在并被移除：$sources。请检查源列表并保存。';
+  }
+
+  @override
+  String get kirz_aggregateInlineMigrationTitle => '旧版单节点需迁移';
+
+  @override
+  String kirz_aggregateInlineMigrationDesc(Object nodes) {
+    return '瘦身聚合不再内置单节点（$nodes），请改用原生落地节点（Landings）配置。';
+  }
+
+  @override
+  String get kirz_aggregateOpenLandings => '前往 Landings';
+
+  @override
+  String get kirz_aggregateDismissNotice => '知道了';
+
+  @override
+  String get kirz_aggregateSyncAndRebuild => '同步源并重合并';
+
+  @override
+  String get kirz_aggregateReportTitle => '合并报告';
+
+  @override
+  String get kirz_aggregateReportTotal => '合并节点数';
+
+  @override
+  String get kirz_aggregateReportFilteredAds => '已过滤广告/信息节点';
+
+  @override
+  String get kirz_aggregateReportRemappedDialers => '已重映射链式引用';
+
+  @override
+  String get kirz_aggregateReportBrokenChains => '已剔除断链节点';
+
+  @override
+  String get kirz_aggregateReportSkippedProviders => '已跳过 proxy-providers';
+
+  @override
+  String get kirz_aggregateReportPrivateDns => '已剥离私有 DNS';
+
+  @override
+  String get kirz_aggregateReportHosts => '已剥离 Hosts';
+
+  @override
+  String get kirz_aggregateReportFailedSources => '读取失败的源';
+
+  @override
+  String get kirz_aggregateReportMissingSources => '缺失或为空的源';
+
+  @override
+  String get kirz_aggregateReportLastError => '最近错误';
+
+  @override
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates) {
+    return '确定删除「$source」吗？以下聚合配置依赖该源，删除后将标记为失效源：$aggregates';
+  }
+
+  @override
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates) {
+    return '确定删除「$source」吗？它同时被自定义配置引用，且以下聚合配置依赖该源（删除后将标记为失效源）：$aggregates';
+  }
+
+  @override
+  String get kirz_aggregateRestoreCompatible => '兼容恢复（保留本地聚合）';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleDesc => '开启后保留本地聚合配方并仅补全备份中缺失的聚合；关闭则按覆盖策略用备份替换本地配方。';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleConfirm => '确认以兼容模式恢复备份吗？本地已有聚合配置及其产物会被保留，仅合并备份中缺失的聚合配方。';
 }

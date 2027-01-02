@@ -6,6 +6,7 @@ import 'package:fl_clash/pages/scan.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/profiles/aggregate.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -118,6 +119,10 @@ class AddProfileMenu extends ConsumerWidget {
     );
   }
 
+  void _toAddAggregate(BuildContext context) {
+    unawaited(BaseNavigator.push(context, const AggregateProfileView()));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
@@ -151,6 +156,11 @@ class AddProfileMenu extends ConsumerWidget {
             glyph: AppGlyphs.customize,
             label: appLocalizations.customProfile,
             onPressed: () => _toAddCustom(context, ref),
+          ),
+          PopupMenuItem(
+            glyph: AppGlyphs.layers,
+            label: appLocalizations.kirz_aggregateAddMenu,
+            onPressed: () => _toAddAggregate(context),
           ),
         ],
       ),

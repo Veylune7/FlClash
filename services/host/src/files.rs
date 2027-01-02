@@ -327,9 +327,18 @@ impl Changes {
         self.change(entry, Some(&staged))
     }
 
-    pub fn restore(&mut self, tx: &Connection, staging: &Path, snapshot: &Snapshot) -> Result<()> {
+    pub fn restore(
+        &mut self,
+        tx: &Connection,
+        staging: &Path,
+        snapshot: &Snapshot,
+        skip: &BTreeSet<String>,
+    ) -> Result<()> {
         let mut changes = BTreeMap::new();
         for entry in carried(snapshot) {
+            if skip.contains(&entry) {
+                continue;
+            }
             let staged = resolve(staging, &entry);
             if staged.is_file() {
                 changes.insert(entry, Some(staged));

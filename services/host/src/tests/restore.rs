@@ -98,6 +98,7 @@ fn staged(rows: Option<Json>) -> Restore {
     Restore {
         from: "temp/staging".into(),
         source: rows.map_or(Source::Archive { all: true }, Source::Rows),
+        compatible: false,
         settings: None,
     }
 }

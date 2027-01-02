@@ -216,6 +216,24 @@ impl Setup {
         Setup::of(conn, settings, profile, &profiles)
     }
 
+    pub fn for_file(
+        conn: &Connection,
+        settings: Settings,
+        script: Option<i64>,
+    ) -> Result<Self> {
+        let mut setup = Setup::of(conn, settings, None, &[])?;
+        setup.origin = Origin::Stored {
+            profile: 0,
+            added_rules: vec![],
+            disabled_rules: BTreeSet::new(),
+            chain: None,
+        };
+        if let Some(id) = script {
+            setup.script_entry = Some(script_entry(id));
+        }
+        Ok(setup)
+    }
+
     /// Of the first profile that can be read where the current one cannot.
     pub fn read_current(conn: &Connection, settings: Settings) -> Result<Self> {
         let profiles = rows(queries::all(&PROFILES)(conn, queries::Empty {})?);

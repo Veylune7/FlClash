@@ -34,6 +34,7 @@ export 'picker.dart';
 export 'preferences.dart';
 export 'print.dart';
 export 'proxy_index.dart';
+export 'proxy_multiplier.dart';
 export 'search.dart';
 export 'snowflake.dart';
 export 'string.dart';

@@ -8,6 +8,7 @@ import 'package:fl_clash/core/api/frame_channel.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 
+import 'aggregates.dart';
 import 'app_update.dart';
 import 'host_cache.dart';
 import 'host_client.dart';
@@ -56,6 +57,7 @@ final class AppHost {
       appUpdateTopic,
       probesTopic,
       rememberedTopic,
+      aggregateProfilesTopic,
     ]);
     final host = AppHost._(channel, client, cache);
     cache.of(unsavedTopic).addListener(host._followUnsaved);

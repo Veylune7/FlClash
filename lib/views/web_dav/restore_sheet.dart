@@ -29,6 +29,7 @@ class RestoreSheet extends ConsumerStatefulWidget {
 class _RestoreSheetState extends ConsumerState<RestoreSheet> {
   late final BackupAction _action;
   var _option = RestoreOption.all;
+  var _compatible = false;
   var _isRestoring = false;
   String? _error;
 
@@ -50,8 +51,12 @@ class _RestoreSheetState extends ConsumerState<RestoreSheet> {
     final appLocalizations = context.appLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.restoreBackup,
-      message: TextSpan(text: appLocalizations.restoreReplacesDesc),
-      destructive: true,
+      message: TextSpan(
+        text: _compatible
+            ? appLocalizations.kirz_aggregateRestoreCompatibleConfirm
+            : appLocalizations.restoreReplacesDesc,
+      ),
+      destructive: !_compatible,
       confirmText: appLocalizations.restore,
     );
     return res == true && mounted;
@@ -67,11 +72,16 @@ class _RestoreSheetState extends ConsumerState<RestoreSheet> {
     });
     try {
       await switch (widget.path) {
-        final path? => _action.restore(_option, file: path),
+        final path? => _action.restore(
+          _option,
+          file: path,
+          compatible: _compatible,
+        ),
         null => _action.download(
           widget.file.name,
           _option,
           isCancelled: () => !mounted,
+          compatible: _compatible,
         ),
       };
     } catch (error, stack) {
@@ -156,6 +166,18 @@ class _RestoreSheetState extends ConsumerState<RestoreSheet> {
             generateSection(
               title: appLocalizations.restoreContent,
               items: [for (final it in RestoreOption.values) _buildOption(it)],
+            ),
+            generateSection(
+              items: [
+                SwitchFormRow(
+                  title: appLocalizations.kirz_aggregateRestoreCompatible,
+                  value: _compatible,
+                  onChanged: _isRestoring
+                      ? null
+                      : (value) => setState(() => _compatible = value),
+                ),
+              ],
+              footer: appLocalizations.kirz_aggregateRestoreCompatibleDesc,
             ),
             if (widget.path == null)
               generateSection(

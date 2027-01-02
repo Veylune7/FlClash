@@ -416,6 +416,7 @@ fn a_backup_brings_back_what_each_provider_takes() {
     let backup = Restore {
         from: "temp/staging".into(),
         source: Source::Archive { all: true },
+        compatible: false,
         settings: None,
     };
     restore::run(&mut state, backup).unwrap();

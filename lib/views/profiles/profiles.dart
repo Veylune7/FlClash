@@ -15,6 +15,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
+import 'aggregate.dart';
 import 'edit.dart';
 import 'preview.dart';
 import 'resources.dart';
@@ -341,11 +342,24 @@ class ProfileItem extends ConsumerWidget {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
     final users = await profilesAction.providerUsers(profile);
-    final confirmed = await dialogs.confirmDelete(
-      users.isEmpty
-          ? appLocalizations.deleteTip(profile.realLabel)
-          : appLocalizations.providerInUse,
-    );
+    final affected = ref
+        .read(aggregateProfilesProvider.notifier)
+        .aggregatesUsingSource(profile.id);
+    final names = affected.map((p) => p.realLabel).join(', ');
+    final message = switch ((affected.isNotEmpty, users.isNotEmpty)) {
+      (true, true) =>
+        appLocalizations.kirz_aggregateDeleteSourceAndProviderConfirm(
+          profile.realLabel,
+          names,
+        ),
+      (true, false) => appLocalizations.kirz_aggregateDeleteSourceConfirm(
+        profile.realLabel,
+        names,
+      ),
+      (false, true) => appLocalizations.providerInUse,
+      (false, false) => appLocalizations.deleteTip(profile.realLabel),
+    };
+    final confirmed = await dialogs.confirmDelete(message);
     if (!confirmed) {
       return;
     }
@@ -361,12 +375,24 @@ class ProfileItem extends ConsumerWidget {
   SubscriptionInfo? get _subscriptionInfo =>
       profile.type == ProfileType.url ? profile.subscriptionInfo : null;
 
-  String _subtitle(BuildContext context) {
+  String _subtitle(BuildContext context, AggregateProfileSpec? aggSpec) {
+    final appLocalizations = context.appLocalizations;
+    if (aggSpec != null) {
+      if (aggSpec.hasInvalidSources) {
+        return appLocalizations.kirz_aggregateCardSubtitleInvalid(
+          aggSpec.sources.length,
+          aggSpec.invalidSources.length,
+        );
+      }
+      return appLocalizations.kirz_aggregateCardSubtitle(
+        aggSpec.sources.length,
+        aggSpec.lastReport?.totalProxies ?? 0,
+      );
+    }
     final info = _subscriptionInfo;
     if (info != null && info.usage != null) {
       return '${info.used.traffic.show} / ${info.total.traffic.show}';
     }
-    final appLocalizations = context.appLocalizations;
     return switch (profile.type) {
       ProfileType.url => appLocalizations.remote,
       ProfileType.file => appLocalizations.local,
@@ -419,8 +445,15 @@ class ProfileItem extends ConsumerWidget {
     BaseNavigator.push(context, CustomProfileView(profileId: id));
   }
 
-  void _handleEdit(BuildContext context) {
-    if (profile.type == ProfileType.custom) {
+  void _handleEdit(BuildContext context, WidgetRef ref) {
+    if (ref.read(aggregateProfilesProvider.notifier).isAggregate(profile.id)) {
+      unawaited(
+        BaseNavigator.push(
+          context,
+          AggregateProfileView(profileId: profile.id),
+        ),
+      );
+    } else if (profile.type == ProfileType.custom) {
       _handlePushCustomProfilePage(context, profile.id);
     } else {
       unawaited(showEditProfile(context, profile));
@@ -431,11 +464,14 @@ class ProfileItem extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final isUrl = profile.type == ProfileType.url;
     final isCustom = profile.type == ProfileType.custom;
+    final isAggregate = ref
+        .read(aggregateProfilesProvider.notifier)
+        .isAggregate(profile.id);
     return [
       PopupMenuItem(
         glyph: AppGlyphs.edit,
         label: appLocalizations.edit,
-        onPressed: () => _handleEdit(context),
+        onPressed: () => _handleEdit(context, ref),
       ),
       if (isCustom) ...[
         PopupMenuItem(
@@ -460,11 +496,17 @@ class ProfileItem extends ConsumerWidget {
             _handlePushGenProfilePage(context, profile.id);
           },
         ),
-      if (isUrl)
+      if (isUrl || isAggregate)
         PopupMenuItem(
           glyph: AppGlyphs.sync,
           label: appLocalizations.sync,
-          onPressed: () => syncProfile(ref, profile),
+          onPressed: () => isAggregate
+              ? unawaited(
+                  ref
+                      .read(aggregateProfilesProvider.notifier)
+                      .syncSourcesAndRebuild(profile.id),
+                )
+              : syncProfile(ref, profile),
         ),
       if (!isCustom)
         PopupMenuItem(
@@ -521,6 +563,9 @@ class ProfileItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
+    final aggSpec = ref.watch(
+      aggregateProfilesProvider.select((specs) => specs[profile.id]),
+    );
     final subscriptionInfo = _subscriptionInfo;
     final isSelected = profile.id == groupValue;
     return ContextMenuRegion(
@@ -551,7 +596,7 @@ class ProfileItem extends ConsumerWidget {
             style: AppTextStyle.headline.of(context),
           ),
           subtitle: Text(
-            _subtitle(context),
+            _subtitle(context, aggSpec),
             style: AppTextStyle.footnote.of(context).toLighter,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

@@ -6552,4 +6552,246 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get kirz_ipInfoPurityNotice =>
       'Queries third-party IP quality services with the target IP';
+
+  @override
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources) {
+    return 'Aggregate "$aggregate" lost source subscription(s): $sources';
+  }
+
+  @override
+  String get kirz_aggregateMigrationBanner => 'Legacy aggregate recipes need attention; tap for details';
+
+  @override
+  String get kirz_aggregateMigrationTitle => 'Aggregate migration notice';
+
+  @override
+  String kirz_aggregateMigrationFailedBody(Object error) {
+    return 'Failed to parse legacy aggregate_profiles.json: $error';
+  }
+
+  @override
+  String kirz_aggregateMigrationUnsupportedBody(Object version) {
+    return 'Unsupported legacy aggregate recipe version: $version';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineBody(Object nodes) {
+    return 'Legacy inline single nodes are no longer stored in aggregates ($nodes). Recreate them using native Landings.';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles) {
+    return 'These legacy aggregate profiles only had inline nodes and were not migrated ($profiles). Recreate them using native Landings.';
+  }
+
+  @override
+  String get kirz_aggregateTagEmpty => 'Tag cannot be empty';
+
+  @override
+  String get kirz_aggregateTagTooLong => 'Tag must be 16 characters or fewer';
+
+  @override
+  String get kirz_aggregateTagWhitespace => 'Tag cannot contain spaces or line breaks';
+
+  @override
+  String get kirz_aggregateTagDuplicate => 'Duplicate tag';
+
+  @override
+  String get kirz_aggregateTagDomain => 'Tag should not look like a domain or URL';
+
+  @override
+  String get kirz_aggregateTagAd => 'Tag should not contain ad or info keywords';
+
+  @override
+  String get kirz_aggregateTagRegion => 'Tag should not contain region names or codes';
+
+  @override
+  String get kirz_aggregateTagMultiplier => 'Tag should not look like a rate multiplier';
+
+  @override
+  String get kirz_aggregateSourcesEmpty => 'Select at least one source subscription';
+
+  @override
+  String get kirz_aggregateSourceSelf => 'An aggregate profile cannot reference itself';
+
+  @override
+  String get kirz_aggregateSourceDuplicate => 'Duplicate source subscription';
+
+  @override
+  String get kirz_aggregateSourceCustom => 'Custom profiles cannot be used as aggregate sources';
+
+  @override
+  String get kirz_aggregateSourceNested => 'Aggregate profiles cannot be nested';
+
+  @override
+  String get kirz_aggregateSourceCycle => 'Source reference cycle detected';
+
+  @override
+  String kirz_aggregateErrorAllFiltered(Object count) {
+    return 'All nodes ($count) were filtered out by the ad/info filter';
+  }
+
+  @override
+  String get kirz_aggregateErrorNoProxies => 'No usable proxy nodes were found in the selected sources';
+
+  @override
+  String kirz_aggregateErrorDialerLoop(Object nodes) {
+    return 'Dialer-proxy cycle detected: $nodes';
+  }
+
+  @override
+  String get kirz_aggregateNameEmpty => 'Aggregate profile name cannot be empty';
+
+  @override
+  String kirz_aggregateRebuildFailed(Object name, Object error) {
+    return 'Aggregate "$name" rebuild failed (previous config kept): $error';
+  }
+
+  @override
+  String kirz_aggregateSyncPartial(Object name, Object error) {
+    return 'Aggregate "$name" synced with errors: $error';
+  }
+
+  @override
+  String kirz_aggregateSyncDone(Object name, Object count) {
+    return 'Aggregate "$name" synced ($count nodes)';
+  }
+
+  @override
+  String get kirz_aggregateAddMenu => 'Aggregate profile';
+
+  @override
+  String get kirz_aggregateNewTitle => 'New aggregate profile';
+
+  @override
+  String get kirz_aggregateEditTitle => 'Edit aggregate profile';
+
+  @override
+  String get kirz_aggregateDefaultName => 'Aggregate';
+
+  @override
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes) {
+    return 'Aggregate · $sources sources · $nodes nodes';
+  }
+
+  @override
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid) {
+    return 'Aggregate · $sources sources · $invalid missing';
+  }
+
+  @override
+  String get kirz_aggregateEnablePrefix => 'Add source prefix';
+
+  @override
+  String get kirz_aggregateEnablePrefixDesc => 'Prefix nodes as <tag> <name> to keep region rules and avoid duplicates.';
+
+  @override
+  String get kirz_aggregateExcludeAdNodes => 'Filter ad/info nodes';
+
+  @override
+  String get kirz_aggregateExcludeAdNodesDesc => 'Exclude traffic, expiry, and website info nodes; the filtered count is shown in the report.';
+
+  @override
+  String get kirz_aggregateTagChangeHint => 'Toggling prefixes or changing tags automatically remaps dialer-proxy references on save.';
+
+  @override
+  String get kirz_aggregateSelectedSources => 'Selected sources';
+
+  @override
+  String get kirz_aggregateAvailableSources => 'Available subscriptions';
+
+  @override
+  String get kirz_aggregateNoAvailableSources => 'No subscription profiles available to aggregate';
+
+  @override
+  String get kirz_aggregateTagHint => 'Tag';
+
+  @override
+  String get kirz_aggregateMoveUp => 'Move up';
+
+  @override
+  String get kirz_aggregateMoveDown => 'Move down';
+
+  @override
+  String get kirz_aggregateRemoveSource => 'Remove source';
+
+  @override
+  String get kirz_aggregateSourceMissing => 'Source missing';
+
+  @override
+  String get kirz_aggregateInvalidSourcesTitle => 'Missing source subscriptions';
+
+  @override
+  String kirz_aggregateInvalidSourcesDesc(Object sources) {
+    return 'Removed because the source no longer exists: $sources. Review sources and save.';
+  }
+
+  @override
+  String get kirz_aggregateInlineMigrationTitle => 'Legacy inline nodes require migration';
+
+  @override
+  String kirz_aggregateInlineMigrationDesc(Object nodes) {
+    return 'Inline nodes are no longer stored in aggregates ($nodes). Configure them using native Landings.';
+  }
+
+  @override
+  String get kirz_aggregateOpenLandings => 'Open Landings';
+
+  @override
+  String get kirz_aggregateDismissNotice => 'Dismiss';
+
+  @override
+  String get kirz_aggregateSyncAndRebuild => 'Sync sources & rebuild';
+
+  @override
+  String get kirz_aggregateReportTitle => 'Merge report';
+
+  @override
+  String get kirz_aggregateReportTotal => 'Merged nodes';
+
+  @override
+  String get kirz_aggregateReportFilteredAds => 'Filtered ad/info nodes';
+
+  @override
+  String get kirz_aggregateReportRemappedDialers => 'Remapped dialer references';
+
+  @override
+  String get kirz_aggregateReportBrokenChains => 'Dropped broken-chain nodes';
+
+  @override
+  String get kirz_aggregateReportSkippedProviders => 'Skipped proxy-providers';
+
+  @override
+  String get kirz_aggregateReportPrivateDns => 'Private DNS stripped';
+
+  @override
+  String get kirz_aggregateReportHosts => 'Hosts stripped';
+
+  @override
+  String get kirz_aggregateReportFailedSources => 'Failed sources';
+
+  @override
+  String get kirz_aggregateReportMissingSources => 'Empty or missing sources';
+
+  @override
+  String get kirz_aggregateReportLastError => 'Last error';
+
+  @override
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates) {
+    return 'Delete "$source"? These aggregate profiles depend on it and will mark it as missing: $aggregates';
+  }
+
+  @override
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates) {
+    return 'Delete "$source"? It is used by custom profile providers and these aggregate profiles (which will mark it as missing): $aggregates';
+  }
+
+  @override
+  String get kirz_aggregateRestoreCompatible => 'Compatible restore';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleDesc => 'Keep existing local aggregate profiles and add missing ones from the backup; turn off to override local recipes with the backup.';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleConfirm => 'Restore the backup in compatible mode? Existing local aggregate profiles and their files are kept, and missing recipes from the backup are merged in.';
 }

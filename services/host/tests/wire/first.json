@@ -1,6 +1,7 @@
 {
   "rev": 6,
   "topics": {
+    "aggregate_profiles": {},
     "app_update": {
       "state": "idle",
       "installable": true,

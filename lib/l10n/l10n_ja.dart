@@ -6205,4 +6205,246 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get kirz_ipInfoPurityNotice => '対象 IP を使って外部の IP 品質サービスに照会します';
+
+  @override
+  String kirz_aggregateInvalidSourceBanner(Object aggregate, Object sources) {
+    return '統合プロファイル「$aggregate」のソース購読が無効になりました：$sources';
+  }
+
+  @override
+  String get kirz_aggregateMigrationBanner => '旧形式の統合レシピの確認が必要です。タップして詳細を表示します';
+
+  @override
+  String get kirz_aggregateMigrationTitle => '統合プロファイル移行のお知らせ';
+
+  @override
+  String kirz_aggregateMigrationFailedBody(Object error) {
+    return '旧形式の aggregate_profiles.json の解析に失敗しました：$error';
+  }
+
+  @override
+  String kirz_aggregateMigrationUnsupportedBody(Object version) {
+    return '未対応の旧形式統合レシピバージョン：$version';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineBody(Object nodes) {
+    return '旧形式のインライン単一ノードは統合プロファイルに保存されなくなりました（$nodes）。ネイティブの Landings で再設定してください。';
+  }
+
+  @override
+  String kirz_aggregateMigrationInlineOnlyBody(Object profiles) {
+    return '以下の旧統合プロファイルはインラインノードのみのため移行されませんでした（$profiles）。ネイティブの Landings を使用してください。';
+  }
+
+  @override
+  String get kirz_aggregateTagEmpty => 'タグは空にできません';
+
+  @override
+  String get kirz_aggregateTagTooLong => 'タグは16文字以下にしてください';
+
+  @override
+  String get kirz_aggregateTagWhitespace => 'タグに空白や改行を含めることはできません';
+
+  @override
+  String get kirz_aggregateTagDuplicate => 'タグが重複しています';
+
+  @override
+  String get kirz_aggregateTagDomain => 'タグにドメインや URL のような文字列は使えません';
+
+  @override
+  String get kirz_aggregateTagAd => 'タグに広告や案内キーワードは含められません';
+
+  @override
+  String get kirz_aggregateTagRegion => 'タグに地域名や地域コードは含められません';
+
+  @override
+  String get kirz_aggregateTagMultiplier => 'タグに倍率のような表記は含められません';
+
+  @override
+  String get kirz_aggregateSourcesEmpty => 'ソース購読を1つ以上選択してください';
+
+  @override
+  String get kirz_aggregateSourceSelf => '統合プロファイルは自身を参照できません';
+
+  @override
+  String get kirz_aggregateSourceDuplicate => 'ソース購読が重複しています';
+
+  @override
+  String get kirz_aggregateSourceCustom => 'カスタムプロファイルは統合ソースとして使用できません';
+
+  @override
+  String get kirz_aggregateSourceNested => '統合プロファイルの入れ子はできません';
+
+  @override
+  String get kirz_aggregateSourceCycle => 'ソース参照の循環が検出されました';
+
+  @override
+  String kirz_aggregateErrorAllFiltered(Object count) {
+    return 'すべてのノード（$count件）が広告/案内フィルターで除外されました';
+  }
+
+  @override
+  String get kirz_aggregateErrorNoProxies => '選択したソースに利用可能なプロキシノードが見つかりませんでした';
+
+  @override
+  String kirz_aggregateErrorDialerLoop(Object nodes) {
+    return 'dialer-proxy の循環が検出されました：$nodes';
+  }
+
+  @override
+  String get kirz_aggregateNameEmpty => '統合プロファイル名は空にできません';
+
+  @override
+  String kirz_aggregateRebuildFailed(Object name, Object error) {
+    return '統合プロファイル「$name」の再マージに失敗しました（既存設定を維持）：$error';
+  }
+
+  @override
+  String kirz_aggregateSyncPartial(Object name, Object error) {
+    return '統合プロファイル「$name」の同期で一部エラーが発生しました：$error';
+  }
+
+  @override
+  String kirz_aggregateSyncDone(Object name, Object count) {
+    return '統合プロファイル「$name」を同期しました（$countノード）';
+  }
+
+  @override
+  String get kirz_aggregateAddMenu => '統合プロファイル';
+
+  @override
+  String get kirz_aggregateNewTitle => '新規統合プロファイル';
+
+  @override
+  String get kirz_aggregateEditTitle => '統合プロファイルを編集';
+
+  @override
+  String get kirz_aggregateDefaultName => '統合プロファイル';
+
+  @override
+  String kirz_aggregateCardSubtitle(Object sources, Object nodes) {
+    return '統合 · $sources ソース · $nodes ノード';
+  }
+
+  @override
+  String kirz_aggregateCardSubtitleInvalid(Object sources, Object invalid) {
+    return '統合 · $sources ソース · $invalid 無効';
+  }
+
+  @override
+  String get kirz_aggregateEnablePrefix => 'ソースプレフィックスを付与';
+
+  @override
+  String get kirz_aggregateEnablePrefixDesc => 'ノード名を「<タグ> <元名>」形式にし、地域正規表現と重複回避を保ちます。';
+
+  @override
+  String get kirz_aggregateExcludeAdNodes => '広告/案内ノードを除外';
+
+  @override
+  String get kirz_aggregateExcludeAdNodesDesc => '残量・期限・公式サイトなどの案内ノードを除外します。除外数はレポートに表示されます。';
+
+  @override
+  String get kirz_aggregateTagChangeHint => '保存時にプレフィックス切替やタグ変更を行うと dialer-proxy 参照が自動で再マッピングされます。';
+
+  @override
+  String get kirz_aggregateSelectedSources => '選択済みのソース';
+
+  @override
+  String get kirz_aggregateAvailableSources => '利用可能な購読';
+
+  @override
+  String get kirz_aggregateNoAvailableSources => '統合に使用できる購読プロファイルがありません';
+
+  @override
+  String get kirz_aggregateTagHint => 'タグ';
+
+  @override
+  String get kirz_aggregateMoveUp => '上へ移動';
+
+  @override
+  String get kirz_aggregateMoveDown => '下へ移動';
+
+  @override
+  String get kirz_aggregateRemoveSource => 'ソースを削除';
+
+  @override
+  String get kirz_aggregateSourceMissing => 'ソースが無効です';
+
+  @override
+  String get kirz_aggregateInvalidSourcesTitle => '無効なソース購読';
+
+  @override
+  String kirz_aggregateInvalidSourcesDesc(Object sources) {
+    return '存在しないため削除されました：$sources。ソース一覧を確認して保存してください。';
+  }
+
+  @override
+  String get kirz_aggregateInlineMigrationTitle => '旧形式の単一ノードの移行が必要です';
+
+  @override
+  String kirz_aggregateInlineMigrationDesc(Object nodes) {
+    return '軽量統合では単一ノードを内蔵しなくなりました（$nodes）。ネイティブの Landings で設定してください。';
+  }
+
+  @override
+  String get kirz_aggregateOpenLandings => 'Landings を開く';
+
+  @override
+  String get kirz_aggregateDismissNotice => '閉じる';
+
+  @override
+  String get kirz_aggregateSyncAndRebuild => 'ソースを同期して再マージ';
+
+  @override
+  String get kirz_aggregateReportTitle => 'マージレポート';
+
+  @override
+  String get kirz_aggregateReportTotal => 'マージ済みノード数';
+
+  @override
+  String get kirz_aggregateReportFilteredAds => '除外された広告/案内ノード';
+
+  @override
+  String get kirz_aggregateReportRemappedDialers => '再マッピング済み dialer 参照';
+
+  @override
+  String get kirz_aggregateReportBrokenChains => '除外されたリンク切れノード';
+
+  @override
+  String get kirz_aggregateReportSkippedProviders => 'スキップされた proxy-providers';
+
+  @override
+  String get kirz_aggregateReportPrivateDns => '除外されたプライベート DNS';
+
+  @override
+  String get kirz_aggregateReportHosts => '除外された Hosts';
+
+  @override
+  String get kirz_aggregateReportFailedSources => '読み取り失敗ソース';
+
+  @override
+  String get kirz_aggregateReportMissingSources => '空または欠落ソース';
+
+  @override
+  String get kirz_aggregateReportLastError => '直近のエラー';
+
+  @override
+  String kirz_aggregateDeleteSourceConfirm(Object source, Object aggregates) {
+    return '「$source」を削除しますか？次の統合プロファイルがこのソースを参照しており、無効としてマークされます：$aggregates';
+  }
+
+  @override
+  String kirz_aggregateDeleteSourceAndProviderConfirm(Object source, Object aggregates) {
+    return '「$source」を削除しますか？カスタムプロファイルのプロバイダーと次の統合プロファイルで使用されており、無効としてマークされます：$aggregates';
+  }
+
+  @override
+  String get kirz_aggregateRestoreCompatible => '互換復元（ローカル統合を維持）';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleDesc => 'ローカルの統合レシピを維持し、バックアップから不足分のみを追加します。オフで上書きします。';
+
+  @override
+  String get kirz_aggregateRestoreCompatibleConfirm => '互換モードでバックアップを復元しますか？ローカルの統合プロファイルとファイルは保持され、不足分のみがマージされます。';
 }

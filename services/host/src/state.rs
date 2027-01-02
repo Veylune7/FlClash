@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value as Json};
 use tokio::sync::watch;
 
+use crate::aggregates::AGGREGATES;
 use crate::backup::CONFIG;
 use crate::database::{finish_erase, FILE};
 use crate::files::Changes;
@@ -29,7 +30,7 @@ use crate::settings::Settings;
 use crate::topics::Topics;
 use crate::updates::downloads::{Downloads, UPDATE_FAILURES, UPDATING};
 use crate::worker::{Owned, Worker};
-use crate::{collected, remembered, Database, Error, Home, Result};
+use crate::{aggregates, collected, remembered, Database, Error, Home, Result};
 
 /// Everything a command may change. What it commits is shown after, so a
 /// failed one leaves both as they were.
@@ -61,6 +62,7 @@ impl State {
         let written = Arc::default();
         note_writes(&mut database.conn, &written)?;
         lock(&written).committed.insert(remembered::TABLE.into());
+        lock(&written).committed.insert(aggregates::TABLE.into());
         let mut state = State {
             unshown_profiles: Some(profiles(&database.conn)?),
             database,
@@ -97,6 +99,7 @@ impl State {
             let former = Restore {
                 from: held::STAGING.into(),
                 source: Source::Rows(rows),
+                compatible: false,
                 settings: Some(settings.pending(&settings.settings)),
             };
             let restored = restore::run(&mut state, former);
@@ -107,6 +110,7 @@ impl State {
         settings.saver.save();
         state.settings = Some(settings);
         state.settle_pending();
+        aggregates::migrate_legacy_file(&mut state, home)?;
         state.shown = shown;
         state.show();
         Ok(state)
@@ -174,6 +178,12 @@ impl State {
                 BTreeMap::new()
             })
         });
+        let aggregates = tables.remove(aggregates::TABLE).then(|| {
+            aggregates::all(&self.database.conn).unwrap_or_else(|error| {
+                self.log(&format!("aggregate recipes are not read: {error}"));
+                BTreeMap::new()
+            })
+        });
         for table in tables {
             *self.writes.entry(table).or_default() += 1;
         }
@@ -188,6 +198,7 @@ impl State {
                 .map(|rows| (PROFILES.name, rows)),
         );
         changes.extend(remembered.map(|found| REMEMBERED.showing(&found)));
+        changes.extend(aggregates.map(|found| AGGREGATES.showing(&found)));
         if let Some(held) = &self.settings {
             self.show_settings();
             changes.extend(held.topics());

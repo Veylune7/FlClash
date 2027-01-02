@@ -111,6 +111,7 @@ fn restore(state: &mut State, all: bool) -> Result<Restored> {
     let restore = Restore {
         from: "temp/staging".into(),
         source: Source::Archive { all },
+        compatible: false,
         settings: None,
     };
     restore::run(state, restore)

@@ -644,6 +644,7 @@ mod tests {
     use serde_json::{json, Value as Json};
 
     use super::{dart, CommandSpec, StreamSpec, TopicSpec};
+    use crate::aggregates::AGGREGATES;
     use crate::engine::{
         app, app_update, backups, cli, delays, fetching, previews, probes, running, tailnet, trust,
     };
@@ -680,7 +681,7 @@ mod tests {
             probes::topics(),
             running::topics(),
             status::topics(),
-            vec![PASSWORD.spec(), REMEMBERED.spec()],
+            vec![PASSWORD.spec(), REMEMBERED.spec(), AGGREGATES.spec()],
             vec![UPDATING.spec(), UPDATE_FAILURES.spec()],
         ];
         let streams = [app::streams(), delays::streams()];

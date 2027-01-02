@@ -39,6 +39,8 @@ final passwordTopic = HostTopic<PasswordRequest?>('password', (json) => switch (
 
 final rememberedTopic = HostTopic<Map<String, String>>('remembered', (json) => (json as JsonMap).map((key, it) => MapEntry(key, it as String)));
 
+final aggregateProfilesTopic = HostTopic<Map<String, String>>('aggregate_profiles', (json) => (json as JsonMap).map((key, it) => MapEntry(key, it as String)));
+
 final updatingTopic = HostTopic<List<String>>('updating', (json) => [for (final it in json as List) it as String]);
 
 final updateFailuresTopic = HostTopic<List<UpdateFailure>>('update_failures', (json) => [for (final it in json as List) UpdateFailure.fromJson(it)]);
@@ -95,8 +97,8 @@ abstract final class HostApi {
   static HostCall<BackupsDeleted> backupDelete({required List<String> names}) =>
       (method: 'backup.delete', params: {'names': names}, decode: BackupsDeleted.fromJson);
 
-  static HostCall<RestoredBackup> backupDownload({required String name, required bool all}) =>
-      (method: 'backup.download', params: {'name': name, 'all': all}, decode: RestoredBackup.fromJson);
+  static HostCall<RestoredBackup> backupDownload({required String name, required bool all, bool? compatible}) =>
+      (method: 'backup.download', params: {'name': name, 'all': all, 'compatible': ?compatible}, decode: RestoredBackup.fromJson);
 
   static HostCall<void> backupList({bool? quiet}) =>
       (method: 'backup.list', params: {'quiet': ?quiet}, decode: (_) {});
@@ -107,14 +109,14 @@ abstract final class HostApi {
   static HostCall<void> backupSignIn({required DavAccount account}) =>
       (method: 'backup.sign_in', params: {'account': account.toJson()}, decode: (_) {});
 
-  static HostCall<RestoredBackup> backupUnpack({required String file, required bool all}) =>
-      (method: 'backup.unpack', params: {'file': file, 'all': all}, decode: RestoredBackup.fromJson);
+  static HostCall<RestoredBackup> backupUnpack({required String file, required bool all, bool? compatible}) =>
+      (method: 'backup.unpack', params: {'file': file, 'all': all, 'compatible': ?compatible}, decode: RestoredBackup.fromJson);
 
   static HostCall<void> backupUpload() =>
       (method: 'backup.upload', params: const {}, decode: (_) {});
 
-  static HostCall<RestoredBackup> stateRestore({required String from, required RestoreSource source}) =>
-      (method: 'state.restore', params: {'from': from, 'source': source.toJson()}, decode: RestoredBackup.fromJson);
+  static HostCall<RestoredBackup> stateRestore({required String from, required RestoreSource source, bool? compatible}) =>
+      (method: 'state.restore', params: {'from': from, 'source': source.toJson(), 'compatible': ?compatible}, decode: RestoredBackup.fromJson);
 
   static HostCall<CliInstall> cliCheck() =>
       (method: 'cli.check', params: const {}, decode: CliInstall.fromJson);
@@ -169,6 +171,21 @@ abstract final class HostApi {
 
   static HostCall<void> resourcesUpdateProvider({required String name, ProviderKind? type}) =>
       (method: 'resources.update_provider', params: {'name': name, 'type': ?switch (type) { null => null, final it => it.toJson() }}, decode: (_) {});
+
+  static HostCall<Object?> aggregatesCleanupOrphans() =>
+      (method: 'aggregates.cleanup_orphans', params: const {}, decode: (json) => json);
+
+  static HostCall<Object?> aggregatesDelete({required int id}) =>
+      (method: 'aggregates.delete', params: {'id': id}, decode: (json) => json);
+
+  static HostCall<Object?> aggregatesList() =>
+      (method: 'aggregates.list', params: const {}, decode: (json) => json);
+
+  static HostCall<Object?> aggregatesPut({required int profileId, required String spec, String? file}) =>
+      (method: 'aggregates.put', params: {'profile_id': profileId, 'spec': spec, 'file': ?file}, decode: (json) => json);
+
+  static HostCall<Object?> aggregatesSave({required int profileId, required bool create, Map<String, Object?>? row, Map<String, Object?>? set, List<String>? unset, required String spec, String? file}) =>
+      (method: 'aggregates.save', params: {'profile_id': profileId, 'create': create, 'row': ?row, 'set': ?set, 'unset': ?unset, 'spec': spec, 'file': ?file}, decode: (json) => json);
 
   static HostCall<Object?> dialersList({required int profile}) =>
       (method: 'dialers.list', params: {'profile': profile}, decode: (json) => json);
@@ -361,6 +378,9 @@ abstract final class HostApi {
 
   static HostCall<Object?> usageRecorded() =>
       (method: 'usage.recorded', params: const {}, decode: (json) => json);
+
+  static HostCall<void> runCheckAggregate({required String file, int? script}) =>
+      (method: 'run.check_aggregate', params: {'file': file, 'script': ?script}, decode: (_) {});
 
   static HostCall<ProfilePreview> runDialTargets({required int profile}) =>
       (method: 'run.dial_targets', params: {'profile': profile}, decode: ProfilePreview.fromJson);
