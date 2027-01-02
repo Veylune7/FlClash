@@ -135,11 +135,17 @@ void main() {
       expect(intTwo, equals(doubleTwo));
       expect(intTwo.hashCode, equals(doubleTwo.hashCode));
 
-      const nanA = ProxyMultiplier(double.nan);
-      const nanB = ProxyMultiplier(double.nan);
+      final nanA = ProxyMultiplier(double.parse('NaN'));
+      final nanB = ProxyMultiplier(double.parse('NaN'));
+      expect(identical(nanA, nanB), isFalse);
       expect(nanA, equals(nanB));
       expect(nanA.hashCode, equals(nanB.hashCode));
-      expect({nanA, nanB}.length, 1);
+      final nanSet = <ProxyMultiplier>{};
+      expect(nanSet.add(nanA), isTrue);
+      expect(nanSet.add(nanB), isFalse);
+      expect(nanSet, hasLength(1));
+      expect(nanSet, contains(nanA));
+      expect(nanSet, contains(nanB));
 
       const inf = ProxyMultiplier(double.infinity);
       const negInf = ProxyMultiplier(double.negativeInfinity);
