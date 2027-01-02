@@ -164,6 +164,7 @@ fn compatible_restore_preserves_local_is_idempotent_and_cleans_orphans() {
     let backup_dir = root.path().join("backup");
 
     {
+        fs::create_dir_all(&backup_dir).unwrap();
         let mut bstate = new_state(&backup_dir);
         add_profile(&mut bstate, 1, "url", "Sub1");
         add_profile(&mut bstate, 2, "url", "Sub2");
@@ -263,6 +264,7 @@ fn compatible_restore_refuses_turning_local_aggregate_source_into_aggregate() {
     let backup_dir = root.path().join("backup");
 
     {
+        fs::create_dir_all(&backup_dir).unwrap();
         let mut bstate = new_state(&backup_dir);
         add_profile(&mut bstate, 2, "url", "Sub2");
         assert!(save_agg(
