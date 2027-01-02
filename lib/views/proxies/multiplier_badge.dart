@@ -84,10 +84,22 @@ final _multiplierPatterns = <({RegExp pattern, double max})>[
     ),
     max: 100,
   ),
-  // ASCII prefix x/X requires a decimal so x86, x64, X1, X01, X2 are never misread.
+  // Pipe-anchored |xN/|XN accepts ints; bare xN skips 64/86 and bare XN needs a decimal.
+  (
+    pattern: RegExp(
+      r'\|\s*[xX]\s*(?!(?:64|86)(?![A-Za-z0-9._]))(0(?:\.\d+)?|[1-9]\d*(?:\.\d+)?)(?![A-Za-z0-9._])',
+    ),
+    max: 100,
+  ),
   (
     pattern: RegExp(
       r'(?<![A-Za-z0-9])[xX]\s*((?:0|[1-9]\d*)\.\d+)(?![A-Za-z0-9.])',
+    ),
+    max: 100,
+  ),
+  (
+    pattern: RegExp(
+      r'(?<![A-Za-z0-9_])x\s*(?!(?:64|86)(?![A-Za-z0-9._]))(0|[1-9]\d*)(?![A-Za-z0-9._])',
     ),
     max: 100,
   ),

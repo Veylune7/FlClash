@@ -44,6 +44,14 @@ void main() {
         ('尊享 IPLC 150x 香港', 150.0, ProxyMultiplierTier.high, true),
         ('倍率150', 150.0, ProxyMultiplierTier.high, true),
         ('香港-2x', 2.0, ProxyMultiplierTier.regular, true),
+        ('香港 |x25', 25.0, ProxyMultiplierTier.high, true),
+        ('日本 |x5', 5.0, ProxyMultiplierTier.regular, true),
+        ('新加坡 | x6', 6.0, ProxyMultiplierTier.regular, true),
+        ('韩国 |x3', 3.0, ProxyMultiplierTier.regular, true),
+        ('香港 x6', 6.0, ProxyMultiplierTier.regular, true),
+        ('香港 |X25', 25.0, ProxyMultiplierTier.high, true),
+        ('香港 |x0.5', 0.5, ProxyMultiplierTier.regular, true),
+        ('香港 |x1', 1.0, ProxyMultiplierTier.standard, false),
       ];
 
       for (final (name, expectedValue, expectedTier, shouldDisplay) in cases) {
@@ -87,6 +95,10 @@ void main() {
         '[12.25]',
         '2倍速',
         '节点 01x',
+        'Wave6 香港',
+        '香港 Wave6',
+        '香港 |x150',
+        'Linux | x86_64',
         '',
       ];
       for (final name in noMultiplierNames) {
@@ -225,6 +237,13 @@ void main() {
         '香港-2x': '香港',
         '公益 0x': '公益',
         '🇺🇸 美国-IPLC-01 12x': '🇺🇸 美国-IPLC-01',
+        '香港 |x25': '香港',
+        '日本 |x5': '日本',
+        '新加坡 | x6': '新加坡',
+        '韩国 |x3': '韩国',
+        '香港 x6': '香港',
+        '香港 |X25': '香港',
+        '香港 |x0.5': '香港',
         '2x': '2x',
       };
       cases.forEach((name, title) {
@@ -240,6 +259,7 @@ void main() {
       '香港 01 0.999x',
       '香港 01 1.0005x',
       '香港 01 1.004x',
+      '香港 |x1',
     ]) {
       final resolved = proxyTitleOf(name);
       expect(resolved.badge, isNull, reason: name);
