@@ -5,6 +5,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import com.follow.clash.common.QuickAction
+import com.follow.clash.common.R as CommonR
 import com.follow.clash.common.quickIntent
 import com.follow.clash.common.toPendingIntent
 import com.follow.clash.models.SharedState
@@ -45,6 +46,7 @@ class TileService : android.service.quicksettings.TileService() {
     // Never unavailable, which takes no taps: one cancels a start that waits for the user.
     private fun updateTile(look: TileLook, texts: SharedState) {
         qsTile?.apply {
+            label = tileLabel(look, texts.currentProfileName, this@TileService.getString(CommonR.string.app_name))
             state = if (look == TileLook.RUNNING) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             val image = if (look == TileLook.PAUSED) ServiceR.drawable.ic_paused else ServiceR.drawable.ic
             icon = Icon.createWithResource(this@TileService, image)
