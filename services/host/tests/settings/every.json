@@ -650,7 +650,7 @@
   "appSettingProps/delayTestTimeout": "{\"2\":7,\"3\":7}",
   "appSettingProps/tabAnimation": "{\"58\":\"slide\"}",
   "appSettingProps/floatingNavigationBar": "{\"1\":false}",
-  "appSettingProps/autoCheckUpdate": "{\"1\":false}",
+  "appSettingProps/autoCheckUpdate": "{\"0\":true}",
   "appSettingProps/updateChannel": "{\"61\":\"pre\"}",
   "appSettingProps/sidebarExpanded": "{\"1\":false}",
   "appSettingProps/acceptedDisclaimerVersion": "{\"2\":7,\"3\":7}",

@@ -58,18 +58,26 @@ jobs:
             "android/app/src/main/kotlin/com/follow/clash/TileLabel.kt"
             "android/app/src/main/kotlin/com/follow/clash/TileService.kt"
             "android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt"
+            "android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveParsers.kt"
             "android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt"
             "android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt"
             "android/common/src/main/res/values/strings.xml"
+            "android/tests/app/KeepAliveParsersTest.kt"
             "android/tests/app/TileLabelTest.kt"
             "lib/common/constant.dart"
+            "lib/common/preferences.dart"
             "lib/common/shizuku.dart"
+            "lib/views/config/general.dart"
             "lib/views/config/shizuku_keep_alive.dart"
             "lib/views/proxies/card.dart"
             "lib/views/proxies/multiplier_badge.dart"
+            "lib/views/tools.dart"
             "patches/concord/0001-probe-speed-test.patch"
             "services/host/src/engine/app_update/release.rs"
+            "services/host/src/engine/app_update/tests/mod.rs"
             "services/host/src/settings/app.rs"
+            "services/host/tests/settings/every.json"
+            "services/host/tests/wire/first.json"
             "test/common/shizuku_test.dart"
             "test/tool/app_identity_test.dart"
             "test/views/multiplier_badge_test.dart"
@@ -241,7 +249,7 @@ jobs:
           expect "const repository = 'Veylune7/FlClash'" lib/common/constant.dart "lib/common/constant.dart repository no longer Veylune7/FlClash"
 
           # Tile label and multiplier badge
-          expect 'TileLabel' android/app/src/main/kotlin/com/follow/clash/TileService.kt "TileService.kt missing TileLabel"
+          expect 'tileLabel(' android/app/src/main/kotlin/com/follow/clash/TileService.kt "TileService.kt missing tileLabel call"
           expect 'MultiplierBadge' lib/views/proxies/card.dart "lib/views/proxies/card.dart missing MultiplierBadge"
 
           # Concord patches: 0001 stays in the repository but is not applied before Phase 3
@@ -255,8 +263,10 @@ jobs:
             android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl \
             android/app/src/main/kotlin/com/follow/clash/TileLabel.kt \
             android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt \
+            android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveParsers.kt \
             android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt \
             android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt \
+            android/tests/app/KeepAliveParsersTest.kt \
             android/tests/app/TileLabelTest.kt \
             lib/common/shizuku.dart \
             lib/views/config/shizuku_keep_alive.dart \

@@ -132,11 +132,13 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --manifest-path services/host/Cargo.toml app_update
+          cargo test --manifest-path services/host/Cargo.toml tests::settings
 
       - name: Run static analysis and fork unit tests
         shell: bash
         env:
           CARGO_FLCLASH_SKIP_CORE: 1
+          CARGO_FLCLASH_SKIP_BRIDGE: 1
         run: |
           set -euo pipefail
           flutter analyze --no-fatal-infos
