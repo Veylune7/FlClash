@@ -288,3 +288,10 @@ async fn a_sum_is_only_that_of_the_file() {
     let github = GitHub::with(vec![at(PATH, 503, "")]);
     assert!(github.source.sum(&net, "v1.2.3", "one.apk").await.is_err());
 }
+
+#[test]
+fn the_default_source_is_the_forks_own_repository() {
+    let source = Source::default();
+    assert_eq!(source.api, "https://api.github.com/repos/Veylune7/FlClash");
+    assert_eq!(source.web, "https://github.com/Veylune7/FlClash");
+}

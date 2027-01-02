@@ -40,7 +40,7 @@
    "delayTestTimeout": 8000,
    "tabAnimation": "fade",
    "floatingNavigationBar": true,
-   "autoCheckUpdate": true,
+   "autoCheckUpdate": false,
    "updateChannel": "stable",
    "sidebarExpanded": true,
    "acceptedDisclaimerVersion": 0,

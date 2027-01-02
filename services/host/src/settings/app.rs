@@ -103,7 +103,7 @@ pub(super) const APP: &Model = &[
     ("delayTestTimeout", Whole, "8000"),
     ("tabAnimation", Word(&["slide", "fade"]), "\"fade\""),
     ("floatingNavigationBar", Flag, "true"),
-    ("autoCheckUpdate", Flag, "true"),
+    ("autoCheckUpdate", Flag, "false"),
     ("updateChannel", Word(&["stable", "pre"]), "\"stable\""),
     ("sidebarExpanded", Flag, "true"),
     ("acceptedDisclaimerVersion", Whole, "0"),

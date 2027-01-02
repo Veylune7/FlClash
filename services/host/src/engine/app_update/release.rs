@@ -17,7 +17,8 @@ use url::Url;
 
 use crate::net::{Net, Reply, Request, Timeout};
 
-const REPOSITORY: &str = "concord-net/FlClash";
+/// The Fork's own releases; the original's are signed by another key, so its APK cannot replace this one.
+const REPOSITORY: &str = "Veylune7/FlClash";
 const PER_PAGE: usize = 100;
 const PAGES: usize = 5;
 const WITHIN: Duration = Duration::from_secs(30);
