@@ -7,6 +7,7 @@ import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/override.dart';
+import 'package:fl_clash/views/config/shizuku_keep_alive.dart';
 import 'package:fl_clash/views/config/user_agents.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -312,6 +313,11 @@ class GeneralView extends ConsumerWidget {
           select: (state) => state.showNotificationStopAction,
           update: (state, value) =>
               state.copyWith(showNotificationStopAction: value),
+        ),
+        ListItem.open(
+          title: const Text('Shizuku 后台保活'),
+          subtitle: const Text('标准四项保活、授权状态回读与防杀引导'),
+          widget: const ShizukuKeepAliveView(),
         ),
       ],
     ];

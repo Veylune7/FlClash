@@ -81,6 +81,7 @@ android {
     }
 
     buildFeatures {
+        aidl = true
         buildConfig = true
     }
 
@@ -146,6 +147,8 @@ dependencies {
     implementation(project(":system"))
     implementation(libs.core.splashscreen)
     implementation(libs.gson)
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

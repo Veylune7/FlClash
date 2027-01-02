@@ -77,6 +77,7 @@ const mitmModuleUserAgents = {
 
 const localhost = '127.0.0.1';
 const bootRecordKey = 'boot_record';
+const shizukuKeepAliveEnabledKey = 'shizuku_keep_alive_enabled';
 const repository = 'Veylune7/FlClash';
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;

@@ -83,6 +83,16 @@ class Preferences {
     await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
   }
 
+  Future<bool> getShizukuKeepAliveEnabled() async {
+    final sharedPreferencesIns = await _store.value;
+    return sharedPreferencesIns?.getBool(shizukuKeepAliveEnabledKey) ?? false;
+  }
+
+  Future<void> setShizukuKeepAliveEnabled(bool enabled) async {
+    final sharedPreferencesIns = await _store.value;
+    await sharedPreferencesIns?.setBool(shizukuKeepAliveEnabledKey, enabled);
+  }
+
   /// Also clears a store that cannot be read.
   Future<void> clearPreferences() async {
     final opened = await _store.value;

@@ -18,6 +18,7 @@ import 'config/dns.dart';
 import 'config/mitm.dart';
 import 'config/network.dart';
 import 'config/on_demand.dart';
+import 'config/shizuku_keep_alive.dart';
 import 'config/tailscale.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
@@ -88,6 +89,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _BackupItem(),
         const _OnDemandItem(),
         const _GeneralItem(),
+        if (system.isAndroid) const ShizukuKeepAliveEntryItem(),
       ],
     );
   }
