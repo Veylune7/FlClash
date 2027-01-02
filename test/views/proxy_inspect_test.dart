@@ -123,10 +123,7 @@ void main() {
       expect(find.text(l10n.preview), findsNothing);
       expect(find.text('ss://secret@1.1.1.1:443#Node'), findsNothing);
       expect(find.byType(QrCodeView), findsNothing);
-      expect(
-        values(tester),
-        contains(l10n.kirz_proxyShareLinkTapToReveal),
-      );
+      expect(values(tester), contains(l10n.kirz_proxyShareLinkTapToReveal));
 
       await tester.tap(find.text(l10n.kirz_proxyShareLinkTapToReveal));
       await tester.pumpAndSettle();
@@ -188,32 +185,33 @@ void main() {
       expect(find.byType(QrCodeView), findsNothing);
     });
 
-    testWidgets('hides YAML preview, copy, link and QR when hideIp is enabled', (
-      tester,
-    ) async {
-      when(
-        () => mocks.api.proxyDefinition('Node'),
-      ).thenAnswer((_) async => {'name': 'Node', 'type': 'ss'});
-      when(
-        () => mocks.api.encodeLinks(any()),
-      ).thenAnswer((_) async => ['ss://secret@1.1.1.1:443#Node']);
+    testWidgets(
+      'hides YAML preview, copy, link and QR when hideIp is enabled',
+      (tester) async {
+        when(
+          () => mocks.api.proxyDefinition('Node'),
+        ).thenAnswer((_) async => {'name': 'Node', 'type': 'ss'});
+        when(
+          () => mocks.api.encodeLinks(any()),
+        ).thenAnswer((_) async => ['ss://secret@1.1.1.1:443#Node']);
 
-      await pumpSheet(
-        tester,
-        const ProxyConfigInfoSheet(proxyName: 'Node'),
-        hideIp: true,
-      );
+        await pumpSheet(
+          tester,
+          const ProxyConfigInfoSheet(proxyName: 'Node'),
+          hideIp: true,
+        );
 
-      final l10n = currentAppLocalizations;
-      expect(find.text('YAML'), findsNothing);
-      expect(find.text(l10n.preview), findsNothing);
-      expect(find.text(l10n.copy), findsNothing);
-      expect(find.text('ss://secret@1.1.1.1:443#Node'), findsNothing);
-      expect(find.byType(QrCodeView), findsNothing);
-      expect(find.text(l10n.kirz_proxyShareLinkTapToReveal), findsNothing);
-      expect(values(tester), contains(IpQualityText.mask));
-      expect(find.text(l10n.kirz_proxyShareLinkHidden), findsOneWidget);
-    });
+        final l10n = currentAppLocalizations;
+        expect(find.text('YAML'), findsNothing);
+        expect(find.text(l10n.preview), findsNothing);
+        expect(find.text(l10n.copy), findsNothing);
+        expect(find.text('ss://secret@1.1.1.1:443#Node'), findsNothing);
+        expect(find.byType(QrCodeView), findsNothing);
+        expect(find.text(l10n.kirz_proxyShareLinkTapToReveal), findsNothing);
+        expect(values(tester), contains(IpQualityText.mask));
+        expect(find.text(l10n.kirz_proxyShareLinkHidden), findsOneWidget);
+      },
+    );
 
     testWidgets('falls back QR to YAML when share URI is unsupported, but '
         'reports real encode errors without fallback QR', (tester) async {

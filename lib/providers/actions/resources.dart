@@ -64,11 +64,7 @@ List<UpdatingMessage> _failuresOf(
     ),
 ];
 
-typedef ResourceUpdateTarget = ({
-  String key,
-  String label,
-  Resource resource,
-});
+typedef ResourceUpdateTarget = ({String key, String label, Resource resource});
 
 /// Scripts are excluded so bulk resource updates never overwrite local scripts.
 List<ResourceUpdateTarget> buildResourceUpdateTargets({

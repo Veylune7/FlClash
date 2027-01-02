@@ -138,17 +138,13 @@ class _ProxyPuritySheetState extends ConsumerState<ProxyPuritySheet> {
     }
   }
 
-  String _rejectionText(
-    BuildContext context,
-    PurityChainRejection rejection,
-  ) {
+  String _rejectionText(BuildContext context, PurityChainRejection rejection) {
     final l10n = context.appLocalizations;
     return switch (rejection) {
       PurityChainRejection.emptyTarget ||
       PurityChainRejection.emptyChains => l10n.kirz_proxyPurityEmptyChains,
       PurityChainRejection.directTarget ||
-      PurityChainRejection.directFallback =>
-        l10n.kirz_proxyPurityDirectBlocked,
+      PurityChainRejection.directFallback => l10n.kirz_proxyPurityDirectBlocked,
     };
   }
 

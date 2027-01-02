@@ -122,71 +122,74 @@ void main() {
     expect(ipOfEndpoint('fe80::1%eth0'), isNull);
   });
 
-  test('classifyIp and isPublicIp separate public, TUN, local, and invalid', () {
-    for (final ip in [
-      '1.1.1.1',
-      '8.8.8.8',
-      '2606:4700:4700::1111',
-      '2001:4860:4860::8888',
-      '::ffff:1.1.1.1',
-    ]) {
-      expect(classifyIp(ip), IpCategory.public, reason: ip);
-      expect(isPublicIp(ip), isTrue, reason: ip);
-    }
+  test(
+    'classifyIp and isPublicIp separate public, TUN, local, and invalid',
+    () {
+      for (final ip in [
+        '1.1.1.1',
+        '8.8.8.8',
+        '2606:4700:4700::1111',
+        '2001:4860:4860::8888',
+        '::ffff:1.1.1.1',
+      ]) {
+        expect(classifyIp(ip), IpCategory.public, reason: ip);
+        expect(isPublicIp(ip), isTrue, reason: ip);
+      }
 
-    for (final ip in [
-      '198.18.0.1',
-      '198.19.255.254',
-      '198.51.100.1',
-      'fdfe:dcba:9876::1',
-    ]) {
-      expect(classifyIp(ip), IpCategory.tun, reason: ip);
-      expect(isPublicIp(ip), isFalse, reason: ip);
-    }
+      for (final ip in [
+        '198.18.0.1',
+        '198.19.255.254',
+        '198.51.100.1',
+        'fdfe:dcba:9876::1',
+      ]) {
+        expect(classifyIp(ip), IpCategory.tun, reason: ip);
+        expect(isPublicIp(ip), isFalse, reason: ip);
+      }
 
-    for (final ip in [
-      '0.0.0.0',
-      '10.0.0.1',
-      '100.64.0.1',
-      '127.0.0.1',
-      '169.254.1.1',
-      '172.16.0.1',
-      '192.0.0.1',
-      '192.0.2.1',
-      '192.0.2.254',
-      '192.88.99.1',
-      '192.168.1.1',
-      '203.0.113.1',
-      '224.0.0.1',
-      '255.255.255.255',
-      '::',
-      '::1',
-      'fc00::1',
-      'fd00::1',
-      'fe80::1',
-      'ff02::1',
-      '2001:db8::1',
-      '2001:db8:abcd::1',
-      '2002::1',
-      '2002:c000:0201::1',
-      '2001::1',
-      '::ffff:10.0.0.1',
-      '::ffff:192.0.2.1',
-    ]) {
-      expect(classifyIp(ip), IpCategory.local, reason: ip);
-      expect(isPublicIp(ip), isFalse, reason: ip);
-    }
+      for (final ip in [
+        '0.0.0.0',
+        '10.0.0.1',
+        '100.64.0.1',
+        '127.0.0.1',
+        '169.254.1.1',
+        '172.16.0.1',
+        '192.0.0.1',
+        '192.0.2.1',
+        '192.0.2.254',
+        '192.88.99.1',
+        '192.168.1.1',
+        '203.0.113.1',
+        '224.0.0.1',
+        '255.255.255.255',
+        '::',
+        '::1',
+        'fc00::1',
+        'fd00::1',
+        'fe80::1',
+        'ff02::1',
+        '2001:db8::1',
+        '2001:db8:abcd::1',
+        '2002::1',
+        '2002:c000:0201::1',
+        '2001::1',
+        '::ffff:10.0.0.1',
+        '::ffff:192.0.2.1',
+      ]) {
+        expect(classifyIp(ip), IpCategory.local, reason: ip);
+        expect(isPublicIp(ip), isFalse, reason: ip);
+      }
 
-    for (final invalid in [
-      'example.com',
-      '010.0.0.1',
-      '1.1.1.1:443',
-      'fe80::1%eth0',
-    ]) {
-      expect(classifyIp(invalid), isNull, reason: invalid);
-      expect(isPublicIp(invalid), isFalse, reason: invalid);
-    }
-  });
+      for (final invalid in [
+        'example.com',
+        '010.0.0.1',
+        '1.1.1.1:443',
+        'fe80::1%eth0',
+      ]) {
+        expect(classifyIp(invalid), isNull, reason: invalid);
+        expect(isPublicIp(invalid), isFalse, reason: invalid);
+      }
+    },
+  );
 
   test(
     'fetchIpInfo rejects non-HTTPS and disallowed hosts before dialing',
@@ -306,7 +309,11 @@ void main() {
           key: ValueKey('$ip-$hideIp'),
           ip: ip,
           endpoint: '$ip:443',
-          known: const IpDetails(countryCode: 'AU', region: 'AU', asn: 'AS13335'),
+          known: const IpDetails(
+            countryCode: 'AU',
+            region: 'AU',
+            asn: 'AS13335',
+          ),
           lookup: lookup,
         ),
       ),
@@ -409,7 +416,9 @@ void main() {
     });
 
     await pumpSheet(tester, ip: '1.1.1.1', lookup: lookup);
-    await tester.tap(find.text(currentAppLocalizations.kirz_ipInfoOnlineLookup));
+    await tester.tap(
+      find.text(currentAppLocalizations.kirz_ipInfoOnlineLookup),
+    );
     await tester.pump();
 
     expect(clients, hasLength(1));
