@@ -16,6 +16,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../helpers/host_scaffold.dart';
 import '../helpers/test_app.dart';
+import '../helpers/test_database_providers.dart';
 import '../helpers/test_profiles.dart';
 
 class _RecordingAggregateNotifier extends AggregateProfilesNotifier {
@@ -94,7 +95,7 @@ ProviderContainer _makeContainer(
     overrides: [
       profilesProvider.overrideWith(() => TestProfiles(profiles)),
       aggregateProfilesProvider.overrideWith(() => aggNotifier),
-      scriptsProvider.overrideWith((_) => Stream.value(const <Script>[])),
+      scriptsProvider.overrideWith(TestScripts.new),
       if (backupAction != null)
         backupActionProvider.overrideWith(() => backupAction),
     ],
