@@ -2190,7 +2190,7 @@
   "kirz_aggregateInlineMigrationDesc": "Inline nodes are no longer stored in aggregates ({nodes}). Configure them using native Landings.",
   "kirz_aggregateOpenLandings": "Open Landings",
   "kirz_aggregateDismissNotice": "Dismiss",
-  "kirz_aggregateSyncAndRebuild": "Sync sources & rebuild",
+  "kirz_aggregateSyncAndRebuild": "Sync source subscriptions",
   "kirz_aggregateReportTitle": "Merge report",
   "kirz_aggregateReportTotal": "Merged nodes",
   "kirz_aggregateReportFilteredAds": "Filtered ad/info nodes",

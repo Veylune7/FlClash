@@ -1916,7 +1916,7 @@
   "kirz_aggregateInlineMigrationDesc": "軽量統合では単一ノードを内蔵しなくなりました（{nodes}）。ネイティブの Landings で設定してください。",
   "kirz_aggregateOpenLandings": "Landings を開く",
   "kirz_aggregateDismissNotice": "閉じる",
-  "kirz_aggregateSyncAndRebuild": "ソースを同期して再マージ",
+  "kirz_aggregateSyncAndRebuild": "ソース購読を同期",
   "kirz_aggregateReportTitle": "マージレポート",
   "kirz_aggregateReportTotal": "マージ済みノード数",
   "kirz_aggregateReportFilteredAds": "除外された広告/案内ノード",

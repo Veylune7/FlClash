@@ -1916,7 +1916,7 @@
   "kirz_aggregateInlineMigrationDesc": "경량 통합에서는 더 이상 단일 노드를 내장하지 않습니다({nodes}). 기본 Landings로 설정하세요.",
   "kirz_aggregateOpenLandings": "Landings 열기",
   "kirz_aggregateDismissNotice": "확인",
-  "kirz_aggregateSyncAndRebuild": "소스 동기화 및 다시 병합",
+  "kirz_aggregateSyncAndRebuild": "소스 구독 동기화",
   "kirz_aggregateReportTitle": "병합 보고서",
   "kirz_aggregateReportTotal": "병합된 노드 수",
   "kirz_aggregateReportFilteredAds": "필터된 광고/안내 노드",

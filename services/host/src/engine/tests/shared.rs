@@ -216,3 +216,146 @@ async fn the_core_gets_the_profile_that_takes_the_place_of_a_deleted_one() {
     let seen = app.seen_to("config.apply").await;
     assert!(app.config_in(&seen).contains("RULE-SET,ads,"));
 }
+
+#[tokio::test]
+async fn active_aggregate_save_applies_updated_config_and_persists_recipe() {
+    let mut source_a = profile("http://a.example.com/");
+    source_a["id"] = 1.into();
+    source_a["label"] = "Alpha".into();
+    let mut source_m = profile("http://m.example.com/");
+    source_m["id"] = 2.into();
+    source_m["label"] = "MockM".into();
+    let agg_rows = json!({
+        "profiles": [source_a, source_m],
+        "scripts": [{"id": 1, "label": "s", "last_update_time": 1}],
+    });
+    let app = app_with(&agg_rows, true, || {}).await;
+    let base = &app.base;
+    let stage_yaml = |name: &str, text: &str| {
+        let path = base.app.home.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    let yaml_with_m = "proxies:\n  - name: A HK 01\n    type: ss\n    server: a.example.com\n    port: 443\n  - name: M JP 01\n    type: ss\n    server: m.example.com\n    port: 443\nproxy-groups:\n  - name: Proxy\n    type: select\n    proxies:\n      - A HK 01\n      - M JP 01\nrules:\n  - MATCH,Proxy\n";
+    let yaml_without_m = "proxies:\n  - name: A HK 01\n    type: ss\n    server: a.example.com\n    port: 443\nproxy-groups:\n  - name: Proxy\n    type: select\n    proxies:\n      - A HK 01\nrules:\n  - MATCH,Proxy\n";
+    let spec_with_m = json!({
+        "profileId": 10,
+        "sources": [{"profileId": 1, "tag": "A"}, {"profileId": 2, "tag": "M"}],
+        "enablePrefix": true,
+        "excludeAdNodes": false,
+    })
+    .to_string();
+    let spec_without_m = json!({
+        "profileId": 10,
+        "sources": [{"profileId": 1, "tag": "A"}],
+        "enablePrefix": true,
+        "excludeAdNodes": false,
+    })
+    .to_string();
+
+    let mut agg_row = crate::profiles::fresh("file", "", Some("Agg"));
+    agg_row.insert("id".into(), 10.into());
+    stage_yaml("temp/agg-v1", yaml_with_m);
+    edited(
+        &app,
+        "aggregates.save",
+        json!({
+            "profile_id": 10,
+            "create": true,
+            "row": agg_row,
+            "spec": spec_with_m,
+            "file": "temp/agg-v1",
+        }),
+    )
+    .await;
+    app.edit("/currentProfileId", json!(10)).await;
+    app.call("run.apply", json!({})).await.unwrap();
+    app.core.seen();
+
+    stage_yaml("temp/agg-label", yaml_with_m);
+    assert!(
+        !followed(
+            base,
+            (
+                "aggregates.save",
+                json!({
+                    "profile_id": 10,
+                    "create": false,
+                    "set": {"label": "AggRenamed"},
+                    "spec": spec_with_m,
+                    "file": "temp/agg-label",
+                }),
+            ),
+        )
+        .await
+    );
+
+    stage_yaml("temp/agg-v2", yaml_without_m);
+    edited(
+        &app,
+        "aggregates.save",
+        json!({
+            "profile_id": 10,
+            "create": false,
+            "spec": spec_without_m,
+            "file": "temp/agg-v2",
+        }),
+    )
+    .await;
+    let seen = app.seen_to("config.apply").await;
+    let config = app.config_in(&seen);
+    assert!(config.contains("A HK 01"), "{config}");
+    assert!(!config.contains("M JP 01"), "{config}");
+    app.applied().await;
+
+    let stored = base
+        .app
+        .state
+        .run(|state| Ok(crate::aggregates::all(&state.database.conn)?))
+        .await
+        .unwrap();
+    let parsed: Json = serde_json::from_str(&stored["10"]).unwrap();
+    let ids: Vec<i64> = parsed["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["profileId"].as_i64().unwrap())
+        .collect();
+    assert_eq!(ids, vec![1]);
+
+    stage_yaml("temp/agg-script", yaml_without_m);
+    assert!(
+        followed(
+            base,
+            (
+                "aggregates.save",
+                json!({
+                    "profile_id": 10,
+                    "create": false,
+                    "set": {"script_id": 1},
+                    "spec": spec_without_m,
+                    "file": "temp/agg-script",
+                }),
+            ),
+        )
+        .await
+    );
+
+    app.edit("/currentProfileId", json!(1)).await;
+    stage_yaml("temp/agg-inactive", yaml_with_m);
+    assert!(
+        !followed(
+            base,
+            (
+                "aggregates.save",
+                json!({
+                    "profile_id": 10,
+                    "create": false,
+                    "spec": spec_with_m,
+                    "file": "temp/agg-inactive",
+                }),
+            ),
+        )
+        .await
+    );
+}

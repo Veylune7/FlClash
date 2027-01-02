@@ -1916,7 +1916,7 @@
   "kirz_aggregateInlineMigrationDesc": "瘦身聚合不再内置单节点（{nodes}），请改用原生落地节点（Landings）配置。",
   "kirz_aggregateOpenLandings": "前往 Landings",
   "kirz_aggregateDismissNotice": "知道了",
-  "kirz_aggregateSyncAndRebuild": "同步源并重合并",
+  "kirz_aggregateSyncAndRebuild": "同步源订阅",
   "kirz_aggregateReportTitle": "合并报告",
   "kirz_aggregateReportTotal": "合并节点数",
   "kirz_aggregateReportFilteredAds": "已过滤广告/信息节点",

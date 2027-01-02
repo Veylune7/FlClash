@@ -1916,7 +1916,7 @@
   "kirz_aggregateInlineMigrationDesc": "Les nœuds intégrés ne sont plus stockés dans les agrégats ({nodes}). Configurez-les via Landings natif.",
   "kirz_aggregateOpenLandings": "Ouvrir Landings",
   "kirz_aggregateDismissNotice": "Compris",
-  "kirz_aggregateSyncAndRebuild": "Synchroniser et reconstruire",
+  "kirz_aggregateSyncAndRebuild": "Synchroniser les abonnements sources",
   "kirz_aggregateReportTitle": "Rapport de fusion",
   "kirz_aggregateReportTotal": "Nœuds fusionnés",
   "kirz_aggregateReportFilteredAds": "Nœuds pub/info filtrés",

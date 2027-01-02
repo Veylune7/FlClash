@@ -1916,7 +1916,7 @@
   "kirz_aggregateInlineMigrationDesc": "Los nodos integrados ya no se guardan en agregados ({nodes}). Configúralos con Landings nativo.",
   "kirz_aggregateOpenLandings": "Abrir Landings",
   "kirz_aggregateDismissNotice": "Entendido",
-  "kirz_aggregateSyncAndRebuild": "Sincronizar fuentes y recompilar",
+  "kirz_aggregateSyncAndRebuild": "Sincronizar suscripciones de origen",
   "kirz_aggregateReportTitle": "Informe de combinación",
   "kirz_aggregateReportTotal": "Nodos combinados",
   "kirz_aggregateReportFilteredAds": "Nodos de anuncios/info filtrados",

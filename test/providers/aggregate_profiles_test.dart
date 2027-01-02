@@ -1,10 +1,19 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/path.dart';
+import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/host/app_host.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
+import '../core/api/fake_channel.dart';
+import '../helpers/app_paths.dart';
 import '../helpers/test_profiles.dart';
 
 class _SeededAggregateNotifier extends AggregateProfilesNotifier {
@@ -191,4 +200,155 @@ void main() {
 
     expect(notifier.rebuiltIds, [10]);
   });
+
+  test(
+    'removing a source on save drops its nodes and persists across reload',
+    () async {
+      final root = Directory.systemTemp.createTempSync('agg_persist_test');
+      addTearDown(() => root.deleteSync(recursive: true));
+      await useAppPaths(root);
+
+      final t0 = DateTime.utc(2027, 1, 1);
+      final p1 = _urlProfile(1, 'Alpha', t0);
+      final p2 = _urlProfile(2, 'MockM', t0);
+      final agg = Profile(
+        id: 10,
+        type: ProfileType.file,
+        label: 'Agg',
+        lastUpdateDate: t0,
+        autoUpdateDuration: defaultUpdateDuration,
+      );
+      final f1 = await p1.file;
+      await f1.parent.create(recursive: true);
+      await f1.writeAsString(
+        writeYaml({
+          'proxies': [
+            {
+              'name': 'HK 01',
+              'type': 'ss',
+              'server': 'a.example.com',
+              'port': 443,
+            },
+          ],
+        }),
+      );
+      final f2 = await p2.file;
+      await f2.writeAsString(
+        writeYaml({
+          'proxies': [
+            {
+              'name': 'JP 01',
+              'type': 'ss',
+              'server': 'm.example.com',
+              'port': 443,
+            },
+          ],
+        }),
+      );
+
+      final specs = <String, String>{
+        '10': const AggregateProfileSpec(
+          profileId: 10,
+          sources: [
+            AggregateSource(profileId: 1, tag: 'A'),
+            AggregateSource(profileId: 2, tag: 'M'),
+          ],
+        ).toJsonString(),
+      };
+      final yamls = <int, String>{};
+      var rev = 6;
+      final hello = json.decode(
+        File('services/host/tests/wire/hello.json').readAsStringSync(),
+      );
+      final first = json.decode(
+        File('services/host/tests/wire/first.json').readAsStringSync(),
+      ) as JsonMap;
+
+      Future<AppHost> openFakeHost() async {
+        final channel = FakeFrameChannel();
+        channel.sentListener = (message) async {
+          final id = message['id'];
+          if (id == null) return;
+          switch (message['method']) {
+            case 'host.hello':
+              channel.answer(id, hello);
+            case 'state.watch':
+              final topics = Map<String, Object?>.from(
+                first['topics']! as Map,
+              );
+              topics['aggregate_profiles'] = Map<String, String>.of(specs);
+              channel.answer(id, {
+                'sub': 1,
+                'snapshot': {'rev': rev, 'topics': topics},
+              });
+            case 'aggregates.save':
+              final params = message['params']! as JsonMap;
+              final profileId = params['profile_id']! as int;
+              final file = params['file'] as String?;
+              if (file != null) {
+                final staged = File(p.join(await appPath.homeDirPath, file));
+                yamls[profileId] = await staged.readAsString();
+              }
+              specs['$profileId'] = params['spec']! as String;
+              rev++;
+              channel.event(1, [
+                {
+                  'rev': rev,
+                  'topics': {
+                    'aggregate_profiles': Map<String, String>.of(specs),
+                  },
+                },
+              ]);
+              channel.answer(id, {'rev': rev, 'result': true});
+            default:
+              channel.answer(id, {'rev': rev, 'result': null});
+          }
+        };
+        final opened = AppHost(channel, version: 'test');
+        host = opened;
+        addTearDown(() {
+          if (identical(host, opened)) host = null;
+        });
+        await opened.open();
+        return opened;
+      }
+
+      await openFakeHost();
+      final container1 = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([p1, p2, agg])),
+        ],
+      );
+      addTearDown(container1.dispose);
+      expect(
+        container1.read(aggregateProfilesProvider)[10]?.sourceIds,
+        {1, 2},
+      );
+
+      final result = await container1
+          .read(aggregateProfilesProvider.notifier)
+          .saveAggregate(
+            editingProfileId: 10,
+            label: 'Agg',
+            sources: const [AggregateSource(profileId: 1, tag: 'A')],
+            enablePrefix: true,
+            excludeAdNodes: false,
+            scriptId: null,
+          );
+      expect(result.succeeded, isTrue);
+      expect(yamls[10], contains('A HK 01'));
+      expect(yamls[10], isNot(contains('M JP 01')));
+      expect(container1.read(aggregateProfilesProvider)[10]?.sourceIds, {1});
+
+      container1.dispose();
+      await openFakeHost();
+      final container2 = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([p1, p2, agg])),
+        ],
+      );
+      addTearDown(container2.dispose);
+      expect(container2.read(aggregateProfilesProvider)[10]?.sourceIds, {1});
+    },
+  );
 }

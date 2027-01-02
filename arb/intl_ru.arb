@@ -1916,7 +1916,7 @@
   "kirz_aggregateInlineMigrationDesc": "Встроенные узлы больше не хранятся в агрегатах ({nodes}). Настройте их через встроенные Landings.",
   "kirz_aggregateOpenLandings": "Открыть Landings",
   "kirz_aggregateDismissNotice": "Понятно",
-  "kirz_aggregateSyncAndRebuild": "Синхронизировать и пересобрать",
+  "kirz_aggregateSyncAndRebuild": "Синхронизировать подписки",
   "kirz_aggregateReportTitle": "Отчёт о слиянии",
   "kirz_aggregateReportTotal": "Объединено узлов",
   "kirz_aggregateReportFilteredAds": "Отфильтровано рекламных/инфо узлов",
