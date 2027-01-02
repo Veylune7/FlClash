@@ -35,7 +35,7 @@ Side-by-side Android package · Update isolation & strict signing · Profile til
 
 ## Overview
 
-This repository (`Veylune7/FlClash`, branch `kirz-098`) is a personal fork cleanly re-based onto upstream **[concord-net/FlClash](https://github.com/concord-net/FlClash)** `v0.9.8-pre.1+2` (commit `7fe521a`). The legacy 0.9.7 fork stays on branch `kirz` as a fallback. CI builds cover **Android (`arm64-v8a`)**, **Windows (`x64`)**, and **macOS (`arm64` + `amd64`)**.
+This repository (`Veylune7/FlClash`, branch `kirz-098`) is a personal fork cleanly re-based onto upstream **[concord-net/FlClash](https://github.com/concord-net/FlClash)** `v0.9.8-pre.1+2`. The legacy 0.9.7 fork stays on branch `kirz` as a fallback. CI builds cover **Android (`arm64-v8a`)**, **Windows (`x64`)**, and **macOS (`arm64` + `amd64`)**.
 
 | Item | Upstream FlClash | FlClash Fork (`kirz-098`) |
 | --- | --- | --- |

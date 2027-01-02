@@ -1,18 +1,18 @@
 # Kirz FlClash Fork 说明文档（`kirz-098` · 基于上游 v0.9.8 架构重构移植）
 
-> 本文档记录个人定制分支 `kirz-098`（基于 `concord-net/FlClash@main` v0.9.8 架构）的基线信息、Phase 0 + Phase 1 已完成定制、审计高危修复记录、CI 工作流适配与 Phase 2 ~ Phase 4 全量保留移植计划。旧版 0.9.7 定制完整保留于 `kirz` 分支（`f6ceb5f`）供随时回退与对照移植。
+> 本文档记录个人定制分支 `kirz-098`（基于 `concord-net/FlClash@main` v0.9.8 架构）的基线信息、Phase 0 + Phase 1 已完成定制、审计高危修复记录、CI 工作流适配与 Phase 2 ~ Phase 4 全量保留移植计划。旧版 0.9.7 定制完整保留于 `kirz` 分支供随时回退与对照移植。
 
 ---
 
 ## 1. 基线信息
 
 - **上游仓库**：`https://github.com/concord-net/FlClash.git`
-- **上游分支与基线 Commit**：`main` @ `7fe521aa`（`v0.9.8-pre.1+2`，`test(views): give the restore tests a downloads directory of their own`）
-- **新 Fork 分支**：`kirz-098`（旧 0.9.7 分支 `kirz` @ `f6ceb5f` 保留不删）
+- **上游分支与基线版本**：`main`（`v0.9.8-pre.1+2`，含 restore 测试独立下载目录提交）
+- **新 Fork 分支**：`kirz-098`（旧 0.9.7 分支 `kirz` 保留不删）
 - **子模块只读指针（未修改）**：
   - `concord`：`c6d556a108df6e2127832515b945c9c2cc086fa1`
   - `plugins/prism_ui`：`e5ade9163d68d64f653ab2a76811056a7a569370`
-- **应用版本（`pubspec.yaml`）**：`0.9.7+2026110401`（随上游 `7fe521aa` 基线）
+- **应用版本（`pubspec.yaml`）**：`0.9.7+2026110401`（随上游 `v0.9.8-pre.1+2` 基线）
 - **CI 工具链锁定**：Flutter `3.50.3` / Rust `1.100.0`（SHA 锁定 `dtolnay/rust-toolchain@fb72c7dba8678c49f2203198a77b99871dcab9f6`） / Android NDK `r28c` / Java `17`
 - **上游 0.9.8 架构变化背景**：持久化、订阅/脚本更新、备份恢复与更新检查已迁入独立 Rust 守护进程 `services/host`；Dart 侧移除 `dio`、`lib/database/backup.dart`、`lib/common/ip_quality.dart`、`lib/plugins/`；Android 侧移除 `ServiceStateMachine.kt`；构建钩子已改用 `CARGO_FLCLASH_SKIP_CORE` / `CARGO_FLCLASH_SKIP_BRIDGE` 与 `plugins/bridge/rust`。
 
@@ -45,7 +45,7 @@
 
 ## 3. 待办路线（Phase 2 ~ Phase 4 · 全量保留）
 
-旧 `kirz`（`f6ceb5f`）中的全部其余定制将按以下阶段完整迁移至 0.9.8 新架构（不做功能精简）：
+旧 `kirz` 分支中的全部其余定制将按以下阶段完整迁移至 0.9.8 新架构（不做功能精简）：
 
 ### Phase 2：节点核验与连接洞察
 

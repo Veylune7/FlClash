@@ -35,7 +35,7 @@ Android 独立包名并存 · 更新隔离与严格签名 · 磁贴配置名 · 
 
 ## 项目简介
 
-本仓库（`Veylune7/FlClash`，分支 `kirz-098`）是基于上游 **[concord-net/FlClash](https://github.com/concord-net/FlClash)** `v0.9.8-pre.1+2`（基线提交 `7fe521a`）重新切出并分阶段移植的个人定制 Fork（旧版 0.9.7 定制保留在 `kirz` 分支作为回退）。覆盖 **Android（`arm64-v8a`）、Windows（`x64`）与 macOS（`arm64` + `amd64`）** 三平台构建。
+本仓库（`Veylune7/FlClash`，分支 `kirz-098`）是基于上游 **[concord-net/FlClash](https://github.com/concord-net/FlClash)** `v0.9.8-pre.1+2` 重新切出并分阶段移植的个人定制 Fork（旧版 0.9.7 定制保留在 `kirz` 分支作为回退）。覆盖 **Android（`arm64-v8a`）、Windows（`x64`）与 macOS（`arm64` + `amd64`）** 三平台构建。
 
 | 项目 | 上游原版（FlClash） | 本 Fork（FlClash Fork / `kirz-098`） |
 | --- | --- | --- |
