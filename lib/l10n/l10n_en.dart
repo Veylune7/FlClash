@@ -6452,4 +6452,104 @@ class AppLocalizationsEn extends AppLocalizations {
   String landingNoneFor(Object name) {
     return '$name, no exit proxy';
   }
+
+  @override
+  String get kirz_proxyConfigInfo => 'Configuration info';
+
+  @override
+  String get kirz_proxyShareLink => 'Share link';
+
+  @override
+  String get kirz_proxyShareLinkUnavailable =>
+      'No share link is available for this node';
+
+  @override
+  String get kirz_proxyConfigUnavailable =>
+      'The configuration of this node could not be read';
+
+  @override
+  String get kirz_proxyConfigTapToCopy =>
+      'Tap YAML or share link to copy after confirmation';
+
+  @override
+  String get kirz_proxyShareLinkTapToReveal =>
+      'Tap to reveal YAML, share link and QR code';
+
+  @override
+  String get kirz_proxyShareLinkHidden => 'Hidden while Hide IP is enabled';
+
+  @override
+  String get kirz_proxyShareLinkCopyTitle => 'Copy share link';
+
+  @override
+  String get kirz_proxyShareLinkCopyWarning =>
+      'The share link contains server address and credentials. Only copy and share it with people you trust.';
+
+  @override
+  String get kirz_proxyPurityCheck => 'IP purity check';
+
+  @override
+  String get kirz_proxyOutboundIpFailed =>
+      'The outbound IP of this node could not be found';
+
+  @override
+  String get kirz_proxyPurityDirectBlocked =>
+      'Probe blocked: route fell back to DIRECT or reserved target';
+
+  @override
+  String get kirz_proxyPurityEmptyChains =>
+      'Probe blocked: outbound proxy chain is empty';
+
+  @override
+  String get kirz_ipInfoTitle => 'IP info';
+
+  @override
+  String get kirz_ipInfoRegion => 'Country/Region';
+
+  @override
+  String get kirz_ipInfoCity => 'City';
+
+  @override
+  String get kirz_ipInfoIsp => 'ISP';
+
+  @override
+  String get kirz_ipInfoUnavailable => 'Not available';
+
+  @override
+  String get kirz_ipInfoLocal =>
+      'Local or reserved address, not looked up online';
+
+  @override
+  String get kirz_ipInfoFailed => 'Online lookup failed, showing what is known';
+
+  @override
+  String get kirz_ipInfoCopyEndpoint => 'Copy address';
+
+  @override
+  String get kirz_ipInfoOnlineLookup => 'Look up online';
+
+  @override
+  String get kirz_ipInfoOnlineLookupNotice =>
+      'Sends the target IP to third-party services (api.ipquery.io / ipwho.is) to look up city and ISP';
+
+  @override
+  String get kirz_ipInfoLocalOnlyHint =>
+      'Showing local GeoIP info only. Tap Look up online to query third-party services with the target IP.';
+
+  @override
+  String get kirz_proxySensitiveConfig => 'Sensitive configuration';
+
+  @override
+  String get kirz_proxyYamlCopyTitle => 'Copy YAML';
+
+  @override
+  String get kirz_proxyYamlCopyWarning =>
+      'The YAML configuration contains server address and credentials. Only copy and share it with people you trust.';
+
+  @override
+  String get kirz_ipInfoTun => 'TUN virtual address, not looked up online';
+
+  @override
+  String get kirz_ipInfoPurityNotice =>
+      'Queries third-party IP quality services with the target IP';
 }

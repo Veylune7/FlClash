@@ -6438,4 +6438,106 @@ class AppLocalizationsRu extends AppLocalizations {
   String landingNoneFor(Object name) {
     return '$name, без выходного прокси';
   }
+
+  @override
+  String get kirz_proxyConfigInfo => 'Сведения о конфигурации';
+
+  @override
+  String get kirz_proxyShareLink => 'Ссылка для обмена';
+
+  @override
+  String get kirz_proxyShareLinkUnavailable =>
+      'Для этого узла нет ссылки для обмена';
+
+  @override
+  String get kirz_proxyConfigUnavailable =>
+      'Не удалось прочитать конфигурацию этого узла';
+
+  @override
+  String get kirz_proxyConfigTapToCopy =>
+      'Нажмите на YAML или ссылку, чтобы скопировать после подтверждения';
+
+  @override
+  String get kirz_proxyShareLinkTapToReveal =>
+      'Нажмите, чтобы показать YAML, ссылку и QR-код';
+
+  @override
+  String get kirz_proxyShareLinkHidden => 'Скрыто при включённом скрытии IP';
+
+  @override
+  String get kirz_proxyShareLinkCopyTitle => 'Скопировать ссылку';
+
+  @override
+  String get kirz_proxyShareLinkCopyWarning =>
+      'Ссылка содержит адрес сервера и учётные данные. Копируйте и передавайте её только доверенным лицам.';
+
+  @override
+  String get kirz_proxyPurityCheck => 'Проверка чистоты IP';
+
+  @override
+  String get kirz_proxyOutboundIpFailed =>
+      'Не удалось определить исходящий IP этого узла';
+
+  @override
+  String get kirz_proxyPurityDirectBlocked =>
+      'Проверка заблокирована: маршрут перешёл на DIRECT или зарезервированную цель';
+
+  @override
+  String get kirz_proxyPurityEmptyChains =>
+      'Проверка заблокирована: цепочка исходящего прокси пуста';
+
+  @override
+  String get kirz_ipInfoTitle => 'Сведения об IP';
+
+  @override
+  String get kirz_ipInfoRegion => 'Страна/Регион';
+
+  @override
+  String get kirz_ipInfoCity => 'Город';
+
+  @override
+  String get kirz_ipInfoIsp => 'Провайдер';
+
+  @override
+  String get kirz_ipInfoUnavailable => 'Недоступно';
+
+  @override
+  String get kirz_ipInfoLocal =>
+      'Локальный или зарезервированный адрес, онлайн-запрос не выполняется';
+
+  @override
+  String get kirz_ipInfoFailed =>
+      'Онлайн-запрос не удался, показаны известные данные';
+
+  @override
+  String get kirz_ipInfoCopyEndpoint => 'Копировать адрес';
+
+  @override
+  String get kirz_ipInfoOnlineLookup => 'Запросить онлайн';
+
+  @override
+  String get kirz_ipInfoOnlineLookupNotice =>
+      'Отправляет целевой IP сторонним сервисам (api.ipquery.io / ipwho.is) для определения города и провайдера';
+
+  @override
+  String get kirz_ipInfoLocalOnlyHint =>
+      'Показаны только локальные данные GeoIP. Нажмите «Запросить онлайн», чтобы отправить IP сторонним сервисам.';
+
+  @override
+  String get kirz_proxySensitiveConfig => 'Конфиденциальная конфигурация';
+
+  @override
+  String get kirz_proxyYamlCopyTitle => 'Скопировать YAML';
+
+  @override
+  String get kirz_proxyYamlCopyWarning =>
+      'Конфигурация YAML содержит адрес сервера и учётные данные. Копируйте и передавайте её только доверенным лицам.';
+
+  @override
+  String get kirz_ipInfoTun =>
+      'Виртуальный адрес TUN, онлайн-запрос не выполняется';
+
+  @override
+  String get kirz_ipInfoPurityNotice =>
+      'Запрашивает сторонние сервисы качества IP с целевым IP';
 }

@@ -6512,4 +6512,106 @@ class AppLocalizationsEs extends AppLocalizations {
   String landingNoneFor(Object name) {
     return '$name, sin proxy de salida';
   }
+
+  @override
+  String get kirz_proxyConfigInfo => 'Información de configuración';
+
+  @override
+  String get kirz_proxyShareLink => 'Enlace para compartir';
+
+  @override
+  String get kirz_proxyShareLinkUnavailable =>
+      'No hay enlace para compartir disponible para este nodo';
+
+  @override
+  String get kirz_proxyConfigUnavailable =>
+      'No se pudo leer la configuración de este nodo';
+
+  @override
+  String get kirz_proxyConfigTapToCopy =>
+      'Toca YAML o el enlace para copiar tras confirmar';
+
+  @override
+  String get kirz_proxyShareLinkTapToReveal =>
+      'Toca para mostrar YAML, enlace y código QR';
+
+  @override
+  String get kirz_proxyShareLinkHidden =>
+      'Oculto mientras Ocultar IP está activado';
+
+  @override
+  String get kirz_proxyShareLinkCopyTitle => 'Copiar enlace para compartir';
+
+  @override
+  String get kirz_proxyShareLinkCopyWarning =>
+      'El enlace contiene la dirección del servidor y credenciales. Cópialo y compártelo solo con personas de confianza.';
+
+  @override
+  String get kirz_proxyPurityCheck => 'Comprobación de pureza de IP';
+
+  @override
+  String get kirz_proxyOutboundIpFailed =>
+      'No se pudo obtener la IP de salida de este nodo';
+
+  @override
+  String get kirz_proxyPurityDirectBlocked =>
+      'Sondeo bloqueado: la ruta volvió a DIRECT o a un destino reservado';
+
+  @override
+  String get kirz_proxyPurityEmptyChains =>
+      'Sondeo bloqueado: la cadena de proxy saliente está vacía';
+
+  @override
+  String get kirz_ipInfoTitle => 'Información de IP';
+
+  @override
+  String get kirz_ipInfoRegion => 'País/Región';
+
+  @override
+  String get kirz_ipInfoCity => 'Ciudad';
+
+  @override
+  String get kirz_ipInfoIsp => 'ISP';
+
+  @override
+  String get kirz_ipInfoUnavailable => 'No disponible';
+
+  @override
+  String get kirz_ipInfoLocal =>
+      'Dirección local o reservada, no se consulta en línea';
+
+  @override
+  String get kirz_ipInfoFailed =>
+      'Error en la consulta en línea, se muestra lo conocido';
+
+  @override
+  String get kirz_ipInfoCopyEndpoint => 'Copiar dirección';
+
+  @override
+  String get kirz_ipInfoOnlineLookup => 'Consultar en línea';
+
+  @override
+  String get kirz_ipInfoOnlineLookupNotice =>
+      'Envía la IP de destino a servicios de terceros (api.ipquery.io / ipwho.is) para consultar ciudad y proveedor';
+
+  @override
+  String get kirz_ipInfoLocalOnlyHint =>
+      'Solo se muestra la información GeoIP local. Toca Consultar en línea para enviar la IP a servicios de terceros.';
+
+  @override
+  String get kirz_proxySensitiveConfig => 'Configuración sensible';
+
+  @override
+  String get kirz_proxyYamlCopyTitle => 'Copiar YAML';
+
+  @override
+  String get kirz_proxyYamlCopyWarning =>
+      'La configuración YAML contiene la dirección del servidor y credenciales. Cópiala y compártela solo con personas de confianza.';
+
+  @override
+  String get kirz_ipInfoTun => 'Dirección virtual TUN, no se consulta en línea';
+
+  @override
+  String get kirz_ipInfoPurityNotice =>
+      'Consulta servicios externos de calidad de IP con la IP de destino';
 }

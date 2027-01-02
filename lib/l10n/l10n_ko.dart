@@ -6204,4 +6204,97 @@ class AppLocalizationsKo extends AppLocalizations {
   String landingNoneFor(Object name) {
     return '$name, 출구 프록시 없음';
   }
+
+  @override
+  String get kirz_proxyConfigInfo => '구성 정보';
+
+  @override
+  String get kirz_proxyShareLink => '공유 링크';
+
+  @override
+  String get kirz_proxyShareLinkUnavailable => '이 노드에는 공유 링크가 제공되지 않습니다';
+
+  @override
+  String get kirz_proxyConfigUnavailable => '이 노드의 구성을 읽을 수 없습니다';
+
+  @override
+  String get kirz_proxyConfigTapToCopy => 'YAML 또는 공유 링크를 탭하여 확인 후 복사';
+
+  @override
+  String get kirz_proxyShareLinkTapToReveal => '탭하여 YAML, 공유 링크 및 QR 코드 표시';
+
+  @override
+  String get kirz_proxyShareLinkHidden => 'IP 숨기기가 활성화되어 표시되지 않습니다';
+
+  @override
+  String get kirz_proxyShareLinkCopyTitle => '공유 링크 복사';
+
+  @override
+  String get kirz_proxyShareLinkCopyWarning =>
+      '공유 링크에는 서버 주소와 인증 정보가 포함됩니다. 신뢰할 수 있는 대상에게만 복사하고 공유하세요.';
+
+  @override
+  String get kirz_proxyPurityCheck => 'IP 순도 검사';
+
+  @override
+  String get kirz_proxyOutboundIpFailed => '이 노드의 아웃바운드 IP를 가져올 수 없습니다';
+
+  @override
+  String get kirz_proxyPurityDirectBlocked =>
+      '프로브가 차단되었습니다: 경로가 DIRECT 또는 예약된 대상으로 폴백되었습니다';
+
+  @override
+  String get kirz_proxyPurityEmptyChains =>
+      '프로브가 차단되었습니다: 아웃바운드 프록시 체인이 비어 있습니다';
+
+  @override
+  String get kirz_ipInfoTitle => 'IP 정보';
+
+  @override
+  String get kirz_ipInfoRegion => '국가/지역';
+
+  @override
+  String get kirz_ipInfoCity => '도시';
+
+  @override
+  String get kirz_ipInfoIsp => 'ISP';
+
+  @override
+  String get kirz_ipInfoUnavailable => '사용할 수 없음';
+
+  @override
+  String get kirz_ipInfoLocal => '로컬 또는 예약된 주소이므로 온라인 조회하지 않습니다';
+
+  @override
+  String get kirz_ipInfoFailed => '온라인 조회에 실패하여 알려진 정보만 표시합니다';
+
+  @override
+  String get kirz_ipInfoCopyEndpoint => '주소 복사';
+
+  @override
+  String get kirz_ipInfoOnlineLookup => '온라인으로 조회';
+
+  @override
+  String get kirz_ipInfoOnlineLookupNotice =>
+      '도시와 ISP를 조회하기 위해 대상 IP를 외부 서비스(api.ipquery.io / ipwho.is)로 전송합니다';
+
+  @override
+  String get kirz_ipInfoLocalOnlyHint =>
+      '로컬 GeoIP 정보만 표시됩니다. 대상 IP로 외부 서비스를 조회하려면 온라인으로 조회를 탭하세요.';
+
+  @override
+  String get kirz_proxySensitiveConfig => '민감한 구성 정보';
+
+  @override
+  String get kirz_proxyYamlCopyTitle => 'YAML 복사';
+
+  @override
+  String get kirz_proxyYamlCopyWarning =>
+      'YAML 구성에는 서버 주소와 인증 정보가 포함됩니다. 신뢰할 수 있는 대상에게만 복사하고 공유하세요.';
+
+  @override
+  String get kirz_ipInfoTun => 'TUN 가상 주소이므로 온라인 조회하지 않습니다';
+
+  @override
+  String get kirz_ipInfoPurityNotice => '대상 IP로 외부 IP 품질 서비스에 조회합니다';
 }

@@ -11114,6 +11114,151 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}, no exit proxy'**
   String landingNoneFor(Object name);
+  /// No description provided for @kirz_proxyConfigInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration info'**
+  String get kirz_proxyConfigInfo;
+  /// No description provided for @kirz_proxyShareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link'**
+  String get kirz_proxyShareLink;
+  /// No description provided for @kirz_proxyShareLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No share link is available for this node'**
+  String get kirz_proxyShareLinkUnavailable;
+  /// No description provided for @kirz_proxyConfigUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The configuration of this node could not be read'**
+  String get kirz_proxyConfigUnavailable;
+  /// No description provided for @kirz_proxyConfigTapToCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap YAML or share link to copy after confirmation'**
+  String get kirz_proxyConfigTapToCopy;
+  /// No description provided for @kirz_proxyShareLinkTapToReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to reveal YAML, share link and QR code'**
+  String get kirz_proxyShareLinkTapToReveal;
+  /// No description provided for @kirz_proxyShareLinkHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden while Hide IP is enabled'**
+  String get kirz_proxyShareLinkHidden;
+  /// No description provided for @kirz_proxyShareLinkCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy share link'**
+  String get kirz_proxyShareLinkCopyTitle;
+  /// No description provided for @kirz_proxyShareLinkCopyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The share link contains server address and credentials. Only copy and share it with people you trust.'**
+  String get kirz_proxyShareLinkCopyWarning;
+  /// No description provided for @kirz_proxyPurityCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'IP purity check'**
+  String get kirz_proxyPurityCheck;
+  /// No description provided for @kirz_proxyOutboundIpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The outbound IP of this node could not be found'**
+  String get kirz_proxyOutboundIpFailed;
+  /// No description provided for @kirz_proxyPurityDirectBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe blocked: route fell back to DIRECT or reserved target'**
+  String get kirz_proxyPurityDirectBlocked;
+  /// No description provided for @kirz_proxyPurityEmptyChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe blocked: outbound proxy chain is empty'**
+  String get kirz_proxyPurityEmptyChains;
+  /// No description provided for @kirz_ipInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'IP info'**
+  String get kirz_ipInfoTitle;
+  /// No description provided for @kirz_ipInfoRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Country/Region'**
+  String get kirz_ipInfoRegion;
+  /// No description provided for @kirz_ipInfoCity.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get kirz_ipInfoCity;
+  /// No description provided for @kirz_ipInfoIsp.
+  ///
+  /// In en, this message translates to:
+  /// **'ISP'**
+  String get kirz_ipInfoIsp;
+  /// No description provided for @kirz_ipInfoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get kirz_ipInfoUnavailable;
+  /// No description provided for @kirz_ipInfoLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local or reserved address, not looked up online'**
+  String get kirz_ipInfoLocal;
+  /// No description provided for @kirz_ipInfoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Online lookup failed, showing what is known'**
+  String get kirz_ipInfoFailed;
+  /// No description provided for @kirz_ipInfoCopyEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy address'**
+  String get kirz_ipInfoCopyEndpoint;
+  /// No description provided for @kirz_ipInfoOnlineLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up online'**
+  String get kirz_ipInfoOnlineLookup;
+  /// No description provided for @kirz_ipInfoOnlineLookupNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends the target IP to third-party services (api.ipquery.io / ipwho.is) to look up city and ISP'**
+  String get kirz_ipInfoOnlineLookupNotice;
+  /// No description provided for @kirz_ipInfoLocalOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing local GeoIP info only. Tap Look up online to query third-party services with the target IP.'**
+  String get kirz_ipInfoLocalOnlyHint;
+  /// No description provided for @kirz_proxySensitiveConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitive configuration'**
+  String get kirz_proxySensitiveConfig;
+  /// No description provided for @kirz_proxyYamlCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy YAML'**
+  String get kirz_proxyYamlCopyTitle;
+  /// No description provided for @kirz_proxyYamlCopyWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The YAML configuration contains server address and credentials. Only copy and share it with people you trust.'**
+  String get kirz_proxyYamlCopyWarning;
+  /// No description provided for @kirz_ipInfoTun.
+  ///
+  /// In en, this message translates to:
+  /// **'TUN virtual address, not looked up online'**
+  String get kirz_ipInfoTun;
+  /// No description provided for @kirz_ipInfoPurityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Queries third-party IP quality services with the target IP'**
+  String get kirz_ipInfoPurityNotice;
 }
 
 class _AppLocalizationsDelegate

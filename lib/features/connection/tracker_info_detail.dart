@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core_session_builder.dart';
 import 'detail_tabs.dart';
+import 'ip_info_lookup.dart';
+import 'ip_info_sheet.dart';
 import 'mitm_exchanges.dart';
 import 'tracker_detail_parts.dart';
 import 'tracker_mitm_host.dart';
@@ -198,20 +200,31 @@ class TrackerInfoDetailView extends StatelessWidget {
     return generateSection(
       title: appLocalizations.address,
       items: [
-        ..._buildRows(copyable: true, [
-          (
-            appLocalizations.source,
-            trackerEndpointText(metadata.sourceIP, metadata.sourcePort),
+        if (metadata.sourceIP.isNotEmpty)
+          IpInfoEntry(
+            title: appLocalizations.source,
+            ip: metadata.sourceIP,
+            value: trackerEndpointText(metadata.sourceIP, metadata.sourcePort),
           ),
-          (
-            appLocalizations.destination,
-            trackerEndpointText(
+        if (metadata.destinationIP.isNotEmpty)
+          IpInfoEntry(
+            title: appLocalizations.destination,
+            ip: metadata.destinationIP,
+            value: trackerEndpointText(
               metadata.destinationIP,
               metadata.destinationPort,
             ),
+            known: IpDetails.known(
+              metadata.destinationGeoIP,
+              metadata.destinationIPASN,
+            ),
           ),
-          (appLocalizations.remoteDestination, metadata.remoteDestination),
-        ]),
+        if (metadata.remoteDestination.isNotEmpty)
+          IpInfoEntry(
+            title: appLocalizations.remoteDestination,
+            ip: metadata.remoteDestination,
+            value: metadata.remoteDestination,
+          ),
         ..._buildRows(copyable: true, [(appLocalizations.host, metadata.host)]),
         ..._buildRows([
           (

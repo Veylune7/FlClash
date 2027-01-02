@@ -1520,9 +1520,9 @@ void main() {
     );
     expect(speeds(), findsNWidgets(2));
 
-    await tester.tap(find.text('1.1.1.1:443').last);
+    await tester.tap(find.text('Host'));
     await tester.pump();
-    expect(copied, ['1.1.1.1:443']);
+    expect(copied, ['alpha.test']);
     final created = find.ancestor(
       of: find.text('Creation time'),
       matching: find.byType(DetailRow),
@@ -1530,7 +1530,7 @@ void main() {
     await tester.ensureVisible(created);
     await tester.tap(created);
     await tester.pump();
-    expect(copied, ['1.1.1.1:443']);
+    expect(copied, ['alpha.test']);
 
     live = [];
     await tester.pump(const Duration(seconds: 1));

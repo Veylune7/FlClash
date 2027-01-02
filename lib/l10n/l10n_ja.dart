@@ -6113,4 +6113,96 @@ class AppLocalizationsJa extends AppLocalizations {
   String landingNoneFor(Object name) {
     return '$name、出口プロキシなし';
   }
+
+  @override
+  String get kirz_proxyConfigInfo => '設定情報';
+
+  @override
+  String get kirz_proxyShareLink => '共有リンク';
+
+  @override
+  String get kirz_proxyShareLinkUnavailable => 'このノードでは共有リンクを生成できません';
+
+  @override
+  String get kirz_proxyConfigUnavailable => 'このノードの設定を読み取れませんでした';
+
+  @override
+  String get kirz_proxyConfigTapToCopy => 'YAML または共有リンクをタップし、確認後にコピー';
+
+  @override
+  String get kirz_proxyShareLinkTapToReveal => 'タップして YAML、共有リンク、QRコードを表示';
+
+  @override
+  String get kirz_proxyShareLinkHidden => 'IP を非表示が有効なため表示されません';
+
+  @override
+  String get kirz_proxyShareLinkCopyTitle => '共有リンクをコピー';
+
+  @override
+  String get kirz_proxyShareLinkCopyWarning =>
+      '共有リンクにはサーバーアドレスや認証情報が含まれます。信頼できる相手のみと共有してください。';
+
+  @override
+  String get kirz_proxyPurityCheck => 'IP 純度チェック';
+
+  @override
+  String get kirz_proxyOutboundIpFailed => 'このノードの送信 IP を取得できませんでした';
+
+  @override
+  String get kirz_proxyPurityDirectBlocked =>
+      'プローブをブロックしました：ルートが DIRECT または予約ターゲットにフォールバックしました';
+
+  @override
+  String get kirz_proxyPurityEmptyChains => 'プローブをブロックしました：送信プロキシチェーンが空です';
+
+  @override
+  String get kirz_ipInfoTitle => 'IP 情報';
+
+  @override
+  String get kirz_ipInfoRegion => '国・地域';
+
+  @override
+  String get kirz_ipInfoCity => '都市';
+
+  @override
+  String get kirz_ipInfoIsp => 'ISP';
+
+  @override
+  String get kirz_ipInfoUnavailable => '利用不可';
+
+  @override
+  String get kirz_ipInfoLocal => 'ローカルまたは予約アドレスのためオンライン照会しません';
+
+  @override
+  String get kirz_ipInfoFailed => 'オンライン照会に失敗しました。既知の情報を表示します';
+
+  @override
+  String get kirz_ipInfoCopyEndpoint => 'アドレスをコピー';
+
+  @override
+  String get kirz_ipInfoOnlineLookup => 'オンラインで照会';
+
+  @override
+  String get kirz_ipInfoOnlineLookupNotice =>
+      '都市と ISP を照会するため、対象 IP を外部サービス（api.ipquery.io / ipwho.is）に送信します';
+
+  @override
+  String get kirz_ipInfoLocalOnlyHint =>
+      'ローカルの GeoIP 情報のみを表示しています。外部サービスへ対象 IP を送信して照会するには「オンラインで照会」をタップしてください。';
+
+  @override
+  String get kirz_proxySensitiveConfig => '機密設定情報';
+
+  @override
+  String get kirz_proxyYamlCopyTitle => 'YAML をコピー';
+
+  @override
+  String get kirz_proxyYamlCopyWarning =>
+      'YAML 設定にはサーバーアドレスや認証情報が含まれます。信頼できる相手のみと共有してください。';
+
+  @override
+  String get kirz_ipInfoTun => 'TUN 仮想アドレスのためオンライン照会しません';
+
+  @override
+  String get kirz_ipInfoPurityNotice => '対象 IP を使って外部の IP 品質サービスに照会します';
 }

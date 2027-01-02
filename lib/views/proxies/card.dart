@@ -11,8 +11,11 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config_info_sheet.dart';
+import 'inspect_sheet.dart';
 import 'multiplier_badge.dart';
 import 'path_mark.dart';
+import 'purity_sheet.dart';
 
 void selectGroupProxy(
   WidgetRef ref, {
@@ -157,6 +160,28 @@ class ProxyCard extends ConsumerWidget {
           label: appLocalizations.addToLocalProxies,
           onPressed: hasCore ? () => _handleAddToLocalProxies(ref) : null,
         ),
+      if (_isNode(proxy)) ...[
+        PopupMenuItem(
+          glyph: AppGlyphs.info,
+          label: appLocalizations.kirz_proxyConfigInfo,
+          onPressed: hasCore
+              ? () => ProxyInspectSheet.show(
+                  context,
+                  ProxyConfigInfoSheet(proxyName: proxy.name),
+                )
+              : null,
+        ),
+        PopupMenuItem(
+          glyph: AppGlyphs.radar,
+          label: appLocalizations.kirz_proxyPurityCheck,
+          onPressed: hasCore
+              ? () => ProxyInspectSheet.show(
+                  context,
+                  ProxyPuritySheet(proxyName: proxy.name),
+                )
+              : null,
+        ),
+      ],
     ];
   }
 

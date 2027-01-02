@@ -6036,4 +6036,95 @@ class AppLocalizationsZh extends AppLocalizations {
   String landingNoneFor(Object name) {
     return '$name，没有落地';
   }
+
+  @override
+  String get kirz_proxyConfigInfo => '配置信息';
+
+  @override
+  String get kirz_proxyShareLink => '分享链接';
+
+  @override
+  String get kirz_proxyShareLinkUnavailable => '该节点暂不支持生成分享链接';
+
+  @override
+  String get kirz_proxyConfigUnavailable => '无法读取该节点的配置';
+
+  @override
+  String get kirz_proxyConfigTapToCopy => '点击 YAML 或分享链接，确认后可复制';
+
+  @override
+  String get kirz_proxyShareLinkTapToReveal => '点击展开 YAML、分享链接与二维码';
+
+  @override
+  String get kirz_proxyShareLinkHidden => '已开启隐藏 IP，不显示 YAML、明文链接与二维码';
+
+  @override
+  String get kirz_proxyShareLinkCopyTitle => '复制分享链接';
+
+  @override
+  String get kirz_proxyShareLinkCopyWarning =>
+      '分享链接包含服务器地址与凭据等敏感信息，请仅在可信环境中复制和分享。';
+
+  @override
+  String get kirz_proxyPurityCheck => '纯净度检测';
+
+  @override
+  String get kirz_proxyOutboundIpFailed => '无法获取该节点的出口 IP';
+
+  @override
+  String get kirz_proxyPurityDirectBlocked => '已拦截：链路回退到 DIRECT 或内置保留目标，禁止探测';
+
+  @override
+  String get kirz_proxyPurityEmptyChains => '已拦截：节点链路为空，无法确认代理出口';
+
+  @override
+  String get kirz_ipInfoTitle => 'IP 信息';
+
+  @override
+  String get kirz_ipInfoRegion => '国家/地区';
+
+  @override
+  String get kirz_ipInfoCity => '城市';
+
+  @override
+  String get kirz_ipInfoIsp => '运营商';
+
+  @override
+  String get kirz_ipInfoUnavailable => '暂不可用';
+
+  @override
+  String get kirz_ipInfoLocal => '本地或保留地址，不进行在线查询';
+
+  @override
+  String get kirz_ipInfoFailed => '在线查询失败，仅显示已知信息';
+
+  @override
+  String get kirz_ipInfoCopyEndpoint => '复制地址';
+
+  @override
+  String get kirz_ipInfoOnlineLookup => '在线查询 IP 详情';
+
+  @override
+  String get kirz_ipInfoOnlineLookupNotice =>
+      '点击后会将目标 IP 发送至第三方服务（api.ipquery.io / ipwho.is）以查询城市与运营商';
+
+  @override
+  String get kirz_ipInfoLocalOnlyHint =>
+      '当前仅显示内核本地 GeoIP 信息；点击“在线查询 IP 详情”才会将目标 IP 发送给第三方服务。';
+
+  @override
+  String get kirz_proxySensitiveConfig => '敏感配置信息';
+
+  @override
+  String get kirz_proxyYamlCopyTitle => '复制 YAML';
+
+  @override
+  String get kirz_proxyYamlCopyWarning =>
+      'YAML 配置包含服务器地址与凭据等敏感信息，请仅在可信环境中复制和分享。';
+
+  @override
+  String get kirz_ipInfoTun => 'TUN 虚拟地址，不进行在线查询';
+
+  @override
+  String get kirz_ipInfoPurityNotice => '点击后会使用目标 IP 向第三方质量服务发起评分查询';
 }
