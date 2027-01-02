@@ -267,6 +267,7 @@ void main() {
         contains(currentAppLocalizations.coreUnavailableTip),
       );
 
+      await tester.pumpWidget(const SizedBox.shrink());
       final pending = Completer<JsonMap?>();
       when(
         () => mocks.api.proxyDefinition('Node'),
@@ -289,9 +290,11 @@ void main() {
         ),
       );
       await tester.pump();
+      verify(() => mocks.api.proxyDefinition('Node')).called(1);
       await tester.pumpWidget(const SizedBox.shrink());
       pending.complete({'name': 'Node', 'type': 'ss'});
       await tester.pump();
+      verifyNever(() => mocks.api.encodeLinks(any()));
       expect(tester.takeException(), isNull);
     });
   });
@@ -449,6 +452,7 @@ void main() {
       tester,
     ) async {
       final pending = Completer<ExitEntry>();
+      var started = false;
       late AnsweredExits exits;
 
       setTestView(tester, _view);
@@ -463,13 +467,17 @@ void main() {
             coreHasConfigProvider.overrideWithValue(true),
             groupsProvider.overrideWithValue(const []),
             outboundIpProbeProvider.overrideWith(
-              () => exits = AnsweredExits((_) => pending.future),
+              () => exits = AnsweredExits((_) {
+                started = true;
+                return pending.future;
+              }),
             ),
           ],
           child: const HostScaffold(body: ProxyPuritySheet(proxyName: 'Node')),
         ),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(started, isTrue);
       expect(exits.watched, {'Node'});
 
       await tester.pumpWidget(const SizedBox.shrink());

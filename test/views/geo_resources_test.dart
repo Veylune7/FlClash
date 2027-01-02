@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
@@ -185,13 +186,16 @@ void main() {
   hostWidgets('an update of all tells once how many failed, and which', (
     tester,
   ) async {
-    widgetStore.run.answers['resources.update_all'] = (_) => const [
-      {
-        'item': 'geo_resource_ASN',
-        'message': 'no such host',
-        'data': {'kind': 'internal'},
-      },
-    ];
+    widgetStore.run.answers['resources.update'] = (params) {
+      if (params['kind'] == 'geo' && params['id'] == GeoResource.ASN.name) {
+        throw const CoreMethodException(
+          code: 'internal',
+          message: 'no such host',
+          details: {'kind': 'internal'},
+        );
+      }
+      return null;
+    };
     await pumpPage(tester);
     final l10n = currentAppLocalizations;
     await tester.tap(find.byGlyph(AppGlyphs.sync));
@@ -219,14 +223,13 @@ void main() {
       addTearDown(() => home.deleteSync(recursive: true));
       await useAppPaths(home);
 
-      final script = Script(
-        id: 9,
-        label: 'Far script',
-        url: 'https://example.com/a.js',
-        lastUpdateTime: DateTime(2026),
+      const farRuleSet = ClashProvider(
+        id: 200,
+        label: 'Far rule set',
+        url: 'https://example.com/far.yaml',
       );
       late final File file;
-      await tester.runAsync(() async => file = File(await script.path));
+      await tester.runAsync(() async => file = File(await farRuleSet.path));
       file
         ..createSync(recursive: true)
         ..writeAsBytesSync([0]);
@@ -242,9 +245,10 @@ void main() {
                   label: 'Set $i',
                   url: 'https://example.com/$i.yaml',
                 ),
+              farRuleSet,
             ]),
           ),
-          scriptsProvider.overrideWith(() => TestScripts([script])),
+          scriptsProvider.overrideWith(() => TestScripts(const [])),
           mitmModulesProvider.overrideWith(() => TestMitmModules(const [])),
         ],
       );
@@ -259,17 +263,17 @@ void main() {
       );
       await settle(tester);
       expect(find.text('ASN'), findsOneWidget);
-      expect(find.text('Far script'), findsNothing);
+      expect(find.text('Far rule set'), findsNothing);
 
       final updatingKeys = container.read(updatingKeysProvider.notifier);
-      final operation = updatingKeys.start(script.updatingKey);
+      final operation = updatingKeys.start(farRuleSet.updatingKey);
       await settle(tester);
       file.writeAsBytesSync(List.filled(2048, 0));
-      updatingKeys.stop(script.updatingKey, operation);
+      updatingKeys.stop(farRuleSet.updatingKey, operation);
       await settle(tester);
 
       await tester.scrollUntilVisible(
-        find.text('Far script'),
+        find.text('Far rule set'),
         400,
         scrollable: find.byType(Scrollable).first,
       );

@@ -150,8 +150,7 @@ void main() {
       overrides: [
         iconSetsProvider.overrideWith(TestIconSets.new),
         clashProvidersProvider.overrideWith(TestClashProviders.new),
-        scriptsProvider.overrideWith(_LockedScripts.new),
-        mitmModulesProvider.overrideWith(TestMitmModules.new),
+        mitmModulesProvider.overrideWith(_LockedModules.new),
       ],
     );
     await show(tester, container, const ResourcesView());
