@@ -6,6 +6,11 @@ import 'package:yaml/yaml.dart';
 
 String _read(String path) => File(path).readAsStringSync();
 
+/// The Android build installs beside the original; the other platforms and the
+/// channel names shared with the native side keep [appName] and [packageName].
+const _androidAppName = 'FlClash Fork';
+const _androidPackageName = 'com.follow.clash.fork';
+
 YamlMap _yaml(String path) => loadYaml(_read(path)) as YamlMap;
 
 void main() {
@@ -146,14 +151,20 @@ void main() {
     );
   });
 
-  test('Android installs and labels the launcher as the app', () {
+  test('Android installs beside the original under the Fork identity', () {
     expect(
       _read('android/common/src/main/res/values/strings.xml'),
-      contains('<string name="app_name">$appName</string>'),
+      contains('<string name="app_name">$_androidAppName</string>'),
     );
     expect(
       _read('android/app/build.gradle.kts'),
-      contains('applicationId = "$packageName"'),
+      contains('applicationId = "$_androidPackageName"'),
     );
+    final manifests = [
+      'android/app/src/main/AndroidManifest.xml',
+      'android/common/src/main/AndroidManifest.xml',
+      'android/service/src/main/AndroidManifest.xml',
+    ].map(_read).join();
+    expect(manifests, isNot(contains('"$packageName.')));
   });
 }
