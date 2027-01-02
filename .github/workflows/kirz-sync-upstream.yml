@@ -1,0 +1,343 @@
+name: Kirz Sync Upstream (concord-net/FlClash main)
+
+on:
+  schedule:
+    - cron: '17 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: kirz-sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: concord-net/FlClash
+  UPSTREAM_BRANCH: main
+  TARGET_BRANCH: kirz-098
+
+jobs:
+  sync:
+    name: Sync concord-net/FlClash main into kirz-098
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          ref: ${{ env.TARGET_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || github.token }}
+
+      - name: Fetch upstream and merge into kirz-098
+        id: sync
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_SYNC_PAT: ${{ secrets.SYNC_PAT != '' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+
+          protected_files=(
+            ".gitattributes"
+            ".github/workflows/kirz-build-android.yml"
+            ".github/workflows/kirz-build-macos.yml"
+            ".github/workflows/kirz-build-windows.yml"
+            ".github/workflows/kirz-sync-upstream.yml"
+            "KIRZ_FORK_NOTES.md"
+            "README.md"
+            "README_zh_CN.md"
+            "android/app/build.gradle.kts"
+            "android/app/proguard-rules.pro"
+            "android/app/src/main/AndroidManifest.xml"
+            "android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl"
+            "android/app/src/main/kotlin/com/follow/clash/MainActivity.kt"
+            "android/app/src/main/kotlin/com/follow/clash/TileLabel.kt"
+            "android/app/src/main/kotlin/com/follow/clash/TileService.kt"
+            "android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt"
+            "android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt"
+            "android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt"
+            "android/common/src/main/res/values/strings.xml"
+            "android/tests/app/TileLabelTest.kt"
+            "lib/common/constant.dart"
+            "lib/common/shizuku.dart"
+            "lib/views/config/shizuku_keep_alive.dart"
+            "lib/views/proxies/card.dart"
+            "lib/views/proxies/multiplier_badge.dart"
+            "patches/concord/0001-probe-speed-test.patch"
+            "services/host/src/engine/app_update/release.rs"
+            "services/host/src/settings/app.rs"
+            "test/common/shizuku_test.dart"
+            "test/tool/app_identity_test.dart"
+            "test/views/multiplier_badge_test.dart"
+            "tool/apply_concord_patches.sh"
+          )
+
+          create_notification_issue() {
+            local title="$1"
+            local body="$2"
+            {
+              echo "## ${title}"
+              echo
+              printf '%s\n' "${body}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error title=${title}::Upstream sync requires attention; see Job Summary for full details."
+
+            local has_issues
+            has_issues="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_issues' 2>/dev/null || echo false)"
+            if [[ "${has_issues}" != "true" ]]; then
+              echo "::warning::Repository Issues are disabled; skipped creating GitHub Issue and wrote alert to Job Summary."
+              return 0
+            fi
+
+            local existing_number
+            existing_number="$(
+              gh issue list \
+                --repo "${GITHUB_REPOSITORY}" \
+                --state open \
+                --limit 50 \
+                --json number,title 2>/dev/null |
+                jq -r --arg t "${title}" 'map(select(.title == $t)) | .[0].number // ""' || true
+            )"
+            if [[ -n "${existing_number}" ]]; then
+              gh issue comment "${existing_number}" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --body "${body}" || echo "::warning::Failed to comment on Issue #${existing_number}; alert recorded in Job Summary."
+            else
+              gh issue create \
+                --repo "${GITHUB_REPOSITORY}" \
+                --title "${title}" \
+                --body "${body}" || echo "::warning::Failed to create GitHub Issue; alert recorded in Job Summary."
+            fi
+          }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+
+          before_sha="$(git rev-parse HEAD)"
+          upstream_sha="$(git rev-parse "upstream/${UPSTREAM_BRANCH}")"
+          today_utc="$(date -u +%Y-%m-%d)"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          if git merge-base --is-ancestor "${upstream_sha}" HEAD; then
+            echo "Already up to date with ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${upstream_sha:0:12})."
+            {
+              echo "## 上游同步完成（无新提交）"
+              echo
+              echo "- 分支：\`${TARGET_BRANCH}\` (\`${before_sha:0:12}\`)"
+              echo "- 上游：\`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha:0:12}\`)"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          set +e
+          git merge --no-edit --no-ff "upstream/${UPSTREAM_BRANCH}" \
+            -m "chore(sync): merge ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${upstream_sha:0:12})"
+          merge_status=$?
+          set -e
+
+          if [[ "${merge_status}" -ne 0 ]]; then
+            mapfile -t conflicts < <(git diff --name-only --diff-filter=U | sort)
+            git merge --abort || true
+
+            conflict_summary=""
+            if [[ "${#conflicts[@]}" -eq 0 ]]; then
+              conflict_summary="unknown-conflict"
+            elif [[ "${#conflicts[@]}" -le 3 ]]; then
+              conflict_summary="$(IFS=', '; echo "${conflicts[*]}")"
+            else
+              conflict_summary="${conflicts[0]}, ${conflicts[1]}, ${conflicts[2]} (+$(( ${#conflicts[@]} - 3 )) more)"
+            fi
+
+            issue_title="[Upstream Sync Conflict ${today_utc}] ${conflict_summary}"
+            if [[ "${#issue_title}" -gt 240 ]]; then
+              issue_title="${issue_title:0:237}..."
+            fi
+
+            conflict_md=""
+            for file in "${conflicts[@]}"; do
+              marker=""
+              for protected in "${protected_files[@]}"; do
+                if [[ "${file}" == "${protected}" ]]; then
+                  marker=" **(protected fork file)**"
+                  break
+                fi
+              done
+              conflict_md+="- \`${file}\`${marker}"$'\n'
+            done
+
+            issue_body="$(cat <<EOF
+          定时同步 \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` 到 \`${TARGET_BRANCH}\` 时发生合并冲突，已自动中止合并。
+
+          - **日期 (UTC)**: \`${today_utc}\`
+          - **本地 HEAD**: \`${before_sha}\`
+          - **上游提交**: \`${upstream_sha}\`
+          - **Workflow Run**: ${run_url}
+
+          ### 冲突文件（共 ${#conflicts[@]} 个）
+
+          ${conflict_md}
+          ### 本地手动解决步骤
+
+          \`\`\`bash
+          git fetch origin ${TARGET_BRANCH}
+          git checkout ${TARGET_BRANCH}
+          git remote add upstream https://github.com/${UPSTREAM_REPO}.git 2>/dev/null || true
+          git fetch upstream ${UPSTREAM_BRANCH}
+          git merge upstream/${UPSTREAM_BRANCH}
+          # 若 arb/intl_*.arb 与 lib/l10n/*.dart 同时冲突，先合并 arb JSON 键再执行 flutter gen-l10n 重新生成 lib/l10n/*.dart
+          git push origin ${TARGET_BRANCH}
+          \`\`\`
+          EOF
+          )"
+
+            create_notification_issue "${issue_title}" "${issue_body}"
+            echo "Merge conflict detected (${#conflicts[@]} files). Notification issue created." >&2
+            exit 1
+          fi
+
+          guard_errors=()
+          expect() {
+            # expect <fixed string> <file> <message>
+            grep -Fq -- "$1" "$2" 2>/dev/null || guard_errors+=("$3")
+          }
+          refuse() {
+            # refuse <fixed string> <file> <message>
+            if grep -Fq -- "$1" "$2" 2>/dev/null; then guard_errors+=("$3"); fi
+          }
+
+          expect '*.patch text eol=lf' .gitattributes ".gitattributes missing LF rule for *.patch"
+          expect '*.sh text eol=lf' .gitattributes ".gitattributes missing LF rule for *.sh"
+          expect 'core.autocrlf false' .github/workflows/kirz-build-windows.yml "kirz-build-windows.yml missing core.autocrlf false"
+          expect 'has_issues' .github/workflows/kirz-sync-upstream.yml "kirz-sync-upstream.yml missing has_issues check"
+          expect 'Veylune7/FlClash' README.md "README.md missing Veylune7/FlClash fork documentation"
+          expect 'Veylune7/FlClash' README_zh_CN.md "README_zh_CN.md missing Veylune7/FlClash fork documentation"
+
+          # Android identity and signing
+          expect 'applicationId = "com.follow.clash.fork"' android/app/build.gradle.kts "build.gradle.kts missing applicationId com.follow.clash.fork"
+          expect 'REQUIRE_RELEASE_SIGNING' android/app/build.gradle.kts "build.gradle.kts missing REQUIRE_RELEASE_SIGNING guard"
+          expect 'Refusing to fall back to debug signing' android/app/build.gradle.kts "build.gradle.kts missing release task signing guard"
+          refuse 'signingConfigs.getByName("debug")' android/app/build.gradle.kts "build.gradle.kts falls back to debug signing"
+          expect '<string name="app_name">FlClash Fork</string>' android/common/src/main/res/values/strings.xml "strings.xml missing FlClash Fork app_name"
+
+          # Shizuku keep-alive
+          expect 'dev.rikka.shizuku:api' android/app/build.gradle.kts "build.gradle.kts missing Shizuku API dependency"
+          expect 'dev.rikka.shizuku:provider' android/app/build.gradle.kts "build.gradle.kts missing Shizuku provider dependency"
+          expect 'rikka.shizuku.ShizukuProvider' android/app/src/main/AndroidManifest.xml "AndroidManifest.xml missing ShizukuProvider declaration"
+          expect 'com.follow.clash.shizuku.KeepAliveUserService' android/app/proguard-rules.pro "proguard-rules.pro missing KeepAliveUserService keep rule"
+          expect 'ShizukuPlugin' android/app/src/main/kotlin/com/follow/clash/MainActivity.kt "MainActivity.kt missing ShizukuPlugin registration"
+
+          # Update isolation (services/host checks the original's releases otherwise)
+          expect 'Veylune7/FlClash' services/host/src/engine/app_update/release.rs "release.rs no longer points at Veylune7/FlClash"
+          refuse 'concord-net/FlClash' services/host/src/engine/app_update/release.rs "release.rs points at concord-net/FlClash"
+          expect '("autoCheckUpdate", Flag, "false")' services/host/src/settings/app.rs "settings/app.rs autoCheckUpdate no longer defaults to false"
+          expect "const repository = 'Veylune7/FlClash'" lib/common/constant.dart "lib/common/constant.dart repository no longer Veylune7/FlClash"
+
+          # Tile label and multiplier badge
+          expect 'TileLabel' android/app/src/main/kotlin/com/follow/clash/TileService.kt "TileService.kt missing TileLabel"
+          expect 'MultiplierBadge' lib/views/proxies/card.dart "lib/views/proxies/card.dart missing MultiplierBadge"
+
+          # Concord patches: 0001 stays in the repository but is not applied before Phase 3
+          expect '[[ ! -e "${CONCORD_DIR}/.git" ]]' tool/apply_concord_patches.sh "apply_concord_patches.sh no longer checks the submodule .git"
+          for workflow in .github/workflows/kirz-build-*.yml; do
+            refuse 'apply_concord_patches' "${workflow}" "${workflow} applies concord patches before the Phase 3 rebase"
+          done
+
+          for req_file in \
+            KIRZ_FORK_NOTES.md \
+            android/app/src/main/aidl/com/follow/clash/shizuku/IKeepAliveService.aidl \
+            android/app/src/main/kotlin/com/follow/clash/TileLabel.kt \
+            android/app/src/main/kotlin/com/follow/clash/plugins/ShizukuPlugin.kt \
+            android/app/src/main/kotlin/com/follow/clash/shizuku/KeepAliveUserService.kt \
+            android/app/src/main/kotlin/com/follow/clash/shizuku/ShizukuKeepAliveManager.kt \
+            android/tests/app/TileLabelTest.kt \
+            lib/common/shizuku.dart \
+            lib/views/config/shizuku_keep_alive.dart \
+            lib/views/proxies/multiplier_badge.dart \
+            patches/concord/0001-probe-speed-test.patch \
+            test/common/shizuku_test.dart \
+            test/views/multiplier_badge_test.dart \
+            tool/apply_concord_patches.sh; do
+            [[ -f "${req_file}" ]] || guard_errors+=("${req_file} missing")
+          done
+
+          if [[ "${#guard_errors[@]}" -gt 0 ]]; then
+            guard_md="$(printf -- '- %s\n' "${guard_errors[@]}")"
+            issue_title="[Upstream Sync Guard Failed ${today_utc}] protected fork invariants broken"
+            issue_body="$(cat <<EOF
+          自动合并 \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha}\`) 虽无 Git 冲突，但触发了定制保护校验失败，已阻止推送。
+
+          - **Workflow Run**: ${run_url}
+
+          ### 校验失败项
+
+          ${guard_md}
+          EOF
+          )"
+            create_notification_issue "${issue_title}" "${issue_body}"
+            echo "Post-merge fork guard failed; refusing to push." >&2
+            exit 1
+          fi
+
+          mapfile -t changed_workflows < <(
+            git diff --name-only "${before_sha}" HEAD -- '.github/workflows/**'
+          )
+
+          set +e
+          push_output="$(git push origin "HEAD:${TARGET_BRANCH}" 2>&1)"
+          push_status=$?
+          set -e
+          printf '%s\n' "${push_output}"
+
+          if [[ "${push_status}" -ne 0 ]]; then
+            wf_md=""
+            if [[ "${#changed_workflows[@]}" -gt 0 ]]; then
+              wf_md="$(printf -- '- `%s`\n' "${changed_workflows[@]}")"
+            else
+              wf_md="- (无 workflow 文件变更)"
+            fi
+            issue_title="[Upstream Sync Push Failed ${today_utc}] ${TARGET_BRANCH} push rejected"
+            issue_body="$(cat <<EOF
+          自动合并 \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha}\`) 成功，但推送到 \`${TARGET_BRANCH}\` 失败。
+
+          - **是否配置 SYNC_PAT**: \`${HAS_SYNC_PAT}\`
+          - **Workflow Run**: ${run_url}
+
+          ### 本次合并涉及的 workflow 文件
+
+          ${wf_md}
+
+          > 若错误包含 \`without workflows permission\`，说明上游修改了 \`.github/workflows/**\` 且默认 \`GITHUB_TOKEN\` 无推送 workflow 权限。请在本地手动合并推送，或在仓库 Secrets 中配置具备 \`workflow\` 权限的 \`SYNC_PAT\`。
+
+          ### 推送输出
+
+          \`\`\`text
+          ${push_output}
+          \`\`\`
+          EOF
+          )"
+            create_notification_issue "${issue_title}" "${issue_body}"
+            exit "${push_status}"
+          fi
+
+          after_sha="$(git rev-parse HEAD)"
+          {
+            echo "## 上游同步成功"
+            echo
+            echo "- 分支：\`${TARGET_BRANCH}\`"
+            echo "- 合并前：\`${before_sha:0:12}\`"
+            echo "- 合并后：\`${after_sha:0:12}\`"
+            echo "- 上游：\`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` (\`${upstream_sha:0:12}\`)"
+            echo "- 使用 SYNC_PAT：\`${HAS_SYNC_PAT}\`"
+            if [[ "${HAS_SYNC_PAT}" != "true" ]]; then
+              echo
+              echo "> 提示：本次使用默认 \`GITHUB_TOKEN\` 推送，GitHub 不会自动级联触发 \`Kirz Build Android arm64 APK\`；如需构建请手动触发 workflow 或配置 \`SYNC_PAT\`。"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

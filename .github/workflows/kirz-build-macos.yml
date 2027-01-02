@@ -1,0 +1,220 @@
+name: Kirz Build macOS (arm64 + amd64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target macOS architecture(s) to build in parallel, one runner per arch'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - arm64
+          - amd64
+      runner:
+        description: 'GitHub-hosted macOS runner label (Intel pools avoid arm64 queue timeouts)'
+        required: false
+        default: 'macos-26-intel'
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-15
+          - macos-26
+          - macos-latest
+  push:
+    branches:
+      - kirz-098
+    paths-ignore:
+      - 'README*.md'
+      - 'KIRZ_FORK_NOTES.md'
+      - 'CHANGELOG.md'
+      - 'snapshots/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/kirz-build-android.yml'
+      - '.github/workflows/kirz-build-windows.yml'
+      - '.github/workflows/kirz-sync-upstream.yml'
+      - 'android/**'
+      - 'windows/**'
+      - 'linux/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kirz-build-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  build-macos:
+    name: Build macOS ${{ matrix.arch }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.arch != 'all' && format('["{0}"]', inputs.arch) || '["arm64","amd64"]') }}
+
+    steps:
+      - name: Rewrite submodule SSH URLs to HTTPS
+        shell: bash
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Checkout repository
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d /Applications/Xcode_26.3.app ]]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app
+          elif [[ -d /Applications/Xcode_26.2.app ]]; then
+            sudo xcode-select -s /Applications/Xcode_26.2.app
+          else
+            latest_xcode="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [[ -n "${latest_xcode}" ]]; then
+              sudo xcode-select -s "${latest_xcode}"
+            fi
+          fi
+          xcodebuild -version
+
+      - name: Setup Rust (Concord macOS ${{ matrix.arch }})
+        uses: dtolnay/rust-toolchain@fb72c7dba8678c49f2203198a77b99871dcab9f6 # 1.100.0
+        with:
+          targets: ${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
+        with:
+          key: kirz-macos-${{ matrix.arch }}-${{ runner.arch }}
+          workspaces: |
+            concord
+            plugins/bridge/rust
+            services/host
+            services/door
+            services/cli
+            services/tunnel
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: flutter-sdk-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ runner.arch }}
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: bash concord/tool/fetch_ca_bundle.sh
+
+      - name: Fetch Flutter dependencies and resolve version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "CARGO_INCREMENTAL=0" >> "${GITHUB_ENV}"
+          flutter --version
+          flutter pub get
+          raw_version="$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml)"
+          version_name="${raw_version%%+*}"
+          {
+            echo "raw_version=${raw_version}"
+            echo "version=${version_name}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Build and package macOS ${{ matrix.arch }} (unsigned desktop build)
+        shell: bash
+        env:
+          RAW_VERSION: ${{ steps.meta.outputs.raw_version }}
+          VERSION_NAME: ${{ steps.meta.outputs.version }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          echo "::notice::macOS desktop build is unsigned/unnotarized; users need right-click Open or xattr -cr."
+          rm -rf dist "release-artifact-${TARGET_ARCH}" build/macos
+          git checkout -- macos/Runner/Info.plist
+          if [[ "${TARGET_ARCH}" == "amd64" ]]; then
+            plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+          fi
+          dart tool/package.dart macos --arch "${TARGET_ARCH}" --env stable -v
+          git checkout -- macos/Runner/Info.plist
+
+          # As tool/src/package/macos.dart: the login-item host and the flc CLI ship inside the app.
+          built_app="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print | sort | head -n 1 || true)"
+          if [[ -z "${built_app}" ]]; then
+            echo "Error: no .app bundle under build/macos/Build/Products/Release." >&2
+            exit 1
+          fi
+          slice="x86_64"
+          [[ "${TARGET_ARCH}" == "arm64" ]] && slice="arm64"
+          for binary in \
+            "${built_app}/Contents/Library/LoginItems/FlClashHost.app/Contents/MacOS/FlClashHost" \
+            "${built_app}/Contents/Helpers/flc"; do
+            if [[ ! -f "${binary}" ]]; then
+              echo "Error: ${binary} is missing from the app bundle." >&2
+              exit 1
+            fi
+            found="$(lipo -archs "${binary}")"
+            if [[ "${found}" != "${slice}" ]]; then
+              echo "Error: ${binary} is built for '${found}', expected '${slice}'." >&2
+              exit 1
+            fi
+          done
+
+          short_sha="${GITHUB_SHA:0:7}"
+          dmg_path="$(find dist -maxdepth 1 -type f -name '*.dmg' -print | sort | head -n 1 || true)"
+          app_path="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print | sort | head -n 1 || true)"
+          if [[ -z "${dmg_path}" && -z "${app_path}" ]]; then
+            echo "Error: No macOS ${TARGET_ARCH} .dmg or .app found after build." >&2
+            exit 1
+          fi
+
+          out_dir="release-artifact-${TARGET_ARCH}"
+          mkdir -p "${out_dir}"
+          summary_files=""
+          if [[ -n "${dmg_path}" && -f "${dmg_path}" ]]; then
+            dmg_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-${TARGET_ARCH}.dmg"
+            cp "${dmg_path}" "${out_dir}/${dmg_name}"
+            (cd "${out_dir}" && shasum -a 256 "${dmg_name}" > "${dmg_name}.sha256")
+            summary_files+="- DMG: \`${dmg_name}\`"$'\n'
+          fi
+          if [[ -n "${app_path}" && -d "${app_path}" ]]; then
+            zip_name="FlClash-Fork-v${VERSION_NAME}-${short_sha}-macos-${TARGET_ARCH}.zip"
+            ditto -c -k --sequesterRsrc --keepParent "${app_path}" "${out_dir}/${zip_name}"
+            (cd "${out_dir}" && shasum -a 256 "${zip_name}" > "${zip_name}.sha256")
+            summary_files+="- ZIP: \`${zip_name}\`"$'\n'
+          fi
+
+          {
+            echo "## Kirz FlClash Fork macOS (${TARGET_ARCH}) Build"
+            echo
+            echo "- Version: \`v${VERSION_NAME}\` (\`${RAW_VERSION}\`)"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Signing: \`unsigned\` (run \`xattr -cr /Applications/FlClash.app\` or right-click Open)"
+            echo "- Update Repository: \`Veylune7/FlClash\` (auto-check disabled by default)"
+            printf '%s' "${summary_files}"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload macOS ${{ matrix.arch }} artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: FlClash-Fork-v${{ steps.meta.outputs.version }}-macos-${{ matrix.arch }}
+          path: release-artifact-${{ matrix.arch }}/**
+          if-no-files-found: error
+          compression-level: 9
+          retention-days: 30
+
+      - name: Restore Info.plist
+        if: always()
+        shell: bash
+        run: git checkout -- macos/Runner/Info.plist 2>/dev/null || true

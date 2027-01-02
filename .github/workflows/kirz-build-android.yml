@@ -1,0 +1,234 @@
+name: Kirz Build Android arm64 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - kirz-098
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kirz-build-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  NDK_VERSION: r28c
+  GRADLE_OPTS: -Dorg.gradle.vfs.watch=false -Dorg.gradle.daemon=false -Dorg.gradle.caching=false
+
+jobs:
+  build-android-arm64:
+    name: Build Android arm64-v8a APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Rewrite submodule SSH URLs to HTTPS
+        shell: bash
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+      - name: Checkout repository
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Check disk space and build env
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "CARGO_INCREMENTAL=0" >> "${GITHUB_ENV}"
+          available_kb="$(df -Pk "${GITHUB_WORKSPACE}" | awk 'NR == 2 { print $4 }')"
+          required_kb=$((10 * 1024 * 1024))
+          df -h "${GITHUB_WORKSPACE}"
+          if [[ "${available_kb}" -lt "${required_kb}" ]]; then
+            echo "Available disk space is below 10 GiB; aborting build." >&2
+            exit 1
+          fi
+
+      - name: Setup Java 17
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Android release signing (strict guard)
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${KEYSTORE_BASE64}" || -z "${KEYSTORE_PASSWORD}" || -z "${KEY_ALIAS}" || -z "${KEY_PASSWORD}" ]]; then
+            echo "::error::Android release signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are incomplete. Refusing to fall back to debug signing." >&2
+            exit 1
+          fi
+          keystore_path="${RUNNER_TEMP}/kirz-release.jks"
+          printf '%s' "${KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > "${keystore_path}"
+          chmod 600 "${keystore_path}"
+          # The password is read from the environment, never from the command line.
+          keytool -list \
+            -keystore "${keystore_path}" \
+            -storepass:env KEYSTORE_PASSWORD \
+            -alias "${KEY_ALIAS}" > /dev/null
+          echo "keystore_path=${keystore_path}" >> "${GITHUB_OUTPUT}"
+          echo "Release keystore verified (secrets scoped to build step only)."
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@fb72c7dba8678c49f2203198a77b99871dcab9f6 # 1.100.0
+        with:
+          targets: aarch64-linux-android
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
+        with:
+          key: kirz-android-arm64
+          workspaces: |
+            concord
+            android/core/jni
+            plugins/bridge/rust
+            services/host
+            services/door
+            services/cli
+            services/tunnel
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
+        id: build-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: bash concord/tool/fetch_ca_bundle.sh
+
+      - name: Fetch Flutter dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get
+
+      - name: Run Rust update isolation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --manifest-path services/host/Cargo.toml app_update
+
+      - name: Run static analysis and fork unit tests
+        shell: bash
+        env:
+          CARGO_FLCLASH_SKIP_CORE: 1
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-infos
+          flutter test \
+            test/tool/app_identity_test.dart \
+            test/views/multiplier_badge_test.dart \
+            test/common/shizuku_test.dart
+
+      - name: Build Android arm64-v8a Release APK
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUIRE_RELEASE_SIGNING: 'true'
+        run: |
+          set -euo pipefail
+          dart tool/package.dart android --arch arm64 --env stable -v
+
+      - name: Prepare versioned APK artifact and verify release signature
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw_version="$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml)"
+          version_name="${raw_version%%+*}"
+          short_sha="${GITHUB_SHA:0:7}"
+
+          apk_path="$(find dist -type f -name '*arm64*.apk' -print | sort | head -n 1 || true)"
+          if [[ -z "${apk_path}" ]]; then
+            apk_path="$(find build/app/outputs/flutter-apk -type f -name '*arm64*.apk' -print | sort | head -n 1 || true)"
+          fi
+          if [[ -z "${apk_path}" || ! -f "${apk_path}" ]]; then
+            echo "Error: No built Android arm64 APK found under dist/ or build/app/outputs/flutter-apk/." >&2
+            exit 1
+          fi
+
+          out_dir="release-artifact"
+          mkdir -p "${out_dir}"
+          out_name="FlClash-Fork-v${version_name}-${short_sha}-android-arm64-v8a.apk"
+          out_path="${out_dir}/${out_name}"
+          cp "${apk_path}" "${out_path}"
+
+          apksigner_path="$(
+            find "${ANDROID_SDK_ROOT}/build-tools" \
+              -mindepth 2 -maxdepth 2 -type f -name apksigner -print |
+              sort -V | tail -n 1 || true
+          )"
+          if [[ -z "${apksigner_path}" ]]; then
+            echo "::error::apksigner not found under ${ANDROID_SDK_ROOT}/build-tools; cannot verify the signature, refusing to publish." >&2
+            exit 1
+          fi
+          verify_out="$("${apksigner_path}" verify --verbose --print-certs "${out_path}")"
+          printf '%s\n' "${verify_out}"
+          if printf '%s\n' "${verify_out}" | grep -Fq 'CN=Android Debug'; then
+            echo "::error::APK was signed with Android Debug certificate; refusing to publish." >&2
+            exit 1
+          fi
+
+          (
+            cd "${out_dir}"
+            sha256sum "${out_name}" > "${out_name}.sha256"
+          )
+
+          {
+            echo "version=${version_name}"
+            echo "apk_name=${out_name}"
+          } >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "## Kirz FlClash Fork Android Build"
+            echo
+            echo "- Version: \`v${version_name}\` (\`${raw_version}\`)"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Application ID: \`com.follow.clash.fork\`"
+            echo "- Signing: \`release\` (strict guard enforced)"
+            echo "- Update Repository: \`Veylune7/FlClash\` (auto-check disabled by default)"
+            echo "- APK: \`${out_name}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: FlClash-Fork-v${{ steps.artifact.outputs.version }}-android-arm64-v8a-release
+          path: release-artifact/**
+          if-no-files-found: error
+          compression-level: 9
+          retention-days: 30
+
+      - name: Cleanup sensitive files
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/kirz-release.jks"
